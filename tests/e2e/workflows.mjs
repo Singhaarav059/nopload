@@ -66,6 +66,7 @@ export default async function workflows({ name, browser, base, test, fixtures, p
       await p.keyboard.press("Enter");
       const labels = await list.locator("summary").allInnerTexts();
       if (!/Merge/.test(labels[0]) || !/page numbers/i.test(labels[1]) || !/Compress/.test(labels[2])) throw new Error(labels.join(" → "));
+      await p.waitForFunction(() => document.activeElement === document.querySelector(".wf-builder ol > li:nth-child(2) [data-move=down]"));
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error("workflow overflows the phone viewport");
       await builder.getByRole("button", { name: "Copy recipe link" }).click();
       await p.waitForURL(/#recipe=/);

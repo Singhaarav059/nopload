@@ -116,6 +116,12 @@ jobs:
       - name: Live previews
         if: success() || failure()
         run: npm run test:e2e:preview -- ${{ matrix.browser }}
+      - name: Remove Silence preview matches its download
+        if: success() || failure()
+        run: node tests/e2e/remove-silence.mjs ${{ matrix.browser }}
+      - name: Batch folders, selective retry and phone settings
+        if: matrix.browser == 'chromium' && (success() || failure())
+        run: node tests/qa/batch-workspace.mjs chromium
       - name: Read aloud
         if: success() || failure()
         run: npm run test:e2e:listen -- ${{ matrix.browser }}
@@ -224,7 +230,14 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:3202/en > /dev/null && exit 0; sleep 1; done
           echo "Server did not start" && exit 1
       - name: Run every tool
-        run: npm run test:e2e:tools -- --lang ${{ matrix.lang }}
+        run: npm run test:e2e:tools -- --lang ${{ matrix.lang }} --report tool-results.json
+      - name: Save the per-tool browser results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tool-results-${{ matrix.lang }}
+          path: tool-results.json
+          if-no-files-found: warn
 
   pdf:
     name: PDF engine tests
@@ -241,6 +254,9 @@ jobs:
       # Playwright's Chromium for the suites that render or print in Chrome.
       - name: Chromium
         run: npx playwright-core install --with-deps chromium
+      - name: PDF renderer compatibility without modern Map methods
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node tests/qa/pdf-browser-compat.mjs --browsers chromium
       # poppler's pdfsig, an independent check of the signatures tests/pades.mjs makes.
       - name: pdfsig
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils

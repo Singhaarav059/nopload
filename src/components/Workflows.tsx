@@ -63,6 +63,17 @@ export function Workflows() {
   const [error, setError] = useState<Problem | null>(null);
   const say = (text: string) => setError({ text });
   const [outputs, setOutputs] = useState<Output[] | null>(null);
+  const builder = useRef<HTMLElement>(null);
+  const movedFocus = useRef<{ rowId: string; direction: "up" | "down" } | null>(null);
+  useEffect(() => {
+    const moved = movedFocus.current;
+    if (!moved) return;
+    movedFocus.current = null;
+    const row = builder.current?.querySelector(`[data-workflow-row="${moved.rowId}"]`);
+    const target = row?.querySelector<HTMLButtonElement>(`[data-move="${moved.direction}"]:enabled`)
+      ?? row?.querySelector<HTMLButtonElement>("[data-move]:enabled");
+    target?.focus();
+  }, [steps]);
   // What the last folder run, recipe link or copy did.
   const [notice, setNotice] = useState<string | null>(null);
   // Whole folders need the File System Access API (Chromium on desktop); false while prerendering.
@@ -117,12 +128,16 @@ export function Workflows() {
     const step = { rowId: crypto.randomUUID(), tool: id, options: defaultOptions(toolById(id)) };
     setSteps((s) => [...s, step]);
   };
-  const moveStep = (from: number, to: number) => setSteps((s) => {
-    if (!canMove(s, from, to)) return s;
-    const next = [...s];
-    [next[from], next[to]] = [next[to], next[from]];
-    return next;
-  });
+  const moveStep = (from: number, to: number, restoreFocus: boolean) => {
+    if (!canMove(steps, from, to)) return;
+    if (restoreFocus) movedFocus.current = { rowId: steps[from].rowId, direction: to < from ? "up" : "down" };
+    setSteps((s) => {
+      if (!canMove(s, from, to)) return s;
+      const next = [...s];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
+  };
 
   const save = async () => {
     if (!steps.length) return say(t("wf.needSteps"));
@@ -319,7 +334,7 @@ export function Workflows() {
             </label>
           </div>
         </aside>
-        <section className="card wf-builder min-w-0 p-5 sm:p-6">
+        <section ref={builder} className="card wf-builder min-w-0 p-5 sm:p-6">
           <h2 className="mb-4 text-[15px] font-semibold">{t("wf.new")}</h2>
           <input className="field mb-5" placeholder={t("wf.name")} aria-label={t("wf.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
 
@@ -327,7 +342,7 @@ export function Workflows() {
             {steps.map((s, i) => {
               const tool = toolById(s.tool);
               return (
-                <li key={s.rowId} className="relative min-w-0 rounded-xl border border-line bg-surface">
+                <li key={s.rowId} data-workflow-row={s.rowId} className="relative min-w-0 rounded-xl border border-line bg-surface">
                   <details open={tool.options.length > 0 && i === steps.length - 1}>
                     <summary className="flex min-h-[52px] min-w-0 cursor-pointer list-none items-center gap-2 py-3 ps-3 pe-[132px] pointer-coarse:pe-[144px]">
                       <span aria-label={t("wf.step", { n: i + 1 })} className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-[12px] font-semibold tabular-nums text-bg">{i + 1}</span>
@@ -342,8 +357,8 @@ export function Workflows() {
                     )}
                   </details>
                   <div className="absolute end-1 top-1 flex items-center sm:end-2" role="group" aria-label={t("wf.step", { n: i + 1 })}>
-                    <button type="button" className="icon-btn disabled:opacity-30" title={t("ws.moveUp")} aria-label={t("ws.moveUp")} disabled={!!status || !canMove(steps, i, i - 1)} onClick={() => moveStep(i, i - 1)}><ChevronUp size={17} /></button>
-                    <button type="button" className="icon-btn disabled:opacity-30" title={t("ws.moveDown")} aria-label={t("ws.moveDown")} disabled={!!status || !canMove(steps, i, i + 1)} onClick={() => moveStep(i, i + 1)}><ChevronDown size={17} /></button>
+                    <button type="button" data-move="up" className="icon-btn disabled:opacity-30" title={t("ws.moveUp")} aria-label={t("ws.moveUp")} disabled={!!status || !canMove(steps, i, i - 1)} onClick={(e) => moveStep(i, i - 1, e.detail === 0)}><ChevronUp size={17} /></button>
+                    <button type="button" data-move="down" className="icon-btn disabled:opacity-30" title={t("ws.moveDown")} aria-label={t("ws.moveDown")} disabled={!!status || !canMove(steps, i, i + 1)} onClick={(e) => moveStep(i, i + 1, e.detail === 0)}><ChevronDown size={17} /></button>
                     <button type="button" className="icon-btn hover:text-danger" title={t("ws.remove")} aria-label={t("ws.remove")} disabled={!!status} onClick={() => setSteps((list) => list.filter((x) => x.rowId !== s.rowId))}><X size={16} /></button>
                   </div>
                 </li>

@@ -31,6 +31,7 @@ const SUITES = [
   ["directory grouping and synonyms", ["--test", "tests/qa/catalog-piles.mjs"]],
   ["folder inputs, archive paths and batch report", ["--test", "tests/qa/source-folders.mjs", "tests/qa/batch-report.mjs"]],
   ["background generator dimensions and direction", ["tests/qa/backgrounds.mjs", "--browsers", browsers]],
+  ["commission tiers and invoice payment terms", ["tests/qa/business-terms.mjs", "--browsers", browsers]],
   ["PDF rendering on older browsers", ["tests/qa/pdf-browser-compat.mjs", "--browsers", browsers]],
   ["mobile settings and folder batch workflow", ["tests/qa/batch-workspace.mjs", ...browsers.split(",")]],
   ["directory layout and controls", ["tests/qa/catalog-desk.mjs", "--browsers", browsers]],

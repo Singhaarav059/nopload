@@ -1,0 +1,716 @@
+slug	registry	english_route_5d583bc	kit_default_chromium	targeted_live_ui_evidence	latest_review_open
+accessible-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-audio-to-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-border-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-date-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-days	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-header-footer	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-noise-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-padding-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-page-numbers	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-prefix-suffix	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-text-to-gif	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-text-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-text-to-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-watermark	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+adjust-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+age-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ai-background-remover	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ai-image-upscaler	Kit	loaded	skipped	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+alternate-mix-pdf	Main	loaded	not applicable	1 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+amount-in-words	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+angle-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+app-icon-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+apply-lut	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+area-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ascii-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ascii-table	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+aspect-ratio-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-fade	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-info	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-joiner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-pitch-changer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-spectrogram	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-speed-changer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-tempo-changer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+audio-trimmer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+average-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+avif-to-jpg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+avif-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+axios-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+background-generator	Kit	loaded	hang; isolated retry passed; custom dimensions separately checked	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+barcode-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+base32-encoder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+base64	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+base64-decode	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+base64-file	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+base64-to-file	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+base64-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+batch-file-renamer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bates-numbering	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bill-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+binary-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+binaural-beats	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+blob-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+blur-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bmi-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bmp-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bold-text-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+border-radius-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+box-shadow-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+break-even-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+browser-info	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bubble-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+burn-subtitles	Kit	loaded	crash; isolated retry passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+button-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+bytes-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+cagr-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+calorie-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+camel-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+case-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+change-audio-volume	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+change-image-dpi	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+character-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+chat-with-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+chmod-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+cidr-splitter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+circle-crop	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+clamp-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+clean-up-scans	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+clip-path-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+code-point-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+code-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+coin-flip	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+color-blind-image-simulator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+color-blindness-simulator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+color-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+color-mixer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+color-picker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+colorize-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+combine-images	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+commission-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compare-images	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compare-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compare-two-files	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compound-interest	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compress-image-to-kb	Kit	loaded	crash; isolated retry passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compress-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+constant-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+contact-sheet	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+contrast-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+conventional-commit	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+conversion-rate	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+correlation-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+countdown-timer	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+cpc-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+cpm-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+credit-note	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+cron-helper	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+crop-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+crop-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-animation-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-filter-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-grid-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-loader-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-minifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-pattern-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-playground	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+css-transform-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+css-triangle-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-analyzer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-chart	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-column-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-delimiter-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-duplicates	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-merge-columns	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-merge-files	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-missing	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-sort-filter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-split-column	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-split-file	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-studio	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+csv-to-excel	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-to-html-table	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-to-json	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-to-markdown-table	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-to-sql	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-to-tsv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-transpose	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+csv-validator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ctr-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+cubic-bezier-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+curl-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+curl-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+cursive-text-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+curves-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+customer-lifetime-value	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+data-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+data-matrix-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+data-quality-report	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+date-difference	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+decrypt-file	Kit	loaded	skipped	encrypted PDF round trip passed on 5b6fd6b	full variant, device and browser parity not established
+decrypt-text	Kit	loaded	handled intended validation	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+device-mockup	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+dice-roller	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+diff-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+discount-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+document-editor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+dot-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+dpi-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+dtmf-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+duotone-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+duplicate-file-finder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+duplicate-pdf-pages	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+duplicate-word-finder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+duration-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ean-barcode	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+edge-detection	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+edit-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+edit-pdf-metadata	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+electricity-cost-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+emboss-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+emi-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+emoji-remover	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+encrypt-file	Kit	loaded	handled intended validation	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+encrypt-text	Kit	loaded	handled intended validation	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+energy-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+engagement-rate-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+exam-photo-resizer	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+excel-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+excel-to-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+exif-editor	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+exif-remover	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+exif-viewer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+expense-report	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+exponent-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-audio-from-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-emails	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-hashtags	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-mentions	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-numbers	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-pages	Main	loaded	not applicable	4 focused Chromium cases passed on b16d67c with corrected test	full variant, device and browser parity not established
+extract-phone-numbers	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+extract-urls	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+facebook-cover-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+factorial-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fancy-text-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fancy-text-styles	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fancy-to-plain-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+favicon-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fetch-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-checksum	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-hash	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-joiner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-size-analyzer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-splitter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+file-type-detector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+find-replace	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flac-to-mp3	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flatten-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flatten-transparency	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flexbox-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flip-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flip-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+folder-inspector	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+font-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+font-pairing	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+font-stack-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fraction-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+freelance-rate-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+frequency-sweep	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+frequency-table	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fuel-cost-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fuel-economy-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+fullwidth-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gcd-lcm	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-cropper	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-loop-count	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-optimizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-reverse	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-rotate	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-speed-changer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-to-frames	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-to-mp4	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gif-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+git-branch-name	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+git-commands	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+github-url-parser	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gitignore-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+glassmorphism-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+golden-ratio	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gpa-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gradient-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+grayscale-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+grayscale-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+green-screen-remover	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+grid-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+gst-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+halftone-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hash-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hashtag-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hashtag-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+heic-to-jpg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+heic-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+heic-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hex-decoder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hex-encoder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hex-to-rgb	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hex-viewer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hmac-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hmac-signature-verifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+hsl-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-decode	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-entities	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-minifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-playground	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+html-table-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-to-markdown	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-to-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+http-client	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+http-headers-reference	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+http-status	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+httpie-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-caption	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-color-picker	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+image-compressor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-editor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-filters	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-histogram	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-info	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-shadow	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-to-ascii	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-to-base64	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-upscaler	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+image-watermark	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+images-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+images-to-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+inflation-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+insert-blank-pages	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+instagram-image-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+instagram-line-break	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+invert-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+invisible-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+invoice-discount-late-fee	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+invoice-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+invoice-hours	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ip-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ip-range-to-cidr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ipv6-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+iso-8601-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+italic-text-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+javascript-playground	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+join-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jpg-to-bmp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jpg-to-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jpg-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jpg-to-svg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jpg-to-webp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+js-minifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-diff	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-escape	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-flatten	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-formatter-dev	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-minifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-path	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-schema	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-sort-keys	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-studio	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-go	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-ndjson	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-sql	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-toml	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-typescript	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-xml	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-to-yaml	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-unescape	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-unflatten	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-validator	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+json-viewer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jwt-decoder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jwt-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jwt-inspect	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+kebab-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+key-pair-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+keyboard-tester	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+length-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+levels-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+line-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+line-ending-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+line-height-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+line-numbers	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+linkedin-image-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+loan-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+logarithm-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+logo-watermark	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+loop-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+lorem-ipsum	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+lowercase	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+luhn-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+lumpsum-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+m4a-to-mp3	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+make-color-transparent	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-diff	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-editor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-link-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-preview	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-to-epub	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-to-html	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-to-word	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markdown-toc	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+markup-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+media-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+meme-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+merge-pdf	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+mesh-gradient	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+metronome	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+mime-lookup	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mirror-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mkv-to-mp4	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mock-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mock-data-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mock-json	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+modulo-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+monospace-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+morse-code	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mortgage-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mov-to-mp4	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mp3-to-wav	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mp4-to-webm	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+mute-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+n-up-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+nanoid-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+nato-alphabet	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ndjson-to-json	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+neo-brutalism-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+neumorphism-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+noise-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+noise-texture-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+number-base-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+number-formatter-dev	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+number-to-words	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ocr-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+octal-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+og-image-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+optimize-pdf-for-web	Main	loaded	not applicable	1 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+organize-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pace-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+packing-slip	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+palette-exporter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+palette-from-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+palette-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+paragraph-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pascal-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+passphrase-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+passport-photo-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+password-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+password-strength-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+path-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+payback-period	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-attachments	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-booklet	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-bookmarks	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-fonts	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-forms	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-image-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-link-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-margins	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-odd-even-pages	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-page-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-page-size	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-size-analyzer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-slideshow	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-excel	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-html	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-jpg	Main	loaded	not applicable	8 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-markdown	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-pdfa	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-powerpoint	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-webp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-word	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pdf-viewer	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-word-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+percentage-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+percentage-change	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+percentage-of-total	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+percentile-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+photo-collage	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+photo-editor	Kit	loaded	custom interface	2 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+photo-to-sketch	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pin-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pixel-art-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pixelate-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+placeholder-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-icns	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-ico	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-jpg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-svg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-tga	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+png-to-webp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pomodoro-timer	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+posterize-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+power-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+powerpoint-to-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pressure-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+prime-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+profile-picture-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+profit-margin	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+proforma-invoice	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+proportion-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+protect-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+purchase-order	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+px-to-rem	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+python-requests-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+qr-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+qr-scanner	Kit	loaded	custom interface	2 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+quadratic-solver	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+query-string-builder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+query-string-parser	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+quote-card-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+quote-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-base64	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-color	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-hex	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-name	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-number	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-palette-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-picker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+random-string	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ratio-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+read-pdf-aloud	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+reading-time	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+receipt-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+redact-image	Kit	loaded	custom interface	4 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+redact-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+regex-escape	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+regex-library	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+regex-match-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+regex-splitter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+regex-tester	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+relative-time	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+remove-background	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+remove-blank-pages	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+remove-duplicate-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+remove-empty-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+remove-extra-spaces	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+remove-line-breaks	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+remove-pages	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+remove-silence	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+repair-pdf	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+repeated-phrase-finder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+resize-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+resize-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+resolution-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+revenue-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+reverse-audio	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+reverse-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+reverse-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+reverse-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+reverse-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rgb-to-hex	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ringtone-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+roas-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+roi-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+roman-numerals	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rot13	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rotate-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rotate-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rotate-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rounded-corners	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rsa-key-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rule-of-72	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+salary-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sanitize-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+savings-goal	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+scan-to-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+scientific-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+screen-recorder	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+screenshot-beautifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+screenshot-editor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+search-in-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+secret-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+semver-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+semver-parser	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sentence-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sentence-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sepia-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+shades-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+share-link-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sharpen-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+shuffle-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sign-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+signature-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+simple-interest	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sip-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+slides-editor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+slug-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+small-caps-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+smart-quotes	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sms-email-qr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+snake-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+social-character-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+social-media-image-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+social-text-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+solarize-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sort-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+spacing-scale-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+speed-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+split-bill	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+split-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+split-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+split-pdf-pages-in-half	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+split-scanned-photos	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+spreadsheet-editor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sprite-sheet-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sql-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sql-in-clause	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sql-insert-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sql-minifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+square-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+squircle-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ssh-key-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+stabilize-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+standard-deviation	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+statistics-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+stereo-to-mono	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+stopwatch	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+strikethrough-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+string-escape	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+strip-html-tags	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+subnet-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+summarize-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+svg-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+svg-optimizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+svg-to-css	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+svg-to-jpg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+svg-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+temperature-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-analyzer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-code-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-diff	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-encoding-converter	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-favicon	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-format-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-redactor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-repeater	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-shadow-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+text-to-speech	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tga-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+thread-splitter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+threshold-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tiff-to-jpg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tiff-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+time-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+time-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+timer	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+timestamp-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+timezone-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tint-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tip-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+title-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tone-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+totp-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+totp-secret-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+translate-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+trim-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+trim-whitespace	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+tsv-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+twitter-image-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+type-scale-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+ulid-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+underline-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unicode-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unicode-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unique-words	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unit-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unit-price	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unix-timestamp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unlock-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+upc-barcode	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+upi-qr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+uppercase	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+upside-down-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+url-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+url-decoder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+url-encoder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+url-parser	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+user-agent	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+utm-builder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+utm-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+uuid-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+vat-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+vcard-qr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+verify-pdf-signature	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-compressor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-contact-sheet	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-crop	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-frame-extractor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-info	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-joiner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-recorder-check	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-speed-changer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-splitter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-thumbnail	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-to-gif	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-to-mp3	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+video-trimmer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+viewport-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+vignette-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+voice-recorder	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+volume-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+water-intake-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+wav-to-mp3	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+wave-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+waveform-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+webcam-photo	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+webcam-recorder	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+webm-to-mp4	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+webp-to-jpg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+webp-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+webp-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+week-number	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+weight-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+weighted-average	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+whatsapp-link-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+whitespace-visualizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+wifi-qr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+window-frame	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+word-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+word-frequency	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+word-to-markdown	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+word-to-pdf	Main	loaded	not applicable	4 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+working-days	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+world-clock	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
+wrap-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+xml-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+xml-to-json	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+xml-validator	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+yaml-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+yaml-json	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+youtube-embed-code	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+youtube-thumbnail-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+youtube-thumbnail-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+youtube-timestamp-link	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+zip-creator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+zip-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+zip-viewer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
