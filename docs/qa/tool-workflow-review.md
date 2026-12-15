@@ -25,6 +25,8 @@ as individually reviewed by this pass.
 | Loop Video | Target duration used to round up silently to whole copies. Choose a cut to the target or whole lossless repeats; mute independently and see the measured export duration. [Compare EZGIF's modes](https://ezgif.com/loop-video). | Read back the duration, frames and sound in downloaded videos, including a short single clip, a partial final repeat with sound and a lossless whole repeat. |
 | Text Diff and Markdown Diff | A large rewrite stalled the page when two long inputs barely resembled each other. Bound the fine comparison and fall back to lines, then show the unmatched middle as a marked block without inventing precise counts. | A 670 KB rewrite completes without a hang; smaller comparisons retain counts, and a large one-line edit still gets accurate line counts. |
 
+| Convert Data, JSON Lines to JSON and new JSON to JSON Lines | JSONL exports were labeled single JSON, and a one-key wrapper could disappear. Keep whole objects by default; select the nested array by path if you want its items. Read mixed JSON values back and identify a malformed line by its original line number. | Round-trip primitive and object records, preserve wrappers, handle an empty input array, resolve escaped path keys, and detect arrays written as JSON Lines. |
+
 ## Directory changes
 
 - Group by the task: Compress Image to KB stays with resizing/compression

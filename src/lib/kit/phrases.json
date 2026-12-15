@@ -2023,7 +2023,9 @@
    "Add an Excel file (.xlsx).",
    "Paste or type some data.",
    "No Markdown table found (rows look like | a | b |).",
-   "Line {n} isn't valid JSON: {why}"
+   "Line {n} isn't valid JSON: {why}",
+   "Use an array path starting with /, for example /data/rows.",
+   "No array was found at {path}. Check the path or leave it blank to keep the whole object."
   ],
   "design": [
    "Format",

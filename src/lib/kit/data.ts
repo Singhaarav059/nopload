@@ -478,7 +478,7 @@ const TSV_SAMPLE = "name\tcity\nAda\tLondon\nLin\tOslo, Norway";
 export function sniff(text: string): string {
   const t = text.trim(), first = t.split(/\r?\n/, 1)[0] ?? "";
   // One JSON value a line (JSON Lines), when the whole isn't JSON.
-  if (t.startsWith("{") && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
+  if (/^[{[]/.test(t) && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
   if (/^[[{]/.test(t)) return "json";
   if (/^<(!doctype html|html|table|body|div)\b/i.test(t) || (t.startsWith("<") && /<table[\s>]/i.test(t))) return "html";
   if (t.startsWith("<")) return "xml";
@@ -597,6 +597,7 @@ const convData: KitTool = c({
     { ...tx("sheetName", "Sheet name", "Sheet1"), ...on("to", ["xlsx"]) } as Opt,
     { ...tog("bold", "Bold header and freeze it", true), ...on("to", ["xlsx"]) } as Opt,
     { ...tx("root", "Root element", "root"), ...on("to", ["xml"]) } as Opt,
+    { ...tx("jsonlPath", "Array path (optional)", "", "For example: /data/rows"), ...on("to", ["ndjson"]), help: "Leave blank to write each item in a top-level array as a line, or a whole object as one line. To export a nested array instead, enter its path." } as Opt,
     { ...tx("table", "Table", "people"), ...on("to", ["sql"]) } as Opt,
     { ...tog("create", "Add CREATE TABLE", true), ...on("to", ["sql"]) } as Opt,
     { ...tog("batch", "One multi-row INSERT", true), ...on("to", ["sql"]) } as Opt,
@@ -619,7 +620,7 @@ const convData: KitTool = c({
     }
     if (from === "ndjson") {
       const items: unknown[] = [];
-      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: String((e as Error).message) }) }; } }
+      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: jsonProblem(e, l) ?? String((e as Error).message) }) }; } }
       text = JSON.stringify(items); from = "json";
     }
     // Rows straight to a Markdown or HTML table.
@@ -655,8 +656,17 @@ const convData: KitTool = c({
     if (to === "toml" || to === "ndjson") {
       let v: unknown; try { v = JSON.parse(text); } catch (e) { return { error: jsonProblem(e, text) ?? String(e) }; }
       if (to === "toml") return { text: toToml(v), lang: "toml", name: "data.toml" };
-      const list = listIn(v);
-      return { text: `${(Array.isArray(list) ? list : [list]).map((x) => JSON.stringify(x)).join("\n")}\n`, lang: "json", name: "data.jsonl" };
+      const path = String(o.jsonlPath ?? "").trim();
+      if (path) {
+        if (!path.startsWith("/") || /~(?![01])/.test(path)) return { error: km("Use an array path starting with /, for example /data/rows.") };
+        for (const segment of path.slice(1).split("/")) {
+          const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+          v = v && typeof v === "object" && Object.hasOwn(v, key) ? (v as Record<string, unknown>)[key] : undefined;
+        }
+        if (!Array.isArray(v)) return { error: km("No array was found at {path}. Check the path or leave it blank to keep the whole object.", { path }) };
+      }
+      const rows = Array.isArray(v) ? v : [v];
+      return { text: rows.length ? `${rows.map((x) => JSON.stringify(x)).join("\n")}\n` : "", lang: "ndjson", name: "data.jsonl" };
     }
     const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
     if (to === "md" || to === "html") {
@@ -694,5 +704,6 @@ DATA_TOOLS.push(
   { ...pairOf(convData, "csv-to-markdown-table", "CSV to Markdown Table", "Turn CSV, TSV or spreadsheet rows into a Markdown table for READMEs, docs and chats", { from: "csv", to: "md" }, "csv to markdown table convert") },
   { ...pairOf(convData, "csv-to-html-table", "CSV to HTML Table", "Turn CSV rows into a clean HTML <table> with a header row", { from: "csv", to: "html" }, "csv to html table convert") },
   { ...pairOf(convData, "html-table-to-csv", "HTML Table to CSV", "Paste a web page or an HTML <table> and get its rows as CSV, JSON or Excel", { from: "html", to: "csv" }, "html table to csv scrape convert"), sample: "<table>\n  <tr><th>name</th><th>city</th></tr>\n  <tr><td>Ada</td><td>London</td></tr>\n  <tr><td>Lin</td><td>Oslo</td></tr>\n</table>" },
+  { ...pairOf(convData, "json-to-ndjson", "JSON to JSON Lines", "Write JSON values one per line, from a top-level array or a nested array you select", { from: "json", to: "ndjson" }, "json to ndjson jsonl json lines convert"), sample: '[{"name":"Ada","city":"London"},{"name":"Lin","city":"Oslo"}]' },
   { ...pairOf(convData, "ndjson-to-json", "JSON Lines to JSON", "Turn JSON Lines (NDJSON, .jsonl: one JSON value a line) into one JSON list, CSV or Excel", { from: "ndjson", to: "json" }, "ndjson jsonl json lines to json convert"), sample: '{"name":"Ada","city":"London"}\n{"name":"Lin","city":"Oslo"}' },
 );

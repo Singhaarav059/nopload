@@ -96,3 +96,23 @@ const rt = KIT.find((t) => t.slug === "regex-tester");
 const r = await rt.run({ text: "a@b.co", text2: "", files: [], o: { re: "\\w+@\\w+\\.\\w+", flags: "g", rep: "", explain: true }, progress() {} });
 assert.ok(r.parts.some((x) => x.svg) && r.parts.some((x) => x.name === "regex-explained.txt"));
 console.log("data-dev: all passed");
+
+// NDJSON is multi-value text: preserve wrappers unless the user selects an array.
+const dataConvert = (slug, text, o = {}) => {
+  const t = KIT.find((tool) => tool.slug === slug);
+  return t.run({ text, text2: "", files: [], progress() {}, o: { ...Object.fromEntries(t.opts.map((opt) => [opt.key, opt.default])), ...o } });
+};
+const wrapped = { data: { "rows/list": [1, { ok: true }, null] } };
+const plainJsonl = await dataConvert("json-to-ndjson", JSON.stringify(wrapped));
+assert.equal(plainJsonl.lang, "ndjson");
+assert.equal(plainJsonl.name, "data.jsonl");
+assert.deepEqual(JSON.parse(plainJsonl.text), wrapped);
+const chosen = await dataConvert("json-to-ndjson", JSON.stringify(wrapped), { jsonlPath: "/data/rows~1list" });
+assert.deepEqual(chosen.text.trim().split("\n").map(JSON.parse), [1, { ok: true }, null]);
+assert.match((await dataConvert("json-to-ndjson", JSON.stringify(wrapped), { jsonlPath: "/data/missing" })).error, /No array/);
+assert.equal((await dataConvert("json-to-ndjson", "[]")).text, "");
+const readJsonl = await dataConvert("ndjson-to-json", chosen.text);
+assert.deepEqual(JSON.parse(readJsonl.text), [1, { ok: true }, null]);
+assert.match((await dataConvert("ndjson-to-json", '{}\n\n{broken}')).error, /Line 3/);
+const detected = await dataConvert("data-converter", '[1]\n[2]', { from: "auto", to: "json" });
+assert.deepEqual(JSON.parse(detected.text), [[1], [2]]);
