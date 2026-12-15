@@ -156,13 +156,13 @@ async function videoFrames(page) {
   const kf = await run();
   must(kf.length === 10, `keyframes: ${kf.length}`);
   await mode.selectOption("frames");
-  await page.locator("[data-vframes] aside input[type=number]").fill("1");
-  await page.getByLabel(/^Repeats/).fill("5");
+  await page.getByRole("spinbutton", { name: /^Every \(frames\)/ }).fill("1");
+  await page.getByRole("slider", { name: /^Repeats/ }).fill("5");
   const rp = await run();
   must(rp.length > 60 && rp.length < 200 && /repeats skipped/.test(await count(page)), `repeats: ${rp.length} · ${await count(page)}`);
-  await page.getByLabel(/^Repeats/).fill("0");
+  await page.getByRole("slider", { name: /^Repeats/ }).fill("0");
   await mode.selectOption("count");
-  await page.locator("[data-vframes] aside input[type=number]").fill("4");
+  await page.getByRole("spinbutton", { name: "Frames", exact: true }).fill("4");
   await page.locator("[data-naming] input").first().fill("shot-{n:2}-{w}x{h}");
   const ct = await run();
   must(ct.join() === "shot-01-640x360.jpg,shot-02-640x360.jpg,shot-03-640x360.jpg,shot-04-640x360.jpg", `count + names: ${ct.join(", ")}`);

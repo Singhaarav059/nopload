@@ -3,9 +3,9 @@
 // Saving the picture: PNG, JPG, WebP or PDF, the quality for the lossy ones, a size, a name. The
 // file is really made before saving, so the size shown is the size you get; Save hands over that
 // same file. Copy puts a PNG on the clipboard.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ClipboardCopy, Download, X } from "lucide-react";
-import { encode, resample } from "@/lib/kit/lib/img";
+import { encode, MAX_AREA, MAX_SIDE, resample } from "@/lib/kit/lib/img";
 import { useKitT } from "../../words";
 import type { Doc } from "./doc";
 import { output } from "./render";
@@ -18,30 +18,44 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
   const t = useKitT();
   const [fmt, setFmt] = useState<Fmt>("png");
   const [q, setQ] = useState(90);
-  const [scale, setScale] = useState(100);
+  const [scale, setScale] = useState<number | "custom">(100);
+  const [customWidth, setCustomWidth] = useState("");
   const [file, setFile] = useState(() => name.replace(/\.[^.]+$/, "") + "-edited");
-  const [made, setMade] = useState<{ key: string; blob: Blob } | null>(null);
+  const [made, setMade] = useState<{ doc: Doc; key: string; blob?: Blob; failed?: true } | null>(null);
   const [msg, setMsg] = useState("");
-  const full = useRef<OffscreenCanvas | null>(null);
+  const full = useRef<{ doc: Doc; canvas: OffscreenCanvas } | null>(null);
+  const source = useCallback(() => {
+    if (full.current?.doc !== doc) full.current = { doc, canvas: output(doc) };
+    return full.current.canvas;
+  }, [doc]);
   const box = useRef<HTMLDivElement>(null);
-  const key = `${fmt}|${q}|${scale}`;
+  const sourceWidth = (doc.crop?.w ?? doc.w) + (doc.frame.on ? 2 * doc.frame.pad : 0);
+  const sourceHeight = (doc.crop?.h ?? doc.h) + (doc.frame.on ? 2 * doc.frame.pad : 0);
+  const w = scale === "custom" ? Number(customWidth) : Math.max(1, Math.round(sourceWidth * scale / 100));
+  const h = Math.max(1, Math.round(scale === "custom" ? sourceHeight * w / sourceWidth : sourceHeight * scale / 100));
+  const valid = Number.isSafeInteger(w) && w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA;
+  const key = `${fmt}|${q}|${w}|${h}`;
+  const current = made?.doc === doc && made.key === key ? made : null;
 
   useEffect(() => { box.current?.querySelector<HTMLElement>("button")?.focus(); }, []);
   useEffect(() => {
+    if (!valid) return;
     let live = true;
     const id = setTimeout(async () => {
-      full.current ??= output(doc);
-      const c = scale === 100 ? full.current : resample(full.current, Math.max(1, Math.round((full.current.width * scale) / 100)), Math.max(1, Math.round((full.current.height * scale) / 100)));
-      const blob = await encode(c, fmt, q / 100);
-      if (live) setMade({ key, blob });
+      try {
+        const original = source();
+        const c = original.width === w && original.height === h ? original : resample(original, w, h);
+        const blob = await encode(c, fmt, q / 100);
+        if (live) setMade({ doc, key, blob });
+      } catch { if (live) setMade({ doc, key, failed: true }); }
     }, 120);
     return () => { live = false; clearTimeout(id); };
-  }, [doc, fmt, q, scale, key]);
+  }, [doc, fmt, q, w, h, key, valid, source]);
 
   const saveIt = () => {
-    if (!made || made.key !== key) return;
+    if (!valid || !current?.blob) return;
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(made.blob);
+    a.href = URL.createObjectURL(current.blob);
     a.download = `${file || "picture"}.${EXT[fmt]}`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -49,12 +63,11 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
   };
   const copy = async () => {
     try {
-      const png = Promise.resolve().then(() => (full.current ??= output(doc)).convertToBlob({ type: "image/png" }));
+      const png = Promise.resolve().then(() => source().convertToBlob({ type: "image/png" }));
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
       setMsg(t("Copied. Paste it anywhere."));
     } catch { setMsg(t("Your browser didn't allow copying. Save the file instead.")); }
   };
-  const w = Math.round(((doc.crop?.w ?? doc.w) + (doc.frame.on ? 2 * doc.frame.pad : 0)) * scale / 100), h = Math.round(((doc.crop?.h ?? doc.h) + (doc.frame.on ? 2 * doc.frame.pad : 0)) * scale / 100);
   return (
     <div className="shot-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="shot-dialog" role="dialog" aria-modal="true" aria-label={t("Export")} ref={box} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
@@ -67,11 +80,15 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
         )}
         <div className="shot-seg" role="group" aria-label={t("Size")}>
           {[50, 100, 200].map((s) => <button key={s} type="button" aria-pressed={scale === s} onClick={() => setScale(s)}>{s === 100 ? t("Actual size") : `${s / 100}×`}</button>)}
+          <button type="button" aria-pressed={scale === "custom"} onClick={() => { if (!customWidth) setCustomWidth(String(Math.round(sourceWidth))); setScale("custom"); }}>{t("Custom width")}</button>
         </div>
+        {scale === "custom" && <label className="shot-row"><span className="shot-lab">{t("Width (px)")}</span><input className="shot-in tabular" type="number" min={1} max={MAX_SIDE} step={1} inputMode="numeric" value={customWidth} onChange={(e) => setCustomWidth(e.target.value)} /></label>}
         <label className="shot-row"><span className="shot-lab">{t("Name")}</span><input className="shot-in" value={file} onChange={(e) => setFile(e.target.value)} aria-label={t("File name")} /></label>
-        <p className="shot-meta tabular" data-size>{w} × {h} · {made?.key === key ? kb(made.blob.size) : t("Working out the size…")}</p>
+        <p className="shot-meta tabular" data-size aria-live="polite">
+          {!valid ? t("Choose a smaller whole-number width above zero.") : current?.failed ? t("Could not create this export. Try a smaller size or a different format.") : <>{w} × {h} · {current?.blob ? kb(current.blob.size) : t("Working out the size…")}</>}
+        </p>
         <div className="shot-acts">
-          <button type="button" className="shot-pill shot-primary" disabled={made?.key !== key} onClick={saveIt}><Download size={16} />{t("Save {fmt}", { fmt: fmt === "jpeg" ? "JPG" : fmt.toUpperCase() })}</button>
+          <button type="button" className="shot-pill shot-primary" disabled={!valid || !current?.blob} onClick={saveIt}><Download size={16} />{t("Save {fmt}", { fmt: fmt === "jpeg" ? "JPG" : fmt.toUpperCase() })}</button>
           <button type="button" className="shot-pill" onClick={() => void copy()}><ClipboardCopy size={16} />{t("Copy")}</button>
         </div>
         {msg && <p className="shot-meta" role="status">{msg}</p>}

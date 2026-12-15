@@ -3,7 +3,7 @@
 //
 //   npm run build:static
 //   node scripts/serve-static.mjs out 3202 &
-//   node tests/e2e/tools/run.mjs [--lang en,ar,ja] [--only <slug regex>] [--browser chromium] [--shard 1/4] [--report path.json]
+//   node tests/e2e/tools/run.mjs [--lang en,ar,ja] [--only <slug regex>] [--browser chromium] [--fixture-browser chromium] [--shard 1/4] [--report path.json]
 //
 // Each tool slug in src/lib/tools.ts has a spec here named <slug>.mjs. A spec
 // runs the tool once with its default options and once with one option
@@ -31,6 +31,7 @@ const arg = (name, fallback) => {
 const langs = arg("lang", "en,ar,ja").split(",");
 const only = arg("only") ? new RegExp(arg("only")) : null;
 const engine = arg("browser", "chromium");
+const fixtureEngine = arg("fixture-browser", engine);
 const shard = arg("shard", "1/1"), reportPath = arg("report");
 const [part, total] = shard.split("/").map(Number);
 if (!/^\d+\/\d+$/.test(shard) || part < 1 || total < 1 || part > total || total > 64) throw new Error("Use --shard <index>/<count>, starting at 1.");
@@ -64,8 +65,14 @@ const tmp = mkdtempSync(join(tmpdir(), "e2e-tools-"));
 const fxDir = join(tmp, "fixtures");
 const fx = (n) => (n.startsWith("/") ? n : [ "photo.jpg", "logo.png", "form.pdf", "truncated.pdf", "missing-xref.pdf", "page.html", "with-blank.pdf", "photo-page.pdf" ].includes(n) ? join(fxDir, n) : join(fixtures, n));
 
+if (fixtureEngine !== engine) {
+  // The fixtures are ordinary file bytes. They can be kept identical across
+  // browser runs even when a test host cannot take a screenshot in one engine.
+  const fixtureBrowser = await launch(fixtureEngine);
+  try { await makeFixtures(fixtureBrowser, fxDir); } finally { await fixtureBrowser.close(); }
+}
 const browser = await launch(engine);
-await makeFixtures(browser, fxDir);
+if (fixtureEngine === engine) await makeFixtures(browser, fxDir);
 const results = [];
 const record = (result) => {
   results.push(result);
