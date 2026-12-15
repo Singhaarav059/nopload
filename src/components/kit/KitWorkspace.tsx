@@ -205,6 +205,24 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [previewOf, setPreviewOf] = useState<File | null>(null);
   // Batch tools: while on, changes run on the first file only, until "Process all".
   const [previewFirst, setPreviewFirst] = useState(false);
+  function changeFiles(next: File[]) {
+    // Clearing the tray or replacing its entire input also clears its results.
+    // Invalidate first: a decoder that ignores AbortSignal may still finish.
+    if (!next.length || (files.length > 0 && !next.some((f) => files.includes(f)))) {
+      job.current++;
+      ctl.current?.abort();
+      ctl.current = null;
+      setBusy(false);
+      setProgress(0);
+      setEta(null);
+      setLive({});
+      setStopped(false);
+      setPreviewOf(null);
+      setPreviewFirst(false);
+      setOut(null);
+    }
+    setFiles(next);
+  }
   const firstMode = !!tool.perFile && previewFirst && files.length > 1;
   const run = useCallback(async (firstOnly = false) => {
     if (!tool.run) return;
@@ -356,7 +374,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
             <Area label={tool.input2Label ?? kui(s, "ws.changed")} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
           </div>
         )}
-        {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
+        {fileInput && <Tray tool={trayTool} files={files} setFiles={changeFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {/* MACHINE SLOT: the working machine (src/components/Machine.tsx) in this paper tray, after 300 ms of work. */}

@@ -98,6 +98,40 @@ async function describeBlob(blob: Blob, name: string) {
       } else if (blob.type === "image/tiff" || ext === "tif" || ext === "tiff") {
         const b = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
         if (!((b[0] === 0x49 && b[1] === 0x49) || (b[0] === 0x4d && b[1] === 0x4d))) d.problem = "bad TIFF header";
+      } else if (ext === "tga") {
+        // Check the entire BGRA payload, including the encoder's RLE packets.
+        // Chromium doesn't read the TGA container natively.
+        const b = new DataView(await blob.arrayBuffer());
+        const w = b.getUint16(12, true), h = b.getUint16(14, true), kind = b.getUint8(2);
+        if (!w || !h || b.getUint8(1) !== 0 || ![2, 10].includes(kind) || b.getUint8(16) !== 32) throw new Error("invalid BGRA TGA");
+        const footer = new TextDecoder().decode(new Uint8Array(b.buffer).slice(-18)) === "TRUEVISION-XFILE.\0";
+        const end = b.byteLength - (footer ? 26 : 0);
+        let at = 18 + b.getUint8(0), pixels = 0;
+        if (kind === 2) { pixels = w * h; at += pixels * 4; }
+        while (kind === 10 && at < end && pixels < w * h) {
+          const packet = b.getUint8(at++), count = (packet & 127) + 1;
+          pixels += count;
+          at += (packet & 128 ? 1 : count) * 4;
+        }
+        if (at !== end || pixels !== w * h) throw new Error("truncated or oversized TGA image data");
+        Object.assign(d, { w, h });
+      } else if (ext === "icns") {
+        // Verify each enclosed PNG with the actual browser decoder. Valid
+        // icon wrappers aren't themselves an image type Chromium understands.
+        const b = new DataView(await blob.arrayBuffer());
+        if (b.getUint32(0) !== 0x69636e73 || b.getUint32(4) !== b.byteLength) throw new Error("bad ICNS header");
+        const sizes = new Map([[0x69637034, 16], [0x69637035, 32], [0x69637036, 64], [0x69633037, 128], [0x69633038, 256], [0x69633039, 512], [0x69633130, 1024]]);
+        const frames = [];
+        for (let at = 8; at < b.byteLength;) {
+          const size = sizes.get(b.getUint32(at)), chunk = b.getUint32(at + 4);
+          if (!size || chunk <= 8 || at + chunk > b.byteLength || frames.includes(size)) throw new Error("bad ICNS icon record");
+          const image = await decodeImage(blob.slice(at + 8, at + chunk, "image/png"));
+          if (image.w !== size || image.h !== size) throw new Error("ICNS icon dimensions do not match the record type");
+          frames.push(size);
+          at += chunk;
+        }
+        if (!frames.length) throw new Error("empty ICNS");
+        Object.assign(d, { w: Math.max(...frames), h: Math.max(...frames), frames });
       } else {
         Object.assign(d, await decodeImage(blob));
         if (!d.w || !d.h) d.problem = "image decodes to 0×0";

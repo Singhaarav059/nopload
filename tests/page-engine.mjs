@@ -11,7 +11,7 @@ import { load, openPdf, vendorDir } from "./lib/load.mjs";
 globalThis.fetch = async (url) => new Response(readFileSync(join(vendorDir, String(url).includes("pdfa-fonts") ? "pdfa-fonts" : "fonts", basename(String(url)))));
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 
-const { smartSplit, editableSmartRanges, readSignatures, pageOf, docNumber } = await load("split-plan");
+const { smartSplit, editableSmartRanges, proposedReview, reviewedSmartPlan, smartPartNames, readSignatures, pageOf, docNumber } = await load("split-plan");
 const { printedNumbers, orderPlan, numberRuns } = await load("pageorder");
 const { findRepeats, linesWithout, GRID_W, GRID_H, isFlat } = await load("pagehash");
 const { merge, split } = await load("organize");
@@ -77,6 +77,15 @@ test("a textless page is not treated as a blank separator", () => {
   const p = smartSplit([sig("Part one"), sig(), blank, sig("Part two")]);
   eq(p.groups, [[0, 1], [3]]);
   eq(p.separators, [2]);
+});
+test("reviewed split edits keep a selected divider and preserve all other source pages in order", () => {
+  const p = smartSplit([sig("Part One"), blank, sig(), sig("Part Two"), blank, sig("Part Three")]);
+  eq(proposedReview(p), { cuts: [2, 5], omit: [1, 4] });
+  const edited = reviewedSmartPlan(p, { cuts: [3, 3], omit: [4] }, 6);
+  eq(edited.groups, [[0, 1, 2], [3, 5]]);
+  eq(smartPartNames("packet.pdf", edited), ["Part One.pdf", "packet-4-6.pdf"]);
+  eq(reviewedSmartPlan(p, { cuts: [6], omit: [] }, 6), null);
+  eq(reviewedSmartPlan(p, { cuts: [2], omit: [2] }, 6), null);
 });
 test("a letterhead that changes splits (running headers)", () => {
   const p = smartSplit([sig("ACME LTD", "x"), sig("ACME LTD", "y"), sig("Globex Corp", "z"), sig("Globex Corp", "w")]);

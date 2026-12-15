@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Download } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
 import { useI18n } from "../I18n";
 import { useSmartPlan } from "./splitHints";
 import { pageCount, thumbUrl } from "@/lib/pdf/thumbs";
-import { parseRanges } from "@/lib/pdf/common";
-import { editableSmartRanges, rangeLabel, rangesGroups } from "@/lib/pdf/split-plan";
+import { baseName, parseRanges } from "@/lib/pdf/common";
+import { editableSmartRanges, proposedReview, rangeLabel, rangesGroups, reviewedSmartPlan, runs, smartPartNames, type SmartReview } from "@/lib/pdf/split-plan";
 import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/pdf/pagehash";
 
 // Split PDF: the pages as they will be cut, one coloured box per file the
@@ -20,9 +21,13 @@ import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/p
 const HUES = [24, 205, 145, 280, 330, 60, 175, 250];
 const MAX_FILES = 24;
 
-export function SplitPreview({ file, options, setOptions }: { file: File; options: Record<string, unknown>; setOptions: Dispatch<SetStateAction<Record<string, unknown>>> }) {
+export function SplitPreview({ file, options, setOptions, review, onReview }: {
+  file: File; options: Record<string, unknown>; setOptions: Dispatch<SetStateAction<Record<string, unknown>>>;
+  review?: SmartReview; onReview: (value: SmartReview | null) => void;
+}) {
   const { t } = useI18n();
   const [total, setTotal] = useState<number | null>(null);
+  const [cutPage, setCutPage] = useState("");
   useEffect(() => {
     let live = true;
     pageCount(file).then((n) => live && setTotal(n)).catch(() => {});
@@ -31,27 +36,95 @@ export function SplitPreview({ file, options, setOptions }: { file: File; option
     };
   }, [file]);
   const smart = options.splitMode === "smart";
-  const plan = useSmartPlan(file, smart, options.dropBlank === false);
+  const detected = useSmartPlan(file, smart, options.dropBlank === false);
   if (!total || total < 2) return null;
+  const plan = detected && review ? reviewedSmartPlan(detected, review, total) : detected;
   const groups = smart ? plan?.groups : rangesGroups(options, total);
   if (!groups?.length) return null;
   const shown = groups.slice(0, MAX_FILES);
   const editable = plan ? editableSmartRanges(groups) : null;
-  const dividers = plan?.separators ?? [];
-  const list = [...dividers.slice(0, 12).map((p) => p + 1), ...(dividers.length > 12 ? ["…"] : [])].join(", ");
+  const names = plan ? smartPartNames(file.name, plan, options.prefix === true) : [];
+  const draft = review ?? (detected && proposedReview(detected));
+  const omitted = draft ? draft.omit : [];
+  const kept = (plan?.separators ?? []).filter((p) => !omitted.includes(p));
+  const dividers = [["split.review.omit", omitted], ["split.review.keep", kept]] as const;
+  const pageIndex = Number(cutPage) - 1;
+  const canAdd = !!draft && Number.isInteger(pageIndex) && pageIndex > 0 && pageIndex < total && !draft.cuts.includes(pageIndex) && !omitted.includes(pageIndex);
+  const savePlan = () => {
+    if (!plan) return;
+    const report = [
+      t("split.review.title"),
+      t("split.review.input", { name: file.name }),
+      t("split.review.signal", { why: t(`split.smart.why.${plan.signal}`) }),
+      ...dividers.filter(([, pages]) => pages.length).map(([key, pages]) => t(key, { list: runs(pages) })),
+      "",
+      ...plan.groups.map((pages, i) => t("split.review.part", { n: i + 1, name: names[i], pages: runs(pages) })),
+    ];
+    const url = URL.createObjectURL(new Blob([report.join("\n"), "\n"], { type: "text/plain;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${baseName(file.name)}-split-plan.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
   return (
     <div>
-      {smart && plan && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2" data-smart-review>
-        <div>
-          <p className="text-sm font-semibold">{t("split.review.title")}</p>
-          {dividers.length > 0 && <p className="text-[13px] text-muted" role="status">
-            {t(options.dropBlank === false ? "split.review.keep" : "split.review.omit", { list })}
-          </p>}
+      {smart && plan && draft && <section className="mt-3 rounded-xl border border-line bg-surface p-3 sm:p-4" data-smart-review>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">{t("split.review.title")}</h2>
+            <div className="mt-1 space-y-1 text-[13px] text-muted" role="status">
+              <p>{t("split.review.count", { n: plan.groups.length })}</p>
+              {dividers.filter(([, pages]) => pages.length).map(([key, pages]) => (
+                <p key={key}>{t(key, { list: pages.length > 12 ? `${runs(pages.slice(0, 12))}, …` : runs(pages) })}</p>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {editable && <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" onClick={() => setOptions((o) => ({ ...o, splitMode: "ranges", ranges: editable, mergeRanges: false }))}>
+              {t("split.review.edit")}
+            </button>}
+            <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" onClick={savePlan}>
+              <Download size={15} aria-hidden /> {t("split.review.download")}
+            </button>
+          </div>
         </div>
-        {editable && <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" onClick={() => setOptions((o) => ({ ...o, splitMode: "ranges", ranges: editable, mergeRanges: false }))}>
-          {t("split.review.edit")}
-        </button>}
-      </div>}
+        <details className="mt-3 border-t border-line pt-2">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("split.review.adjust")}</summary>
+          <p className="mb-3 text-[13px] text-muted">{t("split.review.help")}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="min-w-0">
+              <h3 className="mb-1 text-[13px] font-semibold">{t("split.review.boundaries")}</h3>
+              {draft.cuts.length > 0 && <ul className="mb-2 grid max-h-52 gap-1 overflow-y-auto">
+                {[...draft.cuts].sort((a, b) => a - b).map((p) => (
+                  <li key={p} className="flex items-center justify-between gap-2 rounded-md bg-surface-2 ps-2">
+                    <span className="text-[13px]">{t("split.review.before", { n: p + 1 })}</span>
+                    <button type="button" className="btn btn-quiet btn-sm min-h-11" aria-label={t("split.review.removeCut", { n: p + 1 })} onClick={() => onReview({ ...draft, cuts: draft.cuts.filter((x) => x !== p) })}>{t("split.review.remove")}</button>
+                  </li>
+                ))}
+              </ul>}
+              <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) { onReview({ ...draft, cuts: [...draft.cuts, pageIndex] }); setCutPage(""); } }}>
+                <label className="grid gap-1 text-[13px]">{t("split.review.newCut")}
+                  <input className="field min-h-11 w-24" type="number" min={2} max={total} step={1} value={cutPage} onChange={(e) => setCutPage(e.target.value)} />
+                </label>
+                <button type="submit" className="btn btn-sm min-h-11" disabled={!canAdd}>{t("split.review.add")}</button>
+              </form>
+            </div>
+            {plan.separators.length > 0 && <fieldset className="min-w-0">
+              <legend className="mb-1 text-[13px] font-semibold">{t("split.review.dividers")}</legend>
+              <div className="grid max-h-52 overflow-y-auto">
+                {plan.separators.map((p) => <label key={p} className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-[13px]">
+                  <input type="checkbox" className="h-4 w-4 accent-(--brand)" checked={!omitted.includes(p)} onChange={(e) => onReview({ ...draft, omit: e.target.checked ? omitted.filter((x) => x !== p) : [...omitted, p].sort((a, b) => a - b) })} />
+                  {t("split.review.keepPage", { n: p + 1 })}
+                </label>)}
+              </div>
+            </fieldset>}
+          </div>
+          {review && <button type="button" className="btn btn-quiet btn-sm mt-3 min-h-11" onClick={() => { onReview(null); setCutPage(""); }}>{t("split.review.reset")}</button>}
+        </details>
+      </section>}
     <ol data-split-preview className="mt-4 flex max-h-[min(46svh,420px)] min-h-[140px] flex-wrap content-start gap-3 overflow-y-auto overscroll-contain pe-1" aria-hidden>
       {shown.map((pages, i) => {
         const hue = HUES[i % HUES.length];
@@ -64,7 +137,7 @@ export function SplitPreview({ file, options, setOptions }: { file: File; option
             <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium tabular">
               <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] text-black" style={{ background: `oklch(0.78 0.13 ${hue})` }}>{i + 1}</span>
               <span className="text-muted">{label}</span>
-              {smart && plan?.names[i] && <span className="max-w-[160px] truncate">{plan.names[i]}</span>}
+              {smart && names[i] && <span className="max-w-[160px] truncate" title={names[i]}>{names[i]}</span>}
             </p>
             <div className="flex items-end gap-1.5">
               {thumbs.map((p, k) => p === null

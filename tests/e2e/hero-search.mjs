@@ -58,6 +58,21 @@ await suite(async ({ browser, test }) => {
       await page.waitForURL(/\/en\/video-contact-sheet$/);
     } finally { await page.close(); }
   });
+  await test("global search traps keyboard focus and restores it on Escape", async () => {
+    const page = await browser.newPage();
+    try {
+      await open(page, "/en");
+      await field(page).focus();
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.waitForFunction(() => document.activeElement?.matches(".cmd [role=combobox]"));
+      for (const key of ["Shift+Tab", "Tab", "Tab", "Tab", "Tab"]) {
+        await page.keyboard.press(key);
+        if (!(await page.evaluate(() => !!document.activeElement?.closest(".cmd")))) throw new Error(`focus escaped the command dialog on ${key}`);
+      }
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => document.activeElement?.matches(".hs [role=combobox]"));
+    } finally { await page.close(); }
+  });
 
   await test("directory family filters narrow results and can be cleared", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });

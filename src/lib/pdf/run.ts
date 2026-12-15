@@ -104,6 +104,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         ...(o.maxSize === undefined ? { maxMb: n(o.maxMb) } : { maxSize: n(o.maxSize), sizeUnit: s(o.sizeUnit) }),
         allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel), prefix: files.length > 1,
         parts: n(o.splitParts), counts: s(o.splitCounts), dropBlank: o.dropBlank === undefined ? true : b(o.dropBlank),
+        smartReview: files.length === 1 ? o.smartReview : undefined,
         textPattern: s(o.splitText), textNames: o.splitTextNames === undefined ? true : b(o.splitTextNames),
       };
       if (files.length === 1) return split(files[0], opts, progress);

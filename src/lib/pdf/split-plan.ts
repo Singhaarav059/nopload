@@ -2,7 +2,7 @@
 // file, and the files a choice of ranges or a page count gives. The
 // workspace shows them under the options; split() names its parts the same way.
 
-import { parseRanges } from "./common";
+import { baseName, parseRanges } from "./common";
 
 // Pages as a label, 1-based: "4", or "2-5" for a run.
 export const rangeLabel = (pages: number[]) =>
@@ -16,7 +16,7 @@ export function editableSmartRanges(groups: number[][]): string | null {
 }
 
 // Any pages as runs: "1-3, 5".
-function runs(pages: number[]) {
+export function runs(pages: number[]) {
   const out: string[] = [];
   for (let i = 0; i < pages.length; ) {
     let j = i;
@@ -123,6 +123,53 @@ export { runs as pageRuns };
 export type PageSig = { lines: string[]; blank?: true };
 export type SmartSignal = "pageof" | "number" | "separator" | "letterhead";
 export type SmartPlan = { signal: SmartSignal; groups: number[][]; names: (string | undefined)[]; separators: number[] };
+export type SmartReview = { cuts: number[]; omit: number[] };
+
+export function proposedReview(plan: SmartPlan): SmartReview {
+  const kept = new Set(plan.groups.flat());
+  return { cuts: plan.groups.slice(1).map((group) => group[0]), omit: plan.separators.filter((p) => !kept.has(p)) };
+}
+
+// One editable description for both the live preview and the actual export.
+// A cut is a page index (start of a part). Only recognized dividers may
+// be omitted here, and each remaining source page lands in exactly one PDF.
+export function reviewedSmartPlan(plan: SmartPlan, review: unknown, total: number): SmartPlan | null {
+  if (!review || typeof review !== "object" || !("cuts" in review) || !("omit" in review)) return null;
+  if (!Array.isArray(review.cuts) || !Array.isArray(review.omit)) return null;
+  const dividers = new Set(plan.separators);
+  if (review.cuts.some((p) => !Number.isInteger(p) || p <= 0 || p >= total)
+    || review.omit.some((p) => !dividers.has(p))) return null;
+  const omit = new Set<number>(review.omit);
+  const cuts = [...new Set<number>(review.cuts)].sort((a, b) => a - b);
+  const knownNames = new Map(plan.groups.map((group, i) => [i === 0 ? 0 : group[0], plan.names[i]]));
+  const groups: number[][] = [], names: SmartPlan["names"] = [];
+  toGroups(cuts, total).forEach((group) => {
+    const kept = group.filter((p) => !omit.has(p));
+    if (kept.length) { groups.push(kept); names.push(knownNames.get(group[0])); }
+  });
+  return groups.length ? { ...plan, groups, names } : null;
+}
+
+// File names from document titles, with filesystem characters removed and
+// repeated titles numbered. An empty title falls back to page numbers.
+export function fileNames(titles: (string | undefined)[]) {
+  const taken = new Set<string>();
+  return titles.map((title) => {
+    const clean = (title ?? "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 120).trim();
+    if (!clean) return undefined;
+    let name = clean;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${clean} (${k})`;
+    taken.add(name.toLowerCase());
+    return `${name}.pdf`;
+  });
+}
+
+// The dry run and actual split must give the same part names.
+export function smartPartNames(file: string, plan: SmartPlan, prefix = false) {
+  const stem = baseName(file);
+  const names = fileNames(plan.names);
+  return plan.groups.map((pages, i) => names[i] ? (prefix ? `${stem}-${names[i]}` : names[i]!) : `${stem}-${rangeLabel(pages)}.pdf`);
+}
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 

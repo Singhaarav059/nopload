@@ -62,6 +62,7 @@ export function CommandBar() {
   }, [wantsKit, locale, retry]);
   const [, setTheme] = useTheme();
   const input = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const key = useSyncExternalStore(() => () => {}, modKey, () => "Ctrl");
 
@@ -148,10 +149,16 @@ export function CommandBar() {
 
   useEffect(() => {
     if (!open) return;
+    const trigger = document.activeElement;
+    const modal = dialog.current;
     document.documentElement.dataset.sheet = "";
-    requestAnimationFrame(() => input.current?.focus());
+    const frame = requestAnimationFrame(() => input.current?.focus());
     return () => {
+      cancelAnimationFrame(frame);
       delete document.documentElement.dataset.sheet;
+      if (trigger instanceof HTMLElement && trigger.isConnected && (modal?.contains(document.activeElement) || document.activeElement === document.body)) {
+        trigger.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
@@ -163,7 +170,14 @@ export function CommandBar() {
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing || e.target instanceof HTMLButtonElement && e.key === "Enter") return;
-    if (e.key === "ArrowDown") {
+    if (e.key === "Tab") {
+      const stops = [...(dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled), a[href]') ?? [])].filter((el) => el.tabIndex >= 0 && el.getClientRects().length);
+      const first = stops[0], last = stops.at(-1);
+      if (first && (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setAt((current + 1) % Math.max(1, flat.length));
     } else if (e.key === "ArrowUp") {
@@ -182,7 +196,7 @@ export function CommandBar() {
   return (
     <div className="cmd-wrap" onKeyDown={onKey} data-closing={closing || undefined} data-instant={instant || undefined}>
       <button type="button" aria-label={t("nav.close")} tabIndex={-1} className="cmd-scrim" onClick={close} />
-      <div role="dialog" aria-modal aria-label={t("cmd.label")} className="cmd">
+      <div ref={dialog} role="dialog" aria-modal aria-label={t("cmd.label")} className="cmd">
         <label className="cmd-field">
           <Search size={19} strokeWidth={1.8} className="shrink-0 text-muted" />
           <input

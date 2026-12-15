@@ -6,7 +6,7 @@ import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } f
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { rangeLabel, readSignatures, smartSplit } from "./split-plan";
+import { fileNames, rangeLabel, readSignatures, reviewedSmartPlan, smartPartNames, smartSplit } from "./split-plan";
 import type { Family } from "./fonts";
 import type { FaceSample } from "./stamplayout";
 
@@ -740,6 +740,8 @@ export type SplitOptions = {
   counts?: string;
   // "blank": blank pages (at Remove Blank Pages' normal level) end a file; dropBlank leaves them out.
   dropBlank?: boolean;
+  // One explicitly reviewed Smart Split plan, scoped to a single source file.
+  smartReview?: unknown;
   // "text": a page with this text on it (any case, spaces loose) starts a file; textNames names it after that line.
   textPattern?: string;
   textNames?: boolean;
@@ -836,10 +838,12 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     if (opts.textNames) names = fileNames(bounds.map((b) => b.title)).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
   } else if (opts.splitMode === "smart") {
     // Where the document changes: page numbers starting again, a new invoice number, separator sheets or a new letterhead.
-    const plan = smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
-    if (!plan) throw new PdfError("no_boundary", file.name);
+    const proposed = smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
+    if (!proposed) throw new PdfError("no_boundary", file.name);
+    const plan = opts.smartReview === undefined ? proposed : reviewedSmartPlan(proposed, opts.smartReview, total);
+    if (!plan) throw new PdfError("bad_ranges", file.name);
     groups = plan.groups;
-    names = fileNames(plan.names).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
+    names = smartPartNames(file.name, plan, opts.prefix);
   } else if (opts.splitMode === "bookmarks") {
     const starts = bookmarkStarts(src, Math.max(1, Math.floor(opts.bookmarkLevel ?? 1)));
     if (!starts.length) throw new PdfError("no_bookmarks", file.name);
@@ -977,21 +981,6 @@ function bookmarkStarts(doc: PDFDocument, level: number) {
   };
   walk(doc.catalog.lookupMaybe(N("Outlines"), PDFDict)?.get(N("First")), 1);
   return [...found.values()].sort((a, b) => a.page - b.page);
-}
-
-// File names from bookmark titles: characters file systems refuse become
-// spaces, and a name that's taken gets a number ("Notes (2).pdf"). No title
-// leaves the part to its page numbers.
-function fileNames(titles: (string | undefined)[]) {
-  const taken = new Set<string>();
-  return titles.map((title) => {
-    const clean = (title ?? "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 120).trim();
-    if (!clean) return undefined;
-    let name = clean;
-    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${clean} (${k})`;
-    taken.add(name.toLowerCase());
-    return `${name}.pdf`;
-  });
 }
 
 // One entry per output page. `file` indexes the input list; `blank` inserts an empty page.
