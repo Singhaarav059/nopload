@@ -1,0 +1,30 @@
+name: Keyboard tray proof
+on:
+  push:
+    branches: [dot/nopload-gallery-keyboard-proof]
+permissions:
+  contents: read
+jobs:
+  tray:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build:static
+      - run: npx playwright-core install --with-deps chromium webkit
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Serve the static site
+        run: |
+          nohup npm run serve:static > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3202/en >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Keyboard tray ordering on desktop and phone, three times per browser
+        run: |
+          result=0
+          for i in 1 2 3; do node tests/qa/gallery.mjs --browsers chromium,webkit --only '^tray ' || result=1; done
+          exit "$result"
