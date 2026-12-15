@@ -58,6 +58,7 @@ retry works inside the same batch rather than requiring the completed files to r
 - **Summarize PDF.** Keep Copy and plain-text download disabled until the summary is ready. The two previously failing Chromium checks now wait for rendered text and inspect the server-AI disclosure in the current page layout.
 - **Spreadsheet Editor.** The live editor reproduced a 5,000-row chain that showed #VALUE! for an early reference even though later cells calculated correctly. Recovery now computes explicit prerequisites first instead of trying the same row order again. Regression cases cover the 5,000 rows, cross-sheet chains, a real cycle, and a circular reference in an unused branch.
 - **Screenshot Editor.** Actual-size PNG, JPG, WebP and PDF export, clipboard PNG, and desktop/phone layout passed on the live screenshot route. Export now also accepts an exact custom width without distorting the aspect ratio. The Chromium export-modal check read back 233×163 from a 380×266 input and confirmed zero and excessive widths could not be saved.
+- **Video Frame Extractor.** Desktop and phone Chromium runs passed on the hosted preview: three scene starts, ten real keyframes, repeat skipping, four named captures and a ZIP containing only the three selected images.
 - The French offline compression tests pass on the hosted preview, both by direct navigation and by an in-app link. The test follows the vendor version registered by the deployed service worker rather than assuming its version matches the local checkout.
 
 ## Open

@@ -49,7 +49,11 @@ async function run(page, slug, file, values = []) {
     const problem = page.locator("[data-kit-tool] section[aria-live] [role=alert]");
     await save.or(problem).first().waitFor({ timeout: 240000 });
     if (await problem.count()) throw new Error(await problem.first().innerText());
-    const [download] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    await save.click();
+    const downloadButton = page.locator("[data-kit-tool] section[aria-live]").getByRole("button", { name: "Download", exact: true });
+    await downloadButton.or(problem).first().waitFor({ timeout: 30000 });
+    if (await problem.count()) throw new Error(await problem.first().innerText());
+    const [download] = await Promise.all([page.waitForEvent("download"), downloadButton.click()]);
     const data = readFileSync(await download.path(), "base64");
     return page.evaluate(async (b64) => {
       const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());

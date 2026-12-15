@@ -29,8 +29,9 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
     return full.current.canvas;
   }, [doc]);
   const box = useRef<HTMLDivElement>(null);
-  const sourceWidth = (doc.crop?.w ?? doc.w) + (doc.frame.on ? 2 * doc.frame.pad : 0);
-  const sourceHeight = (doc.crop?.h ?? doc.h) + (doc.frame.on ? 2 * doc.frame.pad : 0);
+  const padding = doc.frame.on ? 2 * Math.round(doc.frame.pad) : 0;
+  const sourceWidth = Math.max(1, Math.round(doc.crop?.w ?? doc.w)) + padding;
+  const sourceHeight = Math.max(1, Math.round(doc.crop?.h ?? doc.h)) + padding;
   const w = scale === "custom" ? Number(customWidth) : Math.max(1, Math.round(sourceWidth * scale / 100));
   const h = Math.max(1, Math.round(scale === "custom" ? sourceHeight * w / sourceWidth : sourceHeight * scale / 100));
   const valid = Number.isSafeInteger(w) && w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA;
