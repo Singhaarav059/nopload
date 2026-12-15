@@ -122,7 +122,16 @@ retry works inside the same batch rather than requiring the completed files to r
   options disclosure, mobile settings sheet, keyboard drag handle and name
   controls. A real pointer click after ordinary scrolling and separate
   keyboard navigation were verified without increasing timeouts.
+  In the keyboard-order check, wait for the moved neighbor, not a generic
+  live-region message that can also report pickup. The
+  [focused repeat](https://github.com/Singhaarav059/nopload/actions/runs/49592289875)
+  passed three times on desktop and phone in both browsers (12/12), including
+  final tray order and result order in the gallery.
 
 The matrix checks each English Kit route and its default workflow or dedicated
 workspace. It does not claim every option combination, every locale, or
 physical camera/microphone coverage.
+
+A separate [PDF engine run](https://github.com/Singhaarav059/nopload/actions/runs/49588432184/job/152698985115)
+timed out on LibreOffice’s formatted Excel-sheet conversion. This is not part
+of the WebKit scroll, Sign PDF unlock, or Kit coverage passes reported above.
