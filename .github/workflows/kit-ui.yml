@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [dot/nopload-kit-ui-verification]
-    paths: ['.github/workflows/kit-ui.yml', 'tests/qa/**', 'src/**']
 
 permissions:
   contents: read
@@ -31,14 +30,34 @@ jobs:
       - run: npm ci
       - run: npm run build:static
       - run: npx playwright-core install --with-deps chromium
-      - name: Check fixture encoder
-        run: ffmpeg -version
+      - name: Install fixture encoder
+        run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Serve the static build
+        run: |
+          nohup npm run serve:static > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3202/en >/dev/null && exit 0; sleep 1; done
+          echo "Server did not start" && exit 1
       - name: Exercise Kit routes
         if: matrix.part != 'custom'
-        run: node tests/qa/kit-ui.mjs --browsers chromium --shard ${{ matrix.part }}/4
+        run: node tests/qa/kit-ui.mjs --browsers chromium --strict --shard ${{ matrix.part }}/4
       - name: Exercise dedicated workspaces
         if: matrix.part == 'custom'
         run: node tests/qa/kit-custom.mjs --browsers chromium
+      - name: AI Background Remover export
+        if: matrix.part == 'custom' && !cancelled()
+        run: node tests/e2e/ai-images.mjs chromium
+        env:
+          E2E_ONLY: "^remover: transparent, model from this site$"
+      - name: Editors and focused video/gallery regressions
+        if: matrix.part == 'custom' && !cancelled()
+        run: |
+          result=0
+          for suite in doc-editor sheet-editor slides-editor; do
+            node tests/e2e/$suite.mjs chromium || result=1
+          done
+          E2E_ONLY='^(export PNG|custom export width|phone 390)' node tests/e2e/shot-editor.mjs chromium || result=1
+          node tests/qa/gallery.mjs --browsers chromium || result=1
+          exit "$result"
       - name: Save browser results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

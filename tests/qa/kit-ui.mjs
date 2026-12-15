@@ -5,12 +5,12 @@
 // Opens /en/<slug>, waits for hydration, gives file tools their default
 // fixture through the file input, presses Run/Generate where the tool has
 // one, and waits for the result area. Checks: the page has the tool's h1 and
-// title, a result (or an alert with a message) appears, no uncaught page
+// title, a result (or the exact expected validation message) appears, no uncaught page
 // errors, no console errors, no CSP violations and no request leaves the
 // origin. Custom screens are only checked for rendering here (kit-custom.mjs
 // drives them). Results: tests/qa/.results/kit-ui-<browser>.json.
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { arg, base, engines, ensureServer, launch, recorder, root, save } from "./lib/common.mjs";
 // WebKit reports a fetch cut short by the next navigation (a service-worker
 // update check, a route prefetch) as an "access control" error; not a page bug.
@@ -19,10 +19,16 @@ import { makeFixtures, FX } from "./fixtures.mjs";
 import { defaultFiles } from "./lib/kitplan.mjs";
 import { kitForNode } from "./lib/bundle.mjs";
 
-// Defaults that can't run by design: a password to type, a sample that is broken
-// on purpose to show the validator, a start time past the 2-second test clip,
-// an empty paste box, an image given to a text tool.
-const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker|base64-to-file|text-encoding-converter)$/;
+// These tools deliberately ship examples that demonstrate their error messages.
+const EXPECTED_ALERTS = new Map([
+  ["json-validator", /line\s*\d|JSON/i],
+  ["xml-validator", /line\s*\d|closing tag|mismatch/i],
+  ["decrypt-text", /^Paste the encrypted text first\.$/],
+]);
+const workOrigin = new URL(base).origin;
+const strict = process.argv.includes("--strict");
+const recycle = Number(arg("recycle", "25"));
+if (!Number.isSafeInteger(recycle) || recycle < 1) throw new Error("Use a positive --recycle count.");
 const only = arg("only") ? new RegExp(arg("only")) : null;
 const shard = arg("shard", "1/1");
 const [part, total] = shard.split("/").map(Number);
@@ -38,33 +44,50 @@ const selected = KIT.filter((t, i) => (!only || only.test(t.slug)) && i % total 
 
 for (const engine of engines()) {
   const browser = await launch(engine);
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  let ctx;
   let throttled = 0;
   const foreign = [];
   // Only web requests count: chrome:// and chrome-extension:// are Chromium's own
   // PDF viewer drawing a PDF result, not the page reaching out.
-  await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => { foreign.push(r.request().url()); return r.abort(); });
   for (const [i, t] of selected.entries()) {
+    // A full sweep shouldn't retain every prior page's service-worker caches,
+    // browser storage or preferences. Each shard still runs the real worker.
+    if (i % recycle === 0) {
+      if (ctx) await ctx.close();
+      ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== workOrigin, (r) => { foreign.push(r.request().url()); return r.abort(); });
+    }
     let rateLimited = false;
     await R.test(engine, t.slug, async () => {
       const page = await ctx.newPage();
-      const errors = [], consoleErr = [];
+      const errors = [], consoleErr = [], assets = [];
+      let phase = "navigation";
       await page.addInitScript(() => {
         window.__csp = [];
         document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.blockedURI + " " + e.violatedDirective));
       });
       page.on("response", (r) => {
-        if (r.status() === 429 && ["document", "script", "stylesheet"].includes(r.request().resourceType())) rateLimited = true;
+        const important = ["document", "script", "stylesheet", "worker"].includes(r.request().resourceType());
+        if (r.status() === 429) rateLimited = true;
+        if (r.status() >= 400 && important) assets.push(`${r.status()} ${new URL(r.url()).pathname}`);
       });
       page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 160)));
       page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 404/.test(m.text())) consoleErr.push(m.text().slice(0, 160)); });
       foreign.length = 0;
+      async function checkDiagnostics() {
+        const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
+        if (assets.length) throw new Error("asset: " + assets[0]);
+        if (errors.length) throw new Error("page error: " + errors[0]);
+        if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));
+      }
       try {
         // A kit tool sharing a main tool's slug (pdf-viewer) is shown as the main tool.
         if (MAIN.has(t.slug)) return { ok: "skip", detail: "shown as the main tool of the same name" };
         const nav = await page.goto(`${base}/en/${t.slug}`, { waitUntil: "domcontentloaded" });
         if (!nav?.ok()) throw new Error(`tool route returned HTTP ${nav?.status() ?? "unknown"}`);
-        await page.waitForSelector(`[data-kit-tool="${t.slug}"]`, { timeout: 20000 });
+        phase = "hydration";
+        const workspace = page.locator(`[data-kit-tool="${t.slug}"]`).first();
+        await workspace.waitFor({ timeout: 20000 });
         const h1 = (await page.locator("h1").first().innerText()).replace(/\s+/g, " ").trim();
         const title = await page.title();
         if (h1.replace(/\s/g, "") !== t.name.replace(/\s/g, "")) throw new Error(`h1 "${h1}" ≠ "${t.name}"`);
@@ -77,54 +100,116 @@ for (const engine of engines()) {
           if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; custom screen not counted" };
           const n = await controls.count();
           if (!n) return { ok: "warn", detail: `custom screen shows only a message: ${(await alert.first().innerText()).slice(0, 140)}` };
-          if (errors.length) throw new Error("page error: " + errors[0]);
+          await checkDiagnostics();
+          if (consoleErr.length) return { ok: "warn", detail: `custom screen; console error: ${consoleErr[0]}` };
           return `custom screen renders (${n} controls)`;
         }
         // Wait for hydration of the workspace.
         await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 });
+        phase = "input";
+        if (t.slug === "base64-to-file") await workspace.locator("textarea:not([readonly])").first().fill("data:text/plain;base64,SGVsbG8sIEtpdCE=");
+        if (t.slug === "exif-editor") await workspace.getByLabel("Author", { exact: true }).fill("AllKit QA");
+        if (t.slug === "encrypt-file" || t.slug === "encrypt-text") await workspace.getByLabel("Password", { exact: true }).fill("testing-only-river-moon-4725");
+        if (t.slug === "apply-lut") {
+          await workspace.locator("input[data-from-file=cube]").setInputFiles({ name: "invert.cube", mimeType: "text/plain", buffer: Buffer.from("LUT_1D_SIZE 2\n1 1 1\n0 0 0\n") });
+          await page.waitForFunction(() => document.querySelector('[data-kit-tool="apply-lut"] textarea')?.value.startsWith("LUT_1D_SIZE 2"));
+        }
+        if (t.slug === "video-splitter") await workspace.getByLabel("Split", { exact: true }).selectOption("parts");
         if (t.input === "file" || t.input === "files") {
           // Playwright's WebKit on Linux decodes through GStreamer, whose Vorbis decoder never
           // answers: a WebM with Vorbis sound never finishes there (Safari has no Vorbis decoder,
           // so the sound is dropped instead). WebKit gets the MOV instead; WebM is covered in Chromium.
-          const all = defaultFiles(t);
+          const all = t.slug === "text-encoding-converter" ? ["latin1.txt"] : t.slug === "apply-lut" ? ["photo.png"] : defaultFiles(t);
           // The MOV takes its place, so a tool that needs two videos (Video Joiner) still gets two.
           const files = engine === "webkit" && all.length > 1 ? all.map((f) => (/\.webm$/.test(f) ? "clip.mov" : f)) : all;
-          if (!files.length) return { ok: "skip", detail: "needs a file another tool makes (covered in kit-custom chain)" };
+          if (!files.length) {
+            await checkDiagnostics();
+            if (t.slug === "decrypt-file") return { ok: "skip", detail: "input comes from Encrypt File; the round trip runs in kit-custom" };
+            throw new Error("missing file fixture mapping");
+          }
+          const missing = files.filter((f) => !existsSync(join(FX, f)));
+          if (missing.length) throw new Error(`missing generated fixture: ${missing.join(", ")}`);
           // The tray's own picker: not its folder picker, nor a field that opens a value from a file.
-          await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files.map((f) => join(FX, f)));
+          const picker = workspace.locator("input[type=file]:not([webkitdirectory]):not([data-from-file])").first();
+          if (t.slug === "ai-image-upscaler") {
+            // One real model tile is enough to prove the worker downloads, runs,
+            // and returns pixels without benchmarking inference on the CI CPU.
+            const card = await page.evaluate(() => {
+              const c = document.createElement("canvas");
+              c.width = 32; c.height = 24;
+              const g = c.getContext("2d");
+              g.fillStyle = "#263a64"; g.fillRect(0, 0, 32, 24);
+              g.fillStyle = "#ec9041"; g.fillRect(5, 5, 10, 13);
+              return c.toDataURL().split(",")[1];
+            });
+            await picker.setInputFiles({ name: "card.png", mimeType: "image/png", buffer: Buffer.from(card, "base64") });
+          } else {
+            await picker.setInputFiles(files.map((f) => join(FX, f)));
+          }
         }
+        phase = "run";
         // The main button (in the settings panel since the side-panel layout), or an older top-level one.
         const btn = page.locator(`[data-kit-tool="${t.slug}"] button.kw-go, [data-kit-tool="${t.slug}"] > div > button.btn-primary`);
-        if (await btn.count()) await btn.first().click();
+        if (await btn.count()) await btn.first().click({ timeout: 15000 });
+        phase = "result";
         // Video and audio take longer; an AI tool runs its model on the CPU (WebAssembly), longer still.
         const media = /audio|video/.test(t.accept ?? "");
         const res = await page.waitForFunction((s) => {
-          const sec = document.querySelector(`[data-kit-tool="${s}"] section[aria-live]`);
+          const sec = document.querySelector(`[data-kit-tool="${s}"] section.kw-out`);
           if (!sec || sec.getAttribute("aria-busy") === "true" || !sec.children.length) return null;
           const alert = sec.querySelector("[role=alert]");
           if (alert) return { kind: "alert", text: alert.textContent.trim().slice(0, 200) };
+          if (sec.querySelector(".kw-empty")) return null;
+          const pendingMedia = [...sec.querySelectorAll(".card > .checker")].some((x) => !x.querySelector("img"));
+          if (pendingMedia) return null;
           const kinds = [];
-          for (const [sel, k] of [["textarea", "text"], ["table", "table"], ["img", "image"], ["audio", "audio"], ["video", "video"], ["iframe", "frame"], ["dl", "stats"], ["pre", "css"], ["ul", "list"]]) if (sec.querySelector(sel)) kinds.push(k);
+          for (const [sel, k] of [["textarea", "text"], ["table", "table"], ["img", "image"], ["audio", "audio"], ["video", "video"], ["iframe", "frame"], ["dl", "stats"], ["pre", "css"], ["ul", "list"], ["[data-gallery-item]", "files"]]) if (sec.querySelector(sel)) kinds.push(k);
           const imgs = [...sec.querySelectorAll("img")];
-          if (imgs.length && !imgs.every((i) => i.complete)) return null;
-          const broken = imgs.filter((i) => i.naturalWidth === 0).length;
-          const txt = sec.querySelector("textarea")?.value ?? sec.innerText;
-          return { kind: kinds.join("+") || "other", broken, len: txt.length, head: txt.slice(0, 120) };
+          if (imgs.some((i) => i.loading !== "lazy" && !i.complete)) return null;
+          if ((s === "ai-image-upscaler" || s === "apply-lut") && !imgs.some((i) => i.complete)) return null;
+          const broken = imgs.filter((i) => i.complete && i.naturalWidth === 0).length;
+          const text = sec.querySelector("textarea")?.value ?? sec.innerText.trim();
+          if (!text && !kinds.length) return null;
+          const dims = imgs.map((i) => [i.naturalWidth, i.naturalHeight]);
+          const files = [...sec.querySelectorAll("[data-gallery-item]")].map((item) => item.getAttribute("data-gallery-item"));
+          return { kind: kinds.join("+") || "other", broken, len: text.length, dims, files };
         }, t.slug, { timeout: media ? 60000 : /^ai-/.test(t.slug) ? 120000 : 25000, polling: 250 }).then((h) => h.jsonValue());
-        const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
         if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; output not counted" };
-        if (errors.length) throw new Error("page error: " + errors[0]);
-        if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));
+        await checkDiagnostics();
         // A clear message is the right default for tools that need input first.
         // WebKit on Linux has no video MediaRecorder: the tool says so, which is right; the environment can't test it.
-        if (res.kind === "alert" && /can't record video \(MediaRecorder\)/.test(res.text)) return { ok: "skip", detail: `environment: ${res.text}` };
-        if (res.kind === "alert") return { ok: NEEDS_INPUT.test(t.slug) ? true : "warn", detail: `alert: ${res.text}` };
+        if (engine === "webkit" && res.kind === "alert" && /can't record video \(MediaRecorder\)/.test(res.text)) return { ok: "skip", detail: `environment: ${res.text}` };
+        if (res.kind === "alert") {
+          if (!EXPECTED_ALERTS.get(t.slug)?.test(res.text)) return { ok: "warn", detail: `unexpected alert: ${res.text}` };
+          if (consoleErr.length) return { ok: "warn", detail: `validator; console error: ${consoleErr[0]}` };
+          if (t.slug !== "decrypt-text") {
+            const valid = t.slug === "json-validator" ? '{"name":"AllKit"}' : "<root><item>AllKit</item></root>";
+            await workspace.locator("textarea:not([readonly])").first().fill(valid);
+            await workspace.locator(".kw-out dl dd").filter({ hasText: /^Yes\s*✓$/ }).waitFor({ timeout: 5000 });
+            await checkDiagnostics();
+            return "sample reported invalid; edited input reported valid";
+          }
+          return `expected empty-input message: ${res.text}; text round trip in kit-custom`;
+        }
+        if (t.slug === "ai-image-upscaler" && !res.dims.some(([w, h]) => w === 64 && h === 48)) throw new Error(`expected a 64 × 48 px AI result; got ${JSON.stringify(res.dims)}`);
+        if (t.slug === "apply-lut" && !res.dims.some(([w, h]) => w === 640 && h === 480)) throw new Error(`expected a 640 × 480 px LUT result; got ${JSON.stringify(res.dims)}`);
+        if (t.slug === "video-splitter" && res.files.length !== 3) throw new Error(`expected 3 clip exports; got ${res.files.length}`);
+        if (t.slug === "base64-to-file") {
+          if (res.files.length !== 1 || res.files[0] !== "file.txt") throw new Error(`expected file.txt, got ${res.files.join(", ")}`);
+          const [download] = await Promise.all([
+            page.waitForEvent("download", { timeout: 10000 }),
+            workspace.locator("[data-gallery-item]").getByRole("button", { name: /^Download/ }).first().click({ timeout: 10000 }),
+          ]);
+          if (download.suggestedFilename() !== "file.txt" || readFileSync(await download.path(), "utf8") !== "Hello, Kit!") throw new Error("decoded download did not match the input bytes");
+        }
+        const failedInput = workspace.locator('[data-tray] [data-tray-status="failed"]');
+        if (await failedInput.count()) throw new Error(`input failed: ${(await failedInput.first().innerText()).slice(0, 140)}`);
         if (res.broken) throw new Error(`${res.broken} broken image(s) in result`);
         if (consoleErr.length) return { ok: "warn", detail: `${res.kind}; console error: ${consoleErr[0]}` };
         return `${res.kind} ${res.len ? res.len + " chars" : ""}`;
       } catch (error) {
         if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; test interrupted" };
-        throw error;
+        throw new Error(`${phase}: ${error.message}`);
       } finally {
         await page.close().catch(() => {});
       }
@@ -144,4 +229,5 @@ const failed = R.finish();
 console.log("QA_SUMMARY " + JSON.stringify({ scope: "kit UI", shard, registryTools: KIT.length, selectedTools: selected.length, attemptedCases: R.results.length,
   passed: R.results.filter((r) => r.ok === true).length, warnings: R.results.filter((r) => r.ok === "warn").length,
   skipped: R.results.filter((r) => r.ok === "skip").length, failed, interrupted }));
-process.exitCode = failed || interrupted || !selected.length ? 1 : 0;
+const warnings = R.results.filter((r) => r.ok === "warn").length;
+process.exitCode = failed || interrupted || !selected.length || (strict && warnings) ? 1 : 0;
