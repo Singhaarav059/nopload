@@ -855,7 +855,7 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
   // A batch of PDFs or Word files: each through the converter alone, saved as a file named after it.
   const EXT: Record<string, string> = { text: "txt", md: "md", html: "html" };
   const each = async (c: Parameters<NonNullable<KitTool["run"]>>[0]): Promise<Out> => {
-    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; error: string }[] = [], to = String(c.o.to);
+    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; original: File; error: string }[] = [], to = String(c.o.to);
     for (const [i, f] of c.files.entries()) {
       if (c.signal?.aborted) break;
       c.onFile?.(f, { state: "working" });
@@ -874,7 +874,7 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         files.push({ name, blob, original: f });
         c.onFile?.(f, { state: "done", outputs: 1 });
       } catch (e) {
-        failed.push({ name: f.name, error: (e as Error).message || String(e) });
+        failed.push({ name: f.name, original: f, error: (e as Error).message || String(e) });
         c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
       }
       c.progress((i + 1) / c.files.length);

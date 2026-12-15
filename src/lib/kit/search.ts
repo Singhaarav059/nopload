@@ -62,3 +62,24 @@ export function kitMatcher(query: string): (t: Searchable) => boolean {
   const m = textMatcher(query);
   return (t) => m(`${t.name} ${t.desc} ${t.slug.replace(/-/g, " ")} ${t.keywords ?? ""} ${t.family}`);
 }
+
+// Rank actual tool names and explicit format pairs before general descriptions.
+export function rankCatalog<T extends Searchable>(query: string, tools: readonly T[], locale: string, limit = 7): T[] {
+  const norm = (s: string) => s.normalize("NFKC").toLocaleLowerCase(locale).trim().replace(/[-\s]+/g, " ");
+  const n = norm(query);
+  if (!n) return [];
+  const eligible = kitMatcher(n), byTitle = textMatcher(n);
+  const pair = (s: string) => s.replace(/\bjpeg\b/g, "jpg");
+  const seen = new Set<string>();
+  const ranked: { tool: T; score: number; index: number }[] = [];
+  for (const [index, tool] of tools.entries()) {
+    if (seen.has(tool.slug) || !eligible(tool)) continue;
+    seen.add(tool.slug);
+    const name = norm(tool.name), slug = norm(tool.slug);
+    const best = (s: string) => s === n ? 100 : s.startsWith(n) ? 75 : s.includes(n) ? 55 : 0;
+    const aliases = pair(norm(tool.keywords ?? ""));
+    const direct = n.includes(" ") && (` ${aliases} `).includes(` ${pair(n)} `) ? 65 : 0;
+    ranked.push({ tool, index, score: Math.max(best(name), best(slug), direct, byTitle(`${name} ${slug}`) ? 35 : 0) });
+  }
+  return ranked.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, limit).map(({ tool }) => tool);
+}

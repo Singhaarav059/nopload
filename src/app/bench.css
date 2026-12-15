@@ -300,17 +300,21 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-h1 { font-family: var(--b-sans); font-weight: 600; font-size: clamp(36px, 4.6vw, 56px); line-height: 1.04; letter-spacing: -0.035em; color: var(--b-ink); text-wrap: balance; }
 .b-lede { margin-top: 16px; max-width: 52ch; font-size: 17px; line-height: 1.5; color: var(--b-ink-2); }
 .tk-hs-wrap { position: relative; margin-top: 32px; }
-.tk-home .hs { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding: 0 8px 0 16px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-raised); box-shadow: var(--b-sh-2); transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
+.tk-home .hs { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding-inline: 16px 8px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-raised); box-shadow: var(--b-sh-2); transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
 .tk-home .hs:focus-within { border-color: var(--b-tan); box-shadow: 0 0 0 3px rgb(247 148 29 / 0.2), var(--b-sh-2); }
 .tk-home .hs input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--b-ink); }
 .tk-home .hs input::placeholder { color: var(--b-ink-3); }
 .tk-home .hs-icon { width: 18px; height: 18px; fill: none; stroke: var(--b-ink-3); stroke-width: 1.8; stroke-linecap: round; }
 .tk-home .hs-choose { height: 40px !important; padding: 0 16px !important; border-radius: var(--b-r-ctl) !important; font-size: 14px; }
 .tk-home .hs-list { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: var(--z-popover); padding: 6px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3) !important; }
-.tk-home .hs-list li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--b-r-sm); cursor: pointer; }
-.tk-home .hs-list li[aria-selected="true"] { background: var(--b-fill-2); }
-.tk-home .hs-list b { font-size: 14px; font-weight: 500; color: var(--b-ink); }
-.tk-home .hs-list span { font-size: 13px; color: var(--b-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-home .hs-list { max-height: min(420px, 48dvh); overflow-y: auto; overscroll-behavior: contain; }
+.tk-home .hs-list ul { margin: 0; padding: 0; list-style: none; }
+.tk-home .hs-list li { display: block; padding: 0; }
+.tk-home .hs-list a { display: grid; gap: 2px; align-content: center; min-height: 44px; padding: 8px 12px; border-radius: var(--b-r-sm); }
+.tk-home .hs-list a[aria-selected="true"] { background: var(--b-fill-2); }
+.tk-home .hs-list b { font-size: 14px; font-weight: 600; color: var(--b-ink); }
+.tk-home .hs-list a span { font-size: 13px; color: var(--b-ink-3); overflow-wrap: anywhere; }
+.tk-home .hs-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; color: var(--b-ink-2); font-size: 13px; }
 .tk-acts { display: block !important; margin: 16px 0 0 !important; padding: 0 !important; max-width: none !important; background: none !important; }
 .tk-home .tk-acts .home-goals-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .tk-home .tk-acts .home-goal { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: var(--b-r-sm); background: transparent !important; border: 1px solid var(--b-line); color: var(--b-ink-2); font-size: 13.5px; font-weight: 500; box-shadow: none; transition: background-color var(--b-fast) var(--b-ease), border-color var(--b-fast) var(--b-ease), color var(--b-fast) var(--b-ease); }

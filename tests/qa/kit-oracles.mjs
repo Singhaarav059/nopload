@@ -304,6 +304,7 @@ const EXTRA = {
   "json-to-csv": [{ name: "empty {} and [] stay JSON", spec: { text: '[{"a":{},"b":[]}]' }, expect: all(has("{},[]"), lacks("[object Object]")) }],
   "json-to-typescript": [{ name: "same key, different shapes in two branches", spec: { text: '{"user":{"address":{"city":"x"}},"company":{"address":{"zip":1}}}' }, expect: has("city: string", "zip: number") }],
   "html-decode": [{ name: "huge code point and more named entities", spec: { text: "&#99999999; &hearts; &alpha; &Ouml; &frac12;" }, expect: has("\ufffd ♥ α Ö ½") }],
+  "word-to-markdown": [{ name: "preserves a DOCX heading, list and table", spec: { files: ["brief.docx"] }, expect: has("# Project brief", "**Goal: **ship the PDF toolkit by Friday.", "- Merge and split", "| Task | Owner |", "| Build | Lee |") }],
   "markdown-to-html": [{ name: "__ inside URLs isn't emphasis", spec: { text: "see [a](https://x.io/a__b__c) and https://x.io/__init__ or snake__case__x" }, expect: all(has('href="https://x.io/a__b__c"', "https://x.io/__init__", "snake__case__x"), lacks("<strong>")) },
     { name: "table right after a paragraph", spec: { text: "Intro line\n| a | b |\n|---|---|\n| 1 | 2 |" }, expect: has("<p>Intro line</p>", "<th>a</th>", "<td>2</td>") },
     { name: "bullets then numbers are two lists", spec: { text: "- a\n- b\n1. one\n2. two" }, expect: has("<ul><li>a</li><li>b</li></ul>", "<ol><li>one</li><li>two</li></ol>") },

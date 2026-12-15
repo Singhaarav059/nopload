@@ -1,4 +1,5 @@
-// Smoke test of every tool in a real browser, in several languages.
+// Browser smoke test for the main PDF tools, in several languages.
+// The separate Kit registry is covered by tests/qa/kit-ui.mjs.
 //
 //   npm run build:static
 //   node scripts/serve-static.mjs out 3202 &
@@ -32,7 +33,9 @@ const only = arg("only") ? new RegExp(arg("only")) : null;
 const engine = arg("browser", "chromium");
 
 const here = join(root, "tests/e2e/tools");
-const slugs = [...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([^"]+)"/g)].map((m) => m[1]).filter((s) => !only || only.test(s));
+const catalogSlugs = [...new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([^"]+)"/g)].map((m) => m[1]))];
+const slugs = catalogSlugs.filter((s) => !only || only.test(s));
+if (!slugs.length) throw new Error("No main tools match this selection");
 const specFiles = new Set(readdirSync(here).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)));
 const specs = {};
 for (const slug of slugs) if (specFiles.has(slug)) specs[slug] = (await import(pathToFileURL(join(here, `${slug}.mjs`)).href)).default;
@@ -82,7 +85,7 @@ for (const lang of langs) {
   for (const slug of slugs) {
     const spec = specs[slug];
     if (!spec) {
-      results.push({ lang, slug, variant: "-", ok: false, detail: `no spec: add tests/e2e/tools/${slug}.mjs` });
+      results.push({ lang, slug, variant: "-", ok: false, untested: true, detail: `no spec: add tests/e2e/tools/${slug}.mjs` });
       continue;
     }
     for (const [variant, v] of Object.entries(spec.variants)) {
@@ -148,9 +151,12 @@ for (const lang of langs) {
       }
       rec.ms = Date.now() - t0;
       const k = knownFor(lang, slug, variant);
-      if (k) {
+      if (k && rec.ok) {
+        rec.ok = false;
+        rec.staleKnown = true;
+        rec.detail = `listed in known-failures.json but passes now; remove it (${k.reason})`;
+      } else if (k) {
         rec.known = k.reason;
-        if (rec.ok) { rec.ok = false; rec.detail = `listed in known-failures.json but passes now; remove it (${k.reason})`; }
       }
       results.push(rec);
       console.log(line(rec));
@@ -174,7 +180,22 @@ function line(r) {
 
 console.log("\nReport");
 for (const r of results) console.log(line(r));
-const failed = results.filter((r) => !r.ok && !r.known);
-const knownCount = results.filter((r) => !r.ok && r.known).length;
-console.log(`\n${results.length - failed.length - knownCount}/${results.length} passed, ${knownCount} known failures, ${failed.length} failed (${langs.join(", ")})`);
-process.exit(failed.length ? 1 : 0);
+const cases = { attempted: 0, pass: 0, fail: 0, known: 0, untested: 0, staleKnown: 0 };
+const tools = { inRegistry: catalogSlugs.length, selected: slugs.length, attempted: 0, pass: 0, fail: 0, known: 0, untested: 0, filteredOut: catalogSlugs.length - slugs.length };
+const verdicts = new Map();
+const severity = { pass: 0, known: 1, fail: 2 };
+for (const r of results) {
+  if (r.untested) { cases.untested++; continue; }
+  cases.attempted++;
+  const verdict = r.ok ? "pass" : r.known ? "known" : "fail";
+  cases[verdict]++;
+  if (r.staleKnown) cases.staleKnown++;
+  const previous = verdicts.get(r.slug);
+  if (previous === undefined || severity[verdict] > severity[previous]) verdicts.set(r.slug, verdict);
+}
+for (const verdict of verdicts.values()) tools[verdict]++;
+tools.attempted = verdicts.size;
+tools.untested = tools.inRegistry - tools.attempted;
+console.log(`\n${cases.pass}/${cases.attempted} cases passed; ${cases.known} known failures, ${cases.fail} failures, ${cases.untested} missing specs (${langs.join(", ")})`);
+console.log("QA_SUMMARY " + JSON.stringify({ schema: 1, scope: "src/lib/tools.ts", browser: engine, languages: langs, tools, cases }));
+process.exit(cases.fail || cases.untested ? 1 : 0);

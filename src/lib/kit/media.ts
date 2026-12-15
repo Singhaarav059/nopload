@@ -230,7 +230,7 @@ export const MEDIA_TOOLS: KitTool[] = [
         if (files.length === 1) return out;
         if (typeof out === "object" && "error" in out) return out;
         if (typeof out === "object" && "audio" in out) { done.push({ name: out.name, blob: out.audio, original: files[i] }); onFile?.(files[i], { state: "done", outputs: 1 }); }
-      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, error: why(e, km("couldn't be read as sound")) }); onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error }); }
+      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, original: files[i], error: why(e, km("couldn't be read as sound")) }); onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error }); }
       progress((i + 1) / files.length);
     }
     if (!done.length) return { error: stopped ? km("Stopped before any file was done.") : km("None of the {n} files could be read as sound.", { n: files.length }), failed };

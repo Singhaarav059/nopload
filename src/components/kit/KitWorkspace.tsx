@@ -8,7 +8,7 @@ import { savedSettings, saveSettings } from "@/lib/settings";
 const noop = () => () => {};
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, OptInfo, Out, OutFile, Vals } from "@/lib/kit/types";
-import { bytes, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
+import { bytes, filesOf, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { rememberRecent } from "./KitSearch";
 import { Machine } from "@/components/Machine";
@@ -202,7 +202,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     setTimeout(() => { if (id === job.current) { job.current++; setBusy(false); } }, 800);
   }, []);
   // firstOnly: try the settings on the first file before running them all.
-  const [previewOf, setPreviewOf] = useState<string | null>(null);
+  const [previewOf, setPreviewOf] = useState<File | null>(null);
   // Batch tools: while on, changes run on the first file only, until "Process all".
   const [previewFirst, setPreviewFirst] = useState(false);
   const firstMode = !!tool.perFile && previewFirst && files.length > 1;
@@ -210,7 +210,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     if (!tool.run) return;
     if (fileInput && !files.length) { setOut(null); return; }
     const use = firstOnly === true ? files.slice(0, 1) : files;
-    setPreviewOf(firstOnly === true ? files[0].name : null);
+    setPreviewOf(firstOnly === true ? files[0] : null);
     const id = ++job.current;
     ctl.current?.abort();
     const c = new AbortController();
@@ -252,10 +252,10 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     if (!out || typeof out !== "object") return st;
     const failed = "failed" in out ? out.failed ?? [] : [];
     for (const f of files) {
-      const bad = failed.find((x) => x.name === f.name);
+      const bad = failed.find((x) => x.original === f);
       if (bad) { st[trayId(f)] = { state: "failed", error: bad.error }; continue; }
       if ("files" in out) { const n = out.files.filter((x) => x.original === f).length; if (n) st[trayId(f)] = { state: "done", outputs: n }; }
-      else if ((files.length === 1 || f.name === previewOf) && !("error" in out)) st[trayId(f)] = { state: "done", outputs: 1 };
+      else if ((files.length === 1 || f === previewOf) && !("error" in out)) st[trayId(f)] = { state: "done", outputs: 1 };
     }
     return st;
   }, [busy, out, files, fileInput, live, previewOf]);
@@ -263,21 +263,38 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   // One failed file again, on its own; what it makes joins the results.
   async function retry(f: File) {
     if (!out || typeof out !== "object" || !("files" in out || "error" in out)) return;
-    const id = job.current;
+    const id = ++job.current;
+    ctl.current?.abort();
+    const c = new AbortController();
+    ctl.current = c;
+    setLive({ [trayId(f)]: { state: "working" } });
+    setStopped(false);
+    setProgress(0);
+    setEta(null);
     setBusy(true);
-    try {
-      const r = await runKitTool(tool, { text, text2, files: [f], o, progress: () => {} });
-      if (id !== job.current) return;
+    const commit = (result: ReturnType<typeof filesOf>) => {
+      if (id !== job.current || c.signal.aborted) return;
       setOut((cur) => {
-        if (!cur || typeof cur !== "object") return cur;
-        const prev = "files" in cur ? cur.files : [], failed = ("failed" in cur ? cur.failed ?? [] : []).filter((x) => x.name !== f.name);
-        if (r && typeof r === "object" && "error" in r) return { ...("files" in cur ? cur : { files: [] }), failed: [...failed, { name: f.name, error: r.error }] };
-        const made = r && typeof r === "object" && "files" in r ? r.files : r && typeof r === "object" && "image" in r ? [{ name: r.name, blob: r.image, original: f }] : r && typeof r === "object" && "audio" in r ? [{ name: r.name, blob: r.audio, original: f }] : [];
+        if (!cur || typeof cur !== "object" || !("files" in cur || "error" in cur)) return cur;
+        const failed = (cur.failed ?? []).filter((x) => x.original !== f);
+        if ("error" in result) return { ...cur, failed: [...failed, { name: f.name, original: f, error: result.error }] };
+        const prev = "files" in cur ? cur.files : [];
+        const names = new Set(prev.map((item) => item.name));
+        const made = result.files.map((item) => {
+          let name = item.name, n = 2;
+          while (names.has(name)) name = item.name.replace(/(\.[^.]+)?$/, (ext) => ` (${n++})${ext}`);
+          names.add(name);
+          return { ...item, name, original: f };
+        });
         return { ...("files" in cur ? cur : {}), files: [...prev, ...made], failed };
       });
+    };
+    try {
+      const r = await runKitTool(tool, { text, text2, files: [f], o, signal: c.signal, progress: (p) => { if (id === job.current) setProgress(p); } });
+      commit(filesOf(r, f));
     } catch (e) {
-      setOut((cur) => (cur && typeof cur === "object" && ("files" in cur || "error" in cur) ? { ...cur, failed: [...(("failed" in cur ? cur.failed : []) ?? []).filter((x) => x.name !== f.name), { name: f.name, error: (e as Error).message || "Failed again." }] } : cur));
-    } finally { setBusy(false); }
+      commit({ error: (e as Error).message || "Failed again." });
+    } finally { if (id === job.current) setBusy(false); }
   }
 
   useEffect(() => {
@@ -344,17 +361,17 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {/* MACHINE SLOT: the working machine (src/components/Machine.tsx) in this paper tray, after 300 ms of work. */}
         {busy && progress < 1 && <div className="tk-machine" data-machine-slot><Working slug={tool.slug} family={tool.family} progress={progress > 0 ? progress : undefined} /></div>}
-        {busy && progress > 0 && progress < 1 && (
+        {busy && (
           <div className="grid gap-1.5" data-kit-progress>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="m-bar h-full w-full origin-left bg-brand rtl:origin-right" style={{ transform: `scaleX(${progress})` }} /></div>
+            {progress > 0 && progress < 1 && <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="m-bar h-full w-full origin-left bg-brand rtl:origin-right" style={{ transform: `scaleX(${progress})` }} /></div>}
             <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted tabular">
-              <span>{Math.round(progress * 100)}%{eta !== null ? ` · about ${eta < 60 ? `${Math.max(1, Math.round(eta))} s` : `${Math.round(eta / 60)} min`} left` : ""}</span>
+              {progress > 0 && <span>{Math.round(progress * 100)}%{eta !== null ? ` · about ${eta < 60 ? `${Math.max(1, Math.round(eta))} s` : `${Math.round(eta / 60)} min`} left` : ""}</span>}
               <button type="button" className="btn btn-sm ms-auto h-11 sm:h-9" onClick={stop} disabled={stopped} data-kit-stop>{kui(s, stopped ? "ws.stopping" : "ws.stop")}</button>
             </div>
           </div>
         )}
         <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
-          {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
+          {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf.name}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
           {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {out && typeof out === "object" && "files" in out ? "The files done before stopping are below." : out ? "The result below is from before." : "Nothing was finished."}</p>}
           {out != null && <Result out={out} tool={tool} />}
           {/* After a run the visitor started (a file tool, or one with its own button), not under live previews. */}

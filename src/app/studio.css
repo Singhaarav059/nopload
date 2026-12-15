@@ -142,19 +142,28 @@
   mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 28px), transparent);
   padding-inline: 10px 24px;
 }
-.dir-pills a {
+.dir-pills :is(a,button) {
   flex: none; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 11px;
   border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
   font-size: 13.5px; font-weight: 550; color: var(--ink-2); text-decoration: none; white-space: nowrap;
   transition: background-color 150ms, color 150ms, border-color 150ms;
 }
-.dir-pills a:hover { color: var(--ink); border-color: var(--line-strong); }
-.dir-pills a[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.dir-pills :is(a,button):hover { color: var(--ink); border-color: var(--line-strong); }
+.dir-pills :is(a[aria-current],button[aria-pressed="true"]) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .dir-pills a[data-empty] { opacity: 0.4; }
 .dir-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fam); }
 .dir-pill-n { color: var(--muted); font-variant-numeric: tabular-nums; }
-.dir-pills a[aria-current] .dir-pill-n { color: inherit; opacity: 0.6; }
+.dir-pills :is(a[aria-current],button[aria-pressed="true"]) .dir-pill-n { color: inherit; opacity: 0.6; }
 .index-none { margin: 32px 0 0; color: var(--ink-2); }
+
+/* Search is a directory view, not a repeat of the visual browsing page. */
+.dir[data-q] .fam { margin-top: clamp(22px, 4vw, 48px); }
+.dir[data-q] .fam-kit { display: block; }
+.dir[data-q] .fam-kit[hidden] { display: none; }
+.dir[data-q] .fam-lead-plate, .dir[data-q] .fam-blurb { display: none; }
+.dir[data-q] .fam-head { margin-block-end: 14px; }
+.dir[data-q] .fam-title { font-size: clamp(1.35rem, 2.4vw, 1.85rem); }
+.dir[data-q] .dir-pills button { min-height: 44px; }
 
 .fam { margin-top: clamp(72px, 9vw, 112px); padding: 0; border-top: 1px solid var(--line); scroll-margin-top: 124px; }
 .fam[hidden], .fam-group[hidden] { display: none; }

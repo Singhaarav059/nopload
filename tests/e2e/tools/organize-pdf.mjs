@@ -16,7 +16,7 @@ const spec = {
         await h.waitPages(6);
         const first = h.page.locator("main ul li:has(img)").first();
         await first.hover();
-        await first.locator("button:has(svg.lucide-trash-2)").click({ force: true });
+        await first.locator("button:has(svg.lucide-trash-2)").click();
         await h.page.waitForFunction(() => document.querySelectorAll("main ul li img").length === 5, null, { timeout: 10000 });
       },
       check: (r) => must(r.type === "pdf" && r.pages === 5 && /2,500/.test(r.text), `${r.type} ${r.pages}p, expected 5 pages with the second file`),

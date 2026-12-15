@@ -124,7 +124,7 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
     } catch (e) {
       if (files.length === 1) throw e;
       // A picture that opened but couldn't be done (the AI model is missing, say) says so, not "couldn't be opened".
-      failed.push({ name: f.name, error: why(e, opened ? km("couldn't be done") : km("couldn't be opened as a picture")) });
+      failed.push({ name: f.name, original: f, error: why(e, opened ? km("couldn't be done") : km("couldn't be opened as a picture")) });
       c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
     }
     progress((i + 1) / files.length);
@@ -348,7 +348,7 @@ const losslessTurn = (t: KitTool): KitTool => {
       if (!isJ(f)) {
         const r = await Promise.resolve().then(() => run({ ...c, files: [f] })).catch((e: unknown) => ({ error: why(e, km("couldn't be opened as a picture")) }));
         if (r && typeof r === "object" && "image" in r) { out.push({ name: r.name, blob: r.image, original: f }); redrawn++; c.onFile?.(f, { state: "done", outputs: 1 }); }
-        else { failed.push({ name: f.name, error: (r as { error?: string })?.error ?? km("couldn't be turned") }); c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error }); }
+        else { failed.push({ name: f.name, original: f, error: (r as { error?: string })?.error ?? km("couldn't be turned") }); c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error }); }
         continue;
       }
       const buf = await f.arrayBuffer();
@@ -356,7 +356,7 @@ const losslessTurn = (t: KitTool): KitTool => {
       try { const n = readExif(buf).Orientation; if (typeof n === "number" && n >= 1 && n <= 8) cur = n; } catch { /* unreadable EXIF: treat as upright */ }
       const N = mul2(U, ORIENT[cur]), code = ORIENT.findIndex((m, k) => k > 0 && m.join() === N.join());
       const r = editImage(buf, { orientation: code });
-      if (typeof r === "string") { failed.push({ name: f.name, error: r }); c.onFile?.(f, { state: "failed", error: r }); }
+      if (typeof r === "string") { failed.push({ name: f.name, original: f, error: r }); c.onFile?.(f, { state: "failed", error: r }); }
       else { out.push({ name: f.name, blob: new Blob([r as BlobPart], { type: "image/jpeg" }), original: f }); c.onFile?.(f, { state: "done", outputs: 1 }); }
       c.progress((i + 1) / files.length);
     }
@@ -845,7 +845,7 @@ export const IMAGE_TOOLS: KitTool[] = [
         onFile?.(f, { state: "done", outputs: 1 });
       } catch (e) {
         if (files.length === 1) throw e;
-        failed.push({ name: f.name, error: why(e, km("couldn't be opened as a picture")) });
+        failed.push({ name: f.name, original: f, error: why(e, km("couldn't be opened as a picture")) });
         onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
       }
       progress((i + 1) / files.length);
@@ -1899,7 +1899,7 @@ export const IMAGE_TOOLS: KitTool[] = [
         const dpi = Math.max(1, Math.min(65535, Math.round(o.by === "width" ? img.width / inch : num(o.dpi, 300))));
         out.push({ name: f.name, blob: new Blob([writeDpi(b, dpi) as BlobPart], { type: f.type || DPI_MIME[kind] }), original: f });
         rows.push([f.name, `${img.width} × ${img.height}`, was ? `${fmt(was, 0)}` : km("none (apps assume 72 or 96)"), was ? km("{size} wide", { size: size(img.width, was) }) : "—", dpi, `${size(img.width, dpi)} × ${size(img.height, dpi)}`]);
-      } catch (e) { failed.push({ name: f.name, error: why(e, km("couldn't be read")) }); }
+      } catch (e) { failed.push({ name: f.name, original: f, error: why(e, km("couldn't be read")) }); }
       progress((i + 1) / files.length);
     }
     if (!out.length) return { error: failed[0]?.error ?? km("Nothing was changed."), failed };
@@ -2184,9 +2184,14 @@ conv0.run = async ({ files, o, progress, signal, onFile }) => {
   if (!list.length) return { error: failed[0]?.error ?? km("Add an image."), failed };
   const tell: Ctx["onFile"] = onFile && ((f, st) => onFile(parent.get(f) ?? f, st));
   const r = String(o.to) === "pdf" ? await toPdf(list, o, progress, signal, tell) : await each(list, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt, "", "images.zip", 0, { signal, onFile: tell });
-  if (!failed.length || typeof r !== "object" || !r) return r;
-  const shown = "files" in r || "error" in r ? r : null;
-  return shown ? { ...shown, failed: [...failed, ...(shown.failed ?? [])] } as Out : r;
+  if (typeof r !== "object" || !r || !("files" in r || "error" in r)) return r;
+  if (!failed.length && !parent.size) return r;
+  const errors = (r.failed ?? []).map((x) => {
+    const original = parent.get(x.original) ?? x.original;
+    return { ...x, original, name: original.name };
+  });
+  return { ...r, ...("files" in r ? { files: r.files.map((f) => ({ ...f, original: f.original instanceof File ? parent.get(f.original) ?? f.original : f.original })) } : {}),
+    failed: [...failed, ...errors] };
 };
 const isPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
@@ -2231,7 +2236,7 @@ async function vectorsIn(files: File[], o: Vals, signal: AbortSignal | undefined
         } finally { URL.revokeObjectURL(url); }
       } else list.push(f);
     } catch (e) {
-      failed.push({ name: f.name, error: why(e, isPdf(f) ? km("couldn't be opened as a PDF") : km("couldn't be opened as a picture")) });
+      failed.push({ name: f.name, original: f, error: why(e, isPdf(f) ? km("couldn't be opened as a PDF") : km("couldn't be opened as a picture")) });
       onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
       if (files.length === 1) throw e;
     }
@@ -2256,7 +2261,7 @@ async function toPdf(files: File[], o: Vals, progress: (p: number) => void, sign
       onFile?.(f, { state: "done", outputs: 1 });
     } catch (e) {
       if (files.length === 1) throw e;
-      failed.push({ name: f.name, error: why(e, km("couldn't be opened as a picture")) });
+      failed.push({ name: f.name, original: f, error: why(e, km("couldn't be opened as a picture")) });
       onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
     }
     progress((i + 1) / (files.length + 1));
@@ -2305,7 +2310,7 @@ rs0.run = async ({ files, o, progress, signal, onFile }) => {
       }
       onFile?.(f, { state: "done", outputs: made.length });
     } catch (e) {
-      failed.push({ name: f.name, error: why(e, km("couldn't be opened as a picture")) });
+      failed.push({ name: f.name, original: f, error: why(e, km("couldn't be opened as a picture")) });
       onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
     }
     progress((i + 1) / files.length);
@@ -2425,7 +2430,7 @@ IMAGE_TOOLS.push(
     const out: { name: string; blob: Blob; original: Blob }[] = [], failed: Failure[] = [];
     for (const f of files) {
       try { out.push({ name: f.name, blob: new Blob([setGifLoops(new Uint8Array(await f.arrayBuffer()), num(o.plays, 0)) as BlobPart], { type: "image/gif" }), original: f }); }
-      catch (e) { failed.push({ name: f.name, error: why(e, km("isn't a GIF")) }); }
+      catch (e) { failed.push({ name: f.name, original: f, error: why(e, km("isn't a GIF")) }); }
     }
     if (!out.length) return { error: failed[0]?.error ?? km("Add a GIF."), failed };
     const said = num(o.plays, 0) ? km("Now plays {n|one:# time|other:# times}; frames untouched.", { n: num(o.plays, 0) }) : km("Now plays forever; frames untouched.");

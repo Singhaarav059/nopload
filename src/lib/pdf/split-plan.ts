@@ -8,6 +8,13 @@ import { parseRanges } from "./common";
 export const rangeLabel = (pages: number[]) =>
   pages.length === 1 ? `${pages[0] + 1}` : `${pages[0] + 1}-${pages[pages.length - 1] + 1}`;
 
+// Convert a reviewed smart plan to the existing editable range format without
+// hiding gaps or silently splitting a proposed output into extra files.
+export function editableSmartRanges(groups: number[][]): string | null {
+  if (!groups.length || groups.some((pages) => !pages.length || pages.some((page, i) => i > 0 && page !== pages[i - 1] + 1))) return null;
+  return groups.map(rangeLabel).join(", ");
+}
+
 // Any pages as runs: "1-3, 5".
 function runs(pages: number[]) {
   const out: string[] = [];
@@ -113,7 +120,7 @@ export { runs as pageRuns };
 // the first signal that splits the file: "Page 1 of N" starting again, an
 // invoice (or order, receipt) number that changes, separator or blank sheets,
 // or a letterhead that changes.
-export type PageSig = { lines: string[] };
+export type PageSig = { lines: string[]; blank?: true };
 export type SmartSignal = "pageof" | "number" | "separator" | "letterhead";
 export type SmartPlan = { signal: SmartSignal; groups: number[][]; names: (string | undefined)[]; separators: number[] };
 
@@ -145,10 +152,10 @@ export function docNumber(lines: string[]): { label: string; num: string } | nul
 }
 
 const SEPARATOR = /^(?:separator(?: sheet| page)?|divider|batch(?: separator| sheet)?|scan separator|next document|end of document|new document|[-=*_#.\s]{3,})$/i;
-// A blank sheet, or one that only says "separator" or draws a line.
-export const isSeparator = (s: PageSig, anyText: boolean) => {
+// No text layer is not proof of a blank page: it may be a scan, vector art or a form.
+export const isSeparator = (s: PageSig) => {
   const lines = s.lines.map(flat).filter(Boolean);
-  if (!lines.length) return anyText;
+  if (!lines.length) return s.blank === true;
   return lines.length <= 3 && lines.every((l) => SEPARATOR.test(l));
 };
 
@@ -170,11 +177,16 @@ export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}
   const finish = (signal: SmartSignal, starts: number[], names: (string | undefined)[], separators: number[] = []): SmartPlan | null => {
     const sep = new Set(separators);
     const keep: number[][] = [], keepNames: (string | undefined)[] = [];
+    let leading: number[] = [];
     toGroups(starts, total).forEach((g, i) => {
       const pages = g.filter((p) => !sep.has(p));
-      if (!pages.length) return;
-      // With the separators kept, they close the part they follow.
-      keep.push(o.keepSeparators ? g : pages);
+      if (!pages.length) {
+        if (o.keepSeparators) leading.push(...g);
+        return;
+      }
+      // With the separators kept, they close the previous part. Leading ones open the first.
+      keep.push(o.keepSeparators ? [...leading, ...g] : pages);
+      leading = [];
       keepNames.push(names[i]);
     });
     return keep.length > 1 ? { signal, groups: keep, names: keepNames, separators } : null;
@@ -206,7 +218,7 @@ export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}
   }
 
   // 3. Separator or blank sheets.
-  const sep = sigs.map((s) => isSeparator(s, anyText));
+  const sep = sigs.map(isSeparator);
   if (sep.some(Boolean)) {
     const starts: number[] = [], separators: number[] = [];
     sep.forEach((is, i) => {
@@ -235,7 +247,7 @@ export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}
 }
 
 // What each page says, top to bottom, read from the text layer (cached per
-// file). Pages without text give no lines.
+// file). Only pages with no drawing operators or annotations can be dropped as blank.
 const sigCache = new WeakMap<Blob, Promise<PageSig[]>>();
 export function readSignatures(file: File, progress?: (done: number, total: number) => void): Promise<PageSig[]> {
   let p = sigCache.get(file);
@@ -247,8 +259,19 @@ export function readSignatures(file: File, progress?: (done: number, total: numb
       const out: PageSig[] = [];
       for (let i = 1; i <= doc.numPages; i++) {
         const page = await doc.getPage(i);
-        out.push({ lines: (await pageText(page, { upright: true })).lines.map((l) => l.text) });
-        page.cleanup();
+        try {
+          const lines = (await pageText(page, { upright: true })).lines.map((l) => l.text);
+          const signature: PageSig = { lines };
+          if (!lines.some((line) => line.trim())) {
+            try {
+              const ops = await page.getOperatorList();
+              if (!ops.fnArray.length && !(await page.getAnnotations()).length) signature.blank = true;
+            } catch { /* Content could not be ruled out; preserve the page. */ }
+          }
+          out.push(signature);
+        } finally {
+          page.cleanup();
+        }
         progress?.(i, doc.numPages);
       }
       return out;

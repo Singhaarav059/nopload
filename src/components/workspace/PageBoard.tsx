@@ -113,10 +113,13 @@ function PageCard({
         )}
       </p>
       {(mode === "rotate" || mode === "organize") && (
-        // On a phone the five buttons are wider than a card, so they sit under
-        // the page in rows of three instead of floating over it into the next card.
+        // Organize wraps its five actions inside the card even on desktop. An
+        // invisible toolbar must not intercept clicks on its neighbouring card.
         <div
-          className={`absolute left-1/2 top-[134px] flex -translate-x-1/2 gap-1 rounded-full border border-line bg-surface p-1 shadow-card opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 max-sm:static max-sm:mt-1.5 max-sm:grid max-sm:w-full max-sm:translate-x-0 max-sm:justify-items-center max-sm:gap-0.5 max-sm:rounded-xl max-sm:p-0.5 max-sm:shadow-none ${mode === "organize" ? "max-sm:grid-cols-3" : "max-sm:grid-cols-2"}`}
+          className={`absolute left-1/2 flex -translate-x-1/2 justify-center gap-0.5 border border-line bg-surface p-1 shadow-card transition-opacity
+            sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:focus-within:pointer-events-auto sm:focus-within:opacity-100
+            max-sm:static max-sm:mt-1.5 max-sm:grid max-sm:w-full max-sm:translate-x-0 max-sm:justify-items-center max-sm:rounded-xl max-sm:p-0.5 max-sm:shadow-none
+            ${mode === "organize" ? "top-[103px] w-[126px] flex-wrap rounded-xl max-sm:grid-cols-3" : "top-[134px] rounded-full max-sm:grid-cols-2"}`}
           // Not the start of a drag to reorder; a swipe may start here.
           onPointerDown={sortable ? (e) => e.stopPropagation() : undefined}
         >

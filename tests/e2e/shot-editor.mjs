@@ -202,6 +202,45 @@ await suite(async ({ name, browser, test: run }) => {
     } finally { await page.close(); }
   });
 
+  await test("a centred headline retyped in Hindi stays centred in the exported PNG", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await page.setContent('<body style="margin:0"><div id="sample" style="display:grid;place-items:center;width:800px;height:400px;background:#f9f8f5;color:#1f2b4d;font:bold 55px sans-serif">Studio Sample</div>');
+      const buffer = await page.locator("#sample").screenshot();
+      await load(page, { name: "centred-headline.png", mimeType: "image/png", buffer });
+      await readDone(page);
+      const centre = await at(page, 400, 200);
+      await page.mouse.click(...centre);
+      const edit = page.locator(".shot-type[data-editing]");
+      await edit.waitFor({ state: "attached" });
+      const words = "नई शुरुआत";
+      await edit.fill(words);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => window.__shot.matching() === 0);
+      const line = (await doc(page)).objects.find((o) => o.kind === "text" && o.text === words);
+      if (line?.anc?.k !== "c") throw new Error("the edited line lost its centre anchor");
+      const out = (await exportAs(page)).buf;
+      const bounds = async (input) => {
+        const { data, info } = await sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        let left = info.width, right = -1;
+        for (let i = 0; i < data.length; i += info.channels) {
+          if (data[i] >= 120 || data[i + 1] >= 120 || data[i + 2] >= 120) continue;
+          const x = (i / info.channels) % info.width;
+          left = Math.min(left, x); right = Math.max(right, x);
+        }
+        if (right < left) throw new Error("no dark lettering in the exported image");
+        return { centre: (left + right + 1) / 2, width: right - left + 1, size: [info.width, info.height] };
+      };
+      const source = await bounds(buffer), saved = await bounds(out);
+      if (saved.size.join("×") !== source.size.join("×")) throw new Error("PNG dimensions changed");
+      if (saved.width >= source.width * 0.9) throw new Error("the shorter headline did not replace the old lettering");
+      if (Math.abs(saved.centre - source.centre) > source.size[0] * 0.02) {
+        throw new Error(`exported lettering centred at ${saved.centre}, expected near ${source.centre}`);
+      }
+      return `PNG lettering centred at ${saved.centre}, originally ${source.centre}`;
+    } finally { await page.close(); }
+  });
+
   // A project cover, as a person sent it in (an English and Hindi cover with a round logo): what
   // their test found broken, fixed and kept so.
   {

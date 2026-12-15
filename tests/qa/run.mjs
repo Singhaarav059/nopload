@@ -40,12 +40,16 @@ const SUITES = [
 
 const server = await ensureServer();
 const ran = [];
+let failed = false;
 for (const [name, args] of SUITES) {
   if (skip && skip.test(name)) continue;
   console.log(`\n=== ${name}`);
   const t0 = Date.now();
   const r = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit", env: process.env });
+  failed ||= r.status !== 0;
   ran.push(`${r.status === 0 ? "ok  " : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 60000)} min)`);
 }
 if (server) server.kill();
 console.log(`\n${ran.join("\n")}`);
+
+process.exitCode = failed ? 1 : 0;

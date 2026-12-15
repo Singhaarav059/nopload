@@ -6,7 +6,7 @@ import { useI18n } from "../I18n";
 import { useSmartPlan } from "./splitHints";
 import { pageCount, thumbUrl } from "@/lib/pdf/thumbs";
 import { parseRanges } from "@/lib/pdf/common";
-import { rangeLabel, rangesGroups } from "@/lib/pdf/split-plan";
+import { editableSmartRanges, rangeLabel, rangesGroups } from "@/lib/pdf/split-plan";
 import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/pdf/pagehash";
 
 // Split PDF: the pages as they will be cut, one coloured box per file the
@@ -20,7 +20,8 @@ import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/p
 const HUES = [24, 205, 145, 280, 330, 60, 175, 250];
 const MAX_FILES = 24;
 
-export function SplitPreview({ file, options }: { file: File; options: Record<string, unknown> }) {
+export function SplitPreview({ file, options, setOptions }: { file: File; options: Record<string, unknown>; setOptions: Dispatch<SetStateAction<Record<string, unknown>>> }) {
+  const { t } = useI18n();
   const [total, setTotal] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
@@ -35,7 +36,22 @@ export function SplitPreview({ file, options }: { file: File; options: Record<st
   const groups = smart ? plan?.groups : rangesGroups(options, total);
   if (!groups?.length) return null;
   const shown = groups.slice(0, MAX_FILES);
+  const editable = plan ? editableSmartRanges(groups) : null;
+  const dividers = plan?.separators ?? [];
+  const list = [...dividers.slice(0, 12).map((p) => p + 1), ...(dividers.length > 12 ? ["…"] : [])].join(", ");
   return (
+    <div>
+      {smart && plan && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2" data-smart-review>
+        <div>
+          <p className="text-sm font-semibold">{t("split.review.title")}</p>
+          {dividers.length > 0 && <p className="text-[13px] text-muted" role="status">
+            {t(options.dropBlank === false ? "split.review.keep" : "split.review.omit", { list })}
+          </p>}
+        </div>
+        {editable && <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" onClick={() => setOptions((o) => ({ ...o, splitMode: "ranges", ranges: editable, mergeRanges: false }))}>
+          {t("split.review.edit")}
+        </button>}
+      </div>}
     <ol data-split-preview className="mt-4 flex max-h-[min(46svh,420px)] min-h-[140px] flex-wrap content-start gap-3 overflow-y-auto overscroll-contain pe-1" aria-hidden>
       {shown.map((pages, i) => {
         const hue = HUES[i % HUES.length];
@@ -62,6 +78,7 @@ export function SplitPreview({ file, options }: { file: File; options: Record<st
         <li aria-hidden className="grid place-items-center rounded-2xl border-2 border-dashed border-line px-4 text-[13px] text-muted tabular">+{groups.length - MAX_FILES}</li>
       )}
     </ol>
+    </div>
   );
 }
 

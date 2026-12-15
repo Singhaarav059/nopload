@@ -4,14 +4,14 @@
 //   node tests/page-engine.mjs
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { PDFDocument, PDFName, PDFArray, PDFDict, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFName, PDFArray, PDFDict, StandardFonts, rgb } from "pdf-lib";
 import { load, openPdf, vendorDir } from "./lib/load.mjs";
 
 // Bundled fonts the browser fetches from /vendor are read from disk.
 globalThis.fetch = async (url) => new Response(readFileSync(join(vendorDir, String(url).includes("pdfa-fonts") ? "pdfa-fonts" : "fonts", basename(String(url)))));
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 
-const { smartSplit, pageOf, docNumber } = await load("split-plan");
+const { smartSplit, editableSmartRanges, readSignatures, pageOf, docNumber } = await load("split-plan");
 const { printedNumbers, orderPlan, numberRuns } = await load("pageorder");
 const { findRepeats, linesWithout, GRID_W, GRID_H, isFlat } = await load("pagehash");
 const { merge, split } = await load("organize");
@@ -30,6 +30,7 @@ const eq = (got, want) => {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
 };
 const sig = (...lines) => ({ lines });
+const blank = { lines: [], blank: true };
 
 // ── Smart split
 test("Page 1 of N starting again splits", () => {
@@ -59,14 +60,23 @@ test("cover pages before the first number belong to the first part", () => {
   eq(p.groups, [[0, 1], [2]]);
 });
 test("blank and separator sheets split and are dropped", () => {
-  const p = smartSplit([sig("Chapter one"), sig("text"), sig(), sig("Chapter two"), sig("SEPARATOR"), sig("Chapter three")]);
+  const p = smartSplit([sig("Chapter one"), sig("text"), blank, sig("Chapter two"), sig("SEPARATOR"), sig("Chapter three")]);
   eq(p.signal, "separator");
   eq(p.groups, [[0, 1], [3], [5]]);
   eq(p.separators, [2, 4]);
 });
 test("kept separators close the part they follow", () => {
-  const p = smartSplit([sig("a"), sig(), sig("b")], { keepSeparators: true });
+  const p = smartSplit([sig("a"), blank, sig("b")], { keepSeparators: true });
   eq(p.groups, [[0, 1], [2]]);
+});
+test("a leading blank is kept when requested, not lost as a part with no text", () => {
+  const p = smartSplit([blank, sig("Part one"), blank, sig("Part two")], { keepSeparators: true });
+  eq(p.groups, [[0, 1, 2], [3]]);
+});
+test("a textless page is not treated as a blank separator", () => {
+  const p = smartSplit([sig("Part one"), sig(), blank, sig("Part two")]);
+  eq(p.groups, [[0, 1], [3]]);
+  eq(p.separators, [2]);
 });
 test("a letterhead that changes splits (running headers)", () => {
   const p = smartSplit([sig("ACME LTD", "x"), sig("ACME LTD", "y"), sig("Globex Corp", "z"), sig("Globex Corp", "w")]);
@@ -82,6 +92,11 @@ test("a scan without text gives nothing, not 'all blank'", () => {
 test("number beats letterhead when both change", () => {
   const p = smartSplit([sig("ACME LTD", "Invoice INV-1"), sig("ACME LTD"), sig("ACME LTD", "Invoice INV-2")]);
   eq(p.signal, "number");
+});
+
+test("the smart preview converts to exact editable ranges, never fills a gap", () => {
+  eq(editableSmartRanges([[0, 1, 2], [4]]), "1-3, 5");
+  eq(editableSmartRanges([[0, 2], [4]]), null);
 });
 
 // ── Printed order
@@ -211,6 +226,23 @@ await test("split by where the document changes: invoices numbered 1042, 1043", 
   eq((await PDFDocument.load(await parts[0].blob.arrayBuffer())).getPageCount(), 2);
 });
 
+await test("smart split keeps image and vector-only pages while dropping a true blank", async () => {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  pdf.addPage().drawText("First document", { font, x: 40, y: 600 });
+  const png = await pdf.embedPng(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64"));
+  pdf.addPage().drawImage(png, { x: 40, y: 550, width: 50, height: 50 });
+  pdf.addPage().drawRectangle({ x: 40, y: 550, width: 50, height: 50, color: rgb(0, 0, 1) });
+  pdf.addPage();
+  pdf.addPage().drawText("Second document", { font, x: 40, y: 600 });
+  const file = new File([await pdf.save()], "mixed.pdf", { type: "application/pdf" });
+  const sigs = await readSignatures(file);
+  eq(sigs.map((s) => s.blank === true), [false, false, false, true, false]);
+  eq(smartSplit(sigs)?.groups, [[0, 1, 2], [4]]);
+  const parts = await split(file, { splitMode: "smart" });
+  const counts = await Promise.all(parts.map(async (part) => (await PDFDocument.load(await part.blob.arrayBuffer())).getPageCount()));
+  eq(counts, [3, 1]);
+});
 await test("smart split with nothing to go on says so", async () => {
   const f = await make("one.pdf", [["Just some prose here"], ["More prose here"]]);
   let code = "";

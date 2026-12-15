@@ -105,7 +105,7 @@ async function batch(files: File[], c: { progress: (p: number) => void; signal?:
       c.onFile?.(files[i], { state: "done", outputs: made.length });
     } catch (e) {
       if (files.length === 1) throw e;
-      failed.push({ name: files[i].name, error: why(e, km("couldn't be converted")) });
+      failed.push({ name: files[i].name, original: files[i], error: why(e, km("couldn't be converted")) });
       c.onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error });
     }
   }

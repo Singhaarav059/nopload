@@ -1,6 +1,6 @@
 // Every kit tool page of the static build, through its real UI.
 //
-//   node tests/qa/kit-ui.mjs [--browsers chromium,webkit] [--only <slug regex>]
+//   node tests/qa/kit-ui.mjs [--browsers chromium,webkit] [--only <slug regex>] [--shard <index>/<count>]
 //
 // Opens /en/<slug>, waits for hydration, gives file tools their default
 // fixture through the file input, presses Run/Generate where the tool has
@@ -11,7 +11,7 @@
 // drives them). Results: tests/qa/.results/kit-ui-<browser>.json.
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { arg, base, engines, ensureServer, launch, recorder, root } from "./lib/common.mjs";
+import { arg, base, engines, ensureServer, launch, recorder, root, save } from "./lib/common.mjs";
 // WebKit reports a fetch cut short by the next navigation (a service-worker
 // update check, a route prefetch) as an "access control" error; not a page bug.
 const CANCELLED = /due to access control checks/;
@@ -24,11 +24,16 @@ import { kitForNode } from "./lib/bundle.mjs";
 // an empty paste box, an image given to a text tool.
 const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker|base64-to-file|text-encoding-converter)$/;
 const only = arg("only") ? new RegExp(arg("only")) : null;
+const shard = arg("shard", "1/1");
+const [part, total] = shard.split("/").map(Number);
+if (!/^\d+\/\d+$/.test(shard) || part < 1 || total < 1 || part > total || total > 64) throw new Error("Use --shard <index>/<count>, starting at 1");
 await makeFixtures();
 const server = await ensureServer();
 const KIT = await kitForNode();
 const MAIN = new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([a-z0-9-]+)"/g)].map((m) => m[1]));
-const R = recorder("kit-ui");
+const name = total > 1 ? `kit-ui-${part}-of-${total}` : "kit-ui";
+const R = recorder(name);
+const selected = KIT.filter((t, i) => (!only || only.test(t.slug)) && i % total === part - 1);
 
 for (const engine of engines()) {
   const browser = await launch(engine);
@@ -37,7 +42,7 @@ for (const engine of engines()) {
   // Only web requests count: chrome:// and chrome-extension:// are Chromium's own
   // PDF viewer drawing a PDF result, not the page reaching out.
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => { foreign.push(r.request().url()); return r.abort(); });
-  for (const t of KIT.filter((t) => !only || only.test(t.slug))) {
+  for (const [i, t] of selected.entries()) {
     await R.test(engine, t.slug, async () => {
       const page = await ctx.newPage();
       const errors = [], consoleErr = [];
@@ -108,8 +113,13 @@ for (const engine of engines()) {
         await page.close();
       }
     });
+    if ((i + 1) % 10 === 0) save(`${name}-${engine}-partial.json`, R.results);
   }
   await browser.close();
 }
 if (server) server.kill();
-process.exit(R.finish() ? 1 : 0);
+const failed = R.finish();
+console.log("QA_SUMMARY " + JSON.stringify({ scope: "kit UI", shard, registryTools: KIT.length, selectedTools: selected.length, attemptedCases: R.results.length,
+  passed: R.results.filter((r) => r.ok === true).length, warnings: R.results.filter((r) => r.ok === "warn").length,
+  skipped: R.results.filter((r) => r.ok === "skip").length, failed }));
+process.exitCode = failed || !selected.length ? 1 : 0;

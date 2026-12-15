@@ -18,6 +18,7 @@ import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools
 import { CATEGORY_COLOUR } from "@/lib/palette";
 import { rampOf } from "@/lib/ramps";
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
+import { loadKitCatalog } from "@/lib/kit/catalog-client";
 import type { KitMeta } from "@/lib/kit";
 import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
 import type { Locale } from "@/lib/i18n/locales";
@@ -44,6 +45,7 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
   const kitLang = kitUi && Object.keys(kitUi).length ? undefined : "en";
   const kitHref = (slug: string) => `/${kitAt}/${slug}`;
   const [q, setQ] = useState("");
+  const [family, setFamily] = useState<string | null>(null);
   const [lit, setLit] = useState("pdf");
   // PDF groups opened past their phone preview (src/app/studio.css shows six on a phone).
   const [opened, setOpened] = useState<string[]>([]);
@@ -79,14 +81,19 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
   }, [lit]);
 
   const needle = q.trim().toLowerCase();
-  // the full list arrives the first time someone searches; until then the preview is searched
+  const searching = !!needle;
   const [full, setFull] = useState<KitMeta[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!needle || full || !kitIndex) return;
+    if (!searching || full || !kitIndex) return;
     let live = true;
-    fetch(kitIndex).then((r) => (r.ok ? r.json() : null)).then((x) => { if (live && Array.isArray(x)) setFull(x); }).catch(() => {});
+    loadKitCatalog(kitIndex).then(
+      (items) => { if (live) setFull(items); },
+      () => { if (live) setFailed(true); },
+    );
     return () => { live = false; };
-  }, [needle, full, kitIndex]);
+  }, [searching, full, kitIndex, attempt]);
   const kit = full ?? preview;
   const match = textMatcher(needle);
   const kitMatch = kitMatcher(needle);
@@ -112,7 +119,8 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
     return { f, total: full ? all.length : f.n, n: needle ? hits.length : f.n, list };
   });
   const total = families.reduce((a, f) => a + f.n, 0);
-  const none = pdfN === 0 && others.every((o) => o.n === 0);
+  const searchBusy = searching && !!kitIndex && !full && !failed;
+  const none = family ? (family === "pdf" ? pdfN === 0 : others.find((o) => o.f.id === family)?.n === 0) : pdfN === 0 && others.every((o) => o.n === 0);
   const hitsOf = (id: string) => (id === "pdf" ? pdfN : others.find((o) => o.f.id === id)?.n ?? 0);
 
   return (
@@ -121,26 +129,40 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
         <label className="dir-search">
           <span className="sr-only">{t("home.searchPlaceholder")}</span>
           <Search size={16} strokeWidth={2} aria-hidden className="dir-search-icon" />
-          <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${t("home.searchPlaceholder")} (${total})`} className="dir-search-field" />
+          <input ref={input} type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value.trim()) setFamily(null); }} placeholder={`${t("home.searchPlaceholder")} (${total})`} className="dir-search-field" />
           {q ? (
-            <button type="button" onClick={() => setQ("")} aria-label={t("nav.close")} className="dir-search-clear"><X size={15} aria-hidden /></button>
+            <button type="button" onClick={() => { setQ(""); setFamily(null); input.current?.focus(); }} aria-label={t("nav.close")} className="dir-search-clear"><X size={15} aria-hidden /></button>
           ) : (
             <kbd aria-hidden className="dir-kbd">/</kbd>
           )}
         </label>
         <nav ref={pills} aria-label={t("nav.allTools")} className="dir-pills">
-          {families.map((f) => (
-            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} data-ramp={rampOf(f.id)} aria-current={lit === f.id ? "true" : undefined} data-empty={needle && hitsOf(f.id) === 0 ? "" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : kitLang}>
-              <span aria-hidden className="dir-dot" />{f.id === "pdf" ? "PDF" : f.name}{needle && <span className="dir-pill-n">{hitsOf(f.id)}</span>}
+          {searching ? <>
+            <button type="button" aria-pressed={!family} onClick={() => setFamily(null)}>{t("nav.allTools")}</button>
+            {families.filter((f) => hitsOf(f.id) > 0 || family === f.id).map((f) => (
+              <button key={f.id} type="button" aria-pressed={family === f.id} onClick={() => setFamily(f.id === family ? null : f.id)}
+                data-fam={f.id} data-ramp={rampOf(f.id)} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : kitLang}>
+                <span aria-hidden className="dir-dot" />{f.id === "pdf" ? "PDF" : f.name}<span className="dir-pill-n">{hitsOf(f.id)}</span>
+              </button>
+            ))}
+          </> : families.map((f) => (
+            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} data-ramp={rampOf(f.id)} aria-current={lit === f.id ? "true" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : kitLang}>
+              <span aria-hidden className="dir-dot" />{f.id === "pdf" ? "PDF" : f.name}
             </a>
           ))}
+
         </nav>
       </div>
 
-      {none && <p className="index-none" role="status">{t("home.noResults")}</p>}
+      {searchBusy && <p className="index-none" role="status">{t("viewer.loading")}</p>}
+      {searching && failed && <div className="index-none flex flex-wrap items-center gap-3">
+        <p role="status">{t("res.error")}</p>
+        <button type="button" className="btn btn-quiet btn-sm" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t("res.retry")}</button>
+      </div>}
+      {none && !searchBusy && !(searching && failed) && <p className="index-none" role="status">{t("home.noResults")}</p>}
 
       {/* PDF: featured, then every tool in its six groups, then the extras */}
-      <section id="family-pdf" aria-labelledby="family-pdf-title" className="fam fam-pdf" data-ramp={rampOf("pdf")} style={famStyle(pdfFam.colour)} hidden={pdfN === 0}>
+      <section id="family-pdf" aria-labelledby="family-pdf-title" className="fam fam-pdf" data-ramp={rampOf("pdf")} style={famStyle(pdfFam.colour)} hidden={pdfN === 0 || searching && !!family && family !== "pdf"}>
         <FamHead i={0} hand="pdf" id="family-pdf-title" title={t("home.pdfTitle")} blurb={t("home.pdfBlurb")} n={pdfFam.n} tools={t("home.statTools")} />
         {pdfGroups.map((g, gi) => (
           <div key={g.id} id={`family-${g.id}`} className="fam-group" hidden={pdfShown[gi] === 0} data-open={opened.includes(g.id) ? "" : undefined} style={famStyle(CATEGORY_COLOUR[g.id])}>
@@ -179,7 +201,7 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
 
       {/* every other family: a lead card beside its tools */}
       {others.map(({ f, total: n, n: hits, list }, i) => (
-        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" data-ramp={rampOf(f.id)} hidden={hits === 0} lang={kitLang} style={famStyle(f.colour)}>
+        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" data-ramp={rampOf(f.id)} hidden={hits === 0 || searching && !!family && family !== f.id} lang={kitLang} style={famStyle(f.colour)}>
           <div className="fam-lead">
             <Glyph of={{ family: f.id }} size={0} live className="fam-lead-plate" />
             <FamHead i={i + 1} hand={locale === "en" || kitLang ? f.name.toLowerCase() : f.name} id={`family-${f.id}-title`} title={w("page.famH1", { family: f.name })} blurb={f.blurb} n={n} tools={t("home.statTools")} />
