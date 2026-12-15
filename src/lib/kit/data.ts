@@ -1,4 +1,4 @@
-import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, tx, own, jsonProblem, batchSome, pairOf } from "./types";
+import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, num, rg, tx, own, jsonProblem, batchSome, pairOf } from "./types";
 import { km } from "./msg";
 import { table, toCsv, parseCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
@@ -33,10 +33,27 @@ function joinFiles(files: File[], ts: Table[], o: Vals): Out {
   if (k1 < 0 || k1 >= ts[0].head.length) return { error: km("No column “{name}” in {file}. Columns: {cols}", { name: String(o.key), file: files[0].name, cols: ts[0].head.join(", ") }) };
   let acc = ts[0], unmatched = 0, fuzzy = 0, unused = 0;
   const report: string[][] = [], pairs: (string | number)[][] = [];
+  const match = String(o.keyMatch ?? (o.fuzzy ? "fuzzy" : "exact")), duplicates = String(o.duplicates ?? (o.all ? "all" : "review"));
   for (let i = 1; i < ts.length; i++) {
     const spec = String(o.key2).trim(), k2 = spec ? colAt(ts[i], spec) : colAt(ts[i], acc.head[k1]);
     if (k2 < 0) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
-    const j = joinTables(acc, ts[i], { key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full", fuzzy: !!o.fuzzy, all: !!o.all });
+    const j = joinTables(acc, ts[i], {
+      key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full",
+      exact: match === "exact", fuzzy: match === "fuzzy", threshold: Math.min(1, Math.max(0.5, num(o.confidence, 84) / 100)),
+      all: duplicates === "all", reviewDuplicates: duplicates === "review", maxRows: 200_000,
+    });
+    if (j.rowLimitExceeded) return { error: km("Joining {file} would produce more than {n} rows. Use unique keys, first match only, or smaller batches.", { file: files[i].name, n: "200,000" }) };
+    if (j.conflicts.length) {
+      const head = [km("File"), km("Key"), km("Problem"), km("Matches"), km("Candidate keys")];
+      const rows = j.conflicts.map(({ key, matches, reason, candidates }) => [
+        files[i].name, key, reason === "tie" ? km("Equal similarity scores") : km("Duplicate matching key"), String(matches), candidates.join(" · "),
+      ]);
+      return { parts: [
+        { stats: [[km("Join paused"), km("Resolve conflicting keys before exporting joined rows.")], [km("Conflicts"), rows.length]] },
+        { table: { head, rows: rows.slice(0, 500) } },
+        { text: toCsv([head, ...rows], String(o.delim)), name: "join-conflicts.csv" },
+      ] };
+    }
     unmatched += j.unmatched.length; unused += j.unused.length; fuzzy += j.fuzzyPairs.length;
     for (const r of j.unmatched) report.push([files[i].name, km("In the first file only"), r[k1] ?? ""]);
     for (const r of j.unused) report.push([files[i].name, km("In this file only"), r[k2] ?? ""]);
@@ -351,7 +368,7 @@ export const DATA_TOOLS: KitTool[] = [
   } }),
   c({ slug: "csv-transpose", name: "CSV Transpose", desc: "Swap rows and columns", opts: [delimOpt], run: ({ text, o }) => { const r = parseCsv(text, String(o.delim) || undefined); const w = r.reduce((m, x) => Math.max(m, x.length), 0); return { text: toCsv(Array.from({ length: w }, (_, i) => r.map((x) => x[i] ?? ""))), name: "transposed.csv" }; } }),
   c({ slug: "csv-column-extractor", name: "CSV Column Extractor", desc: "Keep only the columns you name, in your order", opts: [delimOpt, tx("cols", "Columns", "name,city")], run: ({ text, o }) => { const t = T(text, { ...o, header: true }); const idx = String(o.cols).split(",").map((s) => colIndex(t, s)); return tableOut({ head: idx.map((i) => t.head[i]), rows: t.rows.map((r) => idx.map((i) => r[i])) }, "columns.csv"); } }),
-  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("mode", "Combine", [["stack", "Stack the rows"], ["join", "Join on a key column"]]), { ...sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), when: { key: "mode", is: ["stack"] } }, { ...tog("src", "Add a column with the file name"), when: { key: "mode", is: ["stack"] } }, { ...tog("dupes", "Drop duplicate rows"), when: { key: "mode", is: ["stack"] } }, { ...tx("key", "Key column in the first file", ""), when: { key: "mode", is: ["join"] }, help: "Its name, or its number counting from 1. The first file is kept; the others add their columns." }, { ...tx("key2", "Key column in the other files", ""), when: { key: "mode", is: ["join"] }, help: "Leave blank if it has the same name as the first." }, { ...sel("kind", "Keep", [["left", "Every row of the first file"], ["inner", "Only rows that match"], ["full", "Rows of every file"]]), when: { key: "mode", is: ["join"] } }, { ...tog("fuzzy", "Fuzzy match (Ltd = Limited, small typos)", true), when: { key: "mode", is: ["join"] } }, { ...tog("all", "Repeat the row for each match (not just the first)"), when: { key: "mode", is: ["join"] } }, sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
+  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("mode", "Combine", [["stack", "Stack the rows"], ["join", "Join on a key column"]]), { ...sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), when: { key: "mode", is: ["stack"] } }, { ...tog("src", "Add a column with the file name"), when: { key: "mode", is: ["stack"] } }, { ...tog("dupes", "Drop duplicate rows"), when: { key: "mode", is: ["stack"] } }, { ...tx("key", "Key column in the first file", ""), when: { key: "mode", is: ["join"] }, help: "Its name, or its number counting from 1. The first file is kept; the others add their columns." }, { ...tx("key2", "Key column in the other files", ""), when: { key: "mode", is: ["join"] }, help: "Leave blank if it has the same name as the first." }, { ...sel("kind", "Keep", [["left", "Every row of the first file"], ["inner", "Only rows that match"], ["full", "Rows of every file"]]), when: { key: "mode", is: ["join"] } }, { ...sel("keyMatch", "Key matching", [["exact", "Exact keys"], ["normalized", "Ignore case, accents and punctuation"], ["fuzzy", "Match by similarity"]]), when: { key: "mode", is: ["join"] } }, { ...rg("confidence", "Minimum similarity", 84, 50, 100, 1, "%"), when: { key: "keyMatch", is: ["fuzzy"] } }, { ...sel("duplicates", "When several rows match", [["review", "Pause and show conflicts"], ["first", "Use the first match"], ["all", "Keep all matches"]]), when: { key: "mode", is: ["join"] } }, sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
     if (files.length < 2) return { error: km("Add two or more CSV files.") };
     const ts = await Promise.all(files.map(async (f) => table(await f.text())));
     if (o.mode === "join") return joinFiles(files, ts, o);

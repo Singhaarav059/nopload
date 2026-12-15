@@ -16,6 +16,20 @@ as individually reviewed by this pass.
 | Add Audio to Video | An invalid offset became zero, or an offset past the end silently returned no added sound. Reject both and report failures to read the original soundtrack when mixing. | Shared timestamp fixtures and checks against the clip duration. |
 | Compare Images | Different sizes and differences beneath a highlight threshold could be called identical. Compare at original dimensions by default, with optional scaling, and report equality separately from highlighting. | Tiny pixel differences and transparent regions outside one image’s bounds. |
 | Compress Image to KB | Exact dimensions could silently shrink to fit. Keep requested dimensions, report an unmet byte limit, and respect the width cap when reaching for a minimum size. | Exact dimensions and byte limits are distinct constraints in the encoder. |
+| JPG to PDF | One unreadable image could discard all the readable images, even with separate outputs. | Mixed batches keep input order and report skipped filenames without leaving grid holes. |
+| Scan to PDF | One failure in a parallel filter could discard every readable page. | Process files independently; preserve readable output, report the original filename, and honor cancellation. |
+| Merge CSV Files | Normalized and fuzzy matches could silently pair distinct IDs, pick duplicate rows, or break ties by file order. | Exact keys are the default; users can choose normalization or a similarity threshold, explicitly resolve duplicate keys, and download a conflict report instead of an ambiguous result. |
 
-A listed regression describes the intended assertion. See the test results
-for what actually ran on the review environment. This is not a live deployment.
+## Checks run on this pass
+
+- TypeScript, the PDF page engine, document assembly, and image-to-PDF
+  fixtures passed. The fixtures opened the named output PDFs, confirmed both
+  transparency masks, and checked the surviving pages in mixed photo batches.
+- Nine Chromium video cases passed, including actual audio measurements
+  across the silent interval and rejected bad offsets.
+- Two Chromium image cases passed: an impossible 2 KB limit still returned
+  exactly 512×384 pixels with an explanation, and differently sized images
+  were not reported identical.
+- The SMS/timestamp/pixel unit tests and the data join suite passed.
+  New labels still need translations for the full locale gate. This is not
+  a live deployment.

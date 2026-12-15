@@ -38,6 +38,29 @@ assert.ok(text.includes("Infosys Ltd,Bengaluru,18000"), "joined row");
 assert.ok(text.includes("not-matched.csv"), "report of what did not match");
 const stacked = await tool.run({ text: "", text2: "", files: [file("a.csv", "a,b\n1,2"), file("b.csv", "a,b\n3,4")], o: { mode: "stack", match: "name", src: false, dupes: false, delim: "," }, progress() {} });
 assert.ok(JSON.stringify(stacked).includes("merged.csv"));
+const mergeOptions = { mode: "join", key: "id", key2: "", kind: "left", delim: "," };
+const runMerge = (left, right, o = {}) => tool.run({
+  text: "", text2: "", files: [file("left.csv", left), file("right.csv", right)], o: { ...mergeOptions, ...o }, progress() {},
+});
+const duplicate = await runMerge("id,name\n001,Ada", "id,revenue\n001,30\n001,40");
+assert.ok(JSON.stringify(duplicate).includes("join-conflicts.csv"), "asks the user how to handle duplicate matching keys");
+assert.ok(!JSON.stringify(duplicate).includes("joined.csv"), "doesn't offer a misleading joined file while paused");
+const first = await runMerge("id,name\n001,Ada", "id,revenue\n001,30\n001,40", { duplicates: "first" });
+assert.ok(JSON.stringify(first).includes("001,Ada,30"), "first match is opt-in");
+const all = await runMerge("id,name\n001,Ada", "id,revenue\n001,30\n001,40", { duplicates: "all" });
+assert.ok(JSON.stringify(all).includes("001,Ada,40"), "all repeats are opt-in");
+const exact = await runMerge("id,name\nA-B,Ada", "id,revenue\nA B,30");
+assert.ok(JSON.stringify(exact).includes("not-matched.csv"), "punctuation no longer disappears by default");
+const normalized = await runMerge("id,name\nA-B,Ada", "id,revenue\nA B,30", { keyMatch: "normalized" });
+assert.ok(JSON.stringify(normalized).includes("A-B,Ada,30"), "normalized matching remains available");
+const tie = await runMerge("id,name\ncat,Ada", "id,revenue\nbat,30\nmat,40", { keyMatch: "fuzzy", confidence: 60 });
+assert.ok(JSON.stringify(tie).includes("Equal similarity scores"), "a fuzzy tie is never picked by file order");
+assert.ok(!JSON.stringify(tie).includes("joined.csv"));
+const capped = csv.joinTables(csv.table("id\n1\n1"), csv.table("id,x\n1,A\n1,B"), {
+  key: 0, keyOther: 0, kind: "left", fuzzy: false, all: true, maxRows: 3,
+});
+assert.equal(capped.rowLimitExceeded, true);
+assert.equal(capped.rows.length, 0, "caps growth without returning a partial merge");
 
 // ---- pivot ----
 const S = csv.table("region,product,sales\nN,a,10\nN,b,20\nS,a,5\nS,a,7\nS,b,x\n,b,1");

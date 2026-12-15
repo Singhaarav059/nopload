@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { PDFDocument, PDFRawStream, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from "pdf-lib";
 import sharp from "sharp";
-import { load, eq, root } from "./lib/load.mjs";
+import { loadImage as decodeImage } from "@napi-rs/canvas";
+import { load, eq, root, nodeCanvas } from "./lib/load.mjs";
 
 // JPEGs go into the PDF byte for byte; the browser's decode is only a check
 // that the file isn't broken, which Node can't do.
@@ -118,6 +119,69 @@ await test("image extraction keeps distinct soft masks and drops duplicate expor
     return png[3];
   }));
   eq(alpha.sort((a, b) => a - b).join(","), "64,192", "both masks survived PNG encoding");
+});
+
+const { runTool } = await load("run");
+const photos = () => [
+  new File([jpg], "first.jpg", { type: "image/jpeg" }),
+  new File(["unreadable JPEG"], "broken.jpg", { type: "image/jpeg" }),
+  new File([readFileSync(join(root, "tests/fixtures/images/orient-6.jpg"))], "last.jpg", { type: "image/jpeg" }),
+];
+const realImageDecode = () => {
+  const previous = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async (blob) => {
+    try {
+      const image = await decodeImage(Buffer.from(await blob.arrayBuffer()));
+      image.close = () => {};
+      return image;
+    } catch (cause) {
+      throw new DOMException(`Could not decode image: ${cause}`, "InvalidStateError");
+    }
+  };
+  return () => { globalThis.createImageBitmap = previous; };
+};
+await test("JPG to PDF skips an invalid file without a grid hole or reordering", async () => {
+  const reset = realImageDecode();
+  try {
+    const progress = [], states = [];
+    const out = await runTool("jpgToPdf", photos(), { ...base, perPage: 2 }, (d, total) => progress.push(`${d}/${total}`), undefined, undefined, (i, state) => states.push(`${i}:${state}`));
+    eq(out[0].name, "first-and-more.pdf", "combined name");
+    eq(out[0].skipped?.map(({file, code}) => `${file}:${code}`).join(), "broken.jpg:image_unsupported", "skipped file");
+    const pages = await placed(out);
+    eq(pages.map((page) => page.length).join(), "2", "grid occupancy");
+    ok(pages[0][0][1] > pages[0][1][1], "photos are placed in order");
+    ok(Math.abs(pages[0][0][2]) > 1 && Math.abs(pages[0][1][2]) < 0.01, "upright first, EXIF-rotated last");
+    eq(progress.join(), "1/3,2/3,3/3", "progress");
+    eq(states.join(), "0:work,0:done,1:work,1:fail,2:work,2:done", "file states");
+    const separate = await runTool("jpgToPdf", photos(), { ...base, separate: true });
+    eq(separate.map(({name}) => name).join(), "first.pdf,last.pdf", "surviving outputs in input order");
+  } finally { reset(); }
+});
+await test("Scan skips a bad photo in both color and filtered modes", async () => {
+  nodeCanvas();
+  const reset = realImageDecode();
+  try {
+    for (const filter of ["color", "grayscale"]) {
+      const out = await runTool("scan", photos(), { ...base, filter });
+      ok(/^scan-\d{4}-\d{2}-\d{2}\.pdf$/.test(out[0].name), "dated scan output");
+      eq(out[0].skipped?.map(({file}) => file).join(), "broken.jpg", "original source name");
+      eq((await placed(out)).map((p) => p.length).join(), "1,1", "two surviving pages");
+    }
+  } finally { reset(); }
+});
+await test("an all-invalid image batch reports its source error and cancellation wins", async () => {
+  const reset = realImageDecode();
+  try {
+    const bad = photos()[1];
+    await runTool("jpgToPdf", [bad], base).then(() => { throw new Error("unexpected PDF"); }, (e) => {
+      eq(e.code, "image_unsupported", "typed error");
+      eq(e.fileName, "broken.jpg", "source filename");
+    });
+    const controller = new AbortController();
+    const reason = new DOMException("Cancelled", "AbortError");
+    await runTool("scan", photos(), { ...base, filter: "color" }, () => controller.abort(reason), undefined, controller.signal)
+      .then(() => { throw new Error("unexpected PDF after cancel"); }, (e) => eq(e, reason, "original abort reason"));
+  } finally { reset(); }
 });
 
 console.log(failed ? `${failed} failed` : "all passed");

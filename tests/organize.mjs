@@ -672,6 +672,19 @@ await test("bookmarks nested 3000 deep don't stop merge or organize", async () =
   eq(organized.tree[0]?.title, "L0", "top bookmark kept");
 });
 
+await test("fixed-count split writes each supplied name to the matching pages", async () => {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 6; i++) doc.addPage([400 + i, 700]);
+  const input = new File([await doc.save()], "packet.pdf", { type: "application/pdf" });
+  const options = { splitMode: "every", every: 2, ranges: "", mergeRanges: false };
+  const output = await split(input, { ...options, outputNames: "Client/One\nCLIENT ONE.PDF\n委托" });
+  eq(output.map((x) => x.name).join(","), "Client One.pdf,CLIENT ONE (2).pdf,委托.pdf", "exported filenames");
+  const widths = await Promise.all(output.map(async (x) => (await PDFDocument.load(await x.blob.arrayBuffer())).getPages().map((p) => p.getWidth()).join(",")));
+  eq(widths.join(";"), "400,401;402,403;404,405", "filenames follow source page order");
+  const error = await split(input, { ...options, outputNames: "One\nTwo" }).catch((e) => e);
+  eq(error.code, "bad_split_names", "a mismatched list is rejected before exporting");
+});
+
 await test("merge filler sheets inherit rotation and crop/page geometry", async () => {
   const first = await PDFDocument.create(), second = await PDFDocument.create();
   const p = first.addPage([240, 360]);

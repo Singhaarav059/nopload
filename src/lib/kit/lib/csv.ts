@@ -99,8 +99,10 @@ function editDistance(a: string, b: string) {
 }
 export const similarity = (a: string, b: string) => { const m = Math.max(a.length, b.length); return m ? 1 - editDistance(a, b) / m : 1; };
 
-export type JoinOptions = { key: number; keyOther: number; kind: "left" | "inner" | "full"; fuzzy: boolean; all: boolean; threshold?: number };
-export type Joined = { head: string[]; rows: string[][]; unmatched: string[][]; unused: string[][]; fuzzyPairs: { a: string; b: string; score: number }[] };
+export type JoinOptions = { key: number; keyOther: number; kind: "left" | "inner" | "full"; fuzzy: boolean; all: boolean; threshold?: number;
+  exact?: boolean; reviewDuplicates?: boolean; maxRows?: number };
+export type Joined = { head: string[]; rows: string[][]; unmatched: string[][]; unused: string[][]; fuzzyPairs: { a: string; b: string; score: number }[];
+  conflicts: { key: string; matches: number; reason: "duplicate" | "tie"; candidates: string[] }[]; rowLimitExceeded: boolean };
 
 // Rows of `main` get the columns of `other` whose key matches. Exact (ignoring case and spacing) first; with `fuzzy`, the closest
 // key above the threshold if there is no exact one. `all`: every matching row (rows repeat); otherwise the first, as VLOOKUP does.
@@ -111,33 +113,56 @@ export function joinTables(main: Table, other: Table, op: JoinOptions): Joined {
   const addHead = otherCols.map((i) => { const base = other.head[i] || `Column ${i + 1}`; let h = base, n = 2; while (taken.has(h)) h = `${base} (${n++})`; taken.add(h); return h; });
   const head = [...main.head, ...addHead];
   const exact = new Map<string, number[]>(), loose = new Map<string, number[]>();
+  const keyOf = op.exact ? (value: string) => value.trim() : plainKey;
   const push = (m: Map<string, number[]>, k: string, i: number) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
   other.rows.forEach((r, i) => {
-    const k = plainKey(r[op.keyOther] ?? ""); if (!k) return;
+    const k = keyOf(r[op.keyOther] ?? ""); if (!k) return;
     push(exact, k, i); push(loose, fuzzyKey(r[op.keyOther] ?? "") || k, i);
   });
   const looseKeys = [...loose.keys()];
   const used = new Set<number>(), rows: string[][] = [], unmatched: string[][] = [], fuzzyPairs: Joined["fuzzyPairs"] = [];
+  const conflicts: Joined["conflicts"] = [];
+  const capped = (): Joined => ({ head, rows: [], unmatched, unused: [], fuzzyPairs, conflicts, rowLimitExceeded: true });
+  const report = (key: string, matches: number[], reason: "duplicate" | "tie") => {
+    conflicts.push({ key, reason, matches: matches.length, candidates: matches.slice(0, 10).map((i) => other.rows[i][op.keyOther] ?? "") });
+  };
   const blank = otherCols.map(() => "");
   for (const r of main.rows) {
-    const raw = r[op.key] ?? "", k = plainKey(raw);
+    const raw = r[op.key] ?? "", k = keyOf(raw);
+    let fuzzyHit = false;
     let hit = k ? exact.get(k) : undefined;
     if (!hit && op.fuzzy && k) {
       const f = fuzzyKey(raw) || k;
       hit = loose.get(f);
       if (!hit) {
-        let best = "", bs = 0;
-        for (const lk of looseKeys) { const s = similarity(f, lk); if (s > bs) { bs = s; best = lk; } }
-        if (best && bs >= th) { hit = loose.get(best); }
+        let best: string[] = [], bs = th;
+        for (const lk of looseKeys) {
+          const score = similarity(f, lk);
+          if (score > bs + 1e-10) { bs = score; best = [lk]; }
+          else if (Math.abs(score - bs) <= 1e-10) best.push(lk);
+        }
+        if (best.length === 1) hit = loose.get(best[0]);
+        if (best.length > 1) report(raw, best.flatMap((key) => loose.get(key) ?? []), "tie");
       }
-      if (hit) { const b = other.rows[hit[0]][op.keyOther] ?? ""; fuzzyPairs.push({ a: raw, b, score: Math.round(similarity(f, fuzzyKey(b) || plainKey(b)) * 100) / 100 }); }
+      fuzzyHit = Boolean(hit);
     }
+    if (hit && hit.length > 1 && op.reviewDuplicates) { report(raw, hit, "duplicate"); hit = undefined; }
+    const matches = hit ? (op.all ? hit : hit.slice(0, 1)) : [];
+    if (rows.length + (hit ? matches.length : op.kind === "inner" ? 0 : 1) > (op.maxRows ?? Infinity)) return capped();
     if (!hit) { unmatched.push(r); if (op.kind !== "inner") rows.push([...r, ...blank]); continue; }
-    for (const i of op.all ? hit : hit.slice(0, 1)) { used.add(i); rows.push([...r, ...otherCols.map((c) => other.rows[i][c] ?? "")]); }
+    for (const i of matches) {
+      used.add(i);
+      rows.push([...r, ...otherCols.map((c) => other.rows[i][c] ?? "")]);
+      if (fuzzyHit) {
+        const b = other.rows[i][op.keyOther] ?? "";
+        fuzzyPairs.push({ a: raw, b, score: Math.round(similarity(fuzzyKey(raw) || k, fuzzyKey(b) || plainKey(b)) * 100) / 100 });
+      }
+    }
   }
   const unused = other.rows.filter((_, i) => !used.has(i));
+  if (op.kind === "full" && rows.length + unused.length > (op.maxRows ?? Infinity)) return capped();
   if (op.kind === "full") for (const r of unused) { const row = main.head.map(() => ""); row[op.key] = r[op.keyOther] ?? ""; rows.push([...row, ...otherCols.map((c) => r[c] ?? "")]); }
-  return { head, rows, unmatched, unused, fuzzyPairs };
+  return { head, rows, unmatched, unused, fuzzyPairs, conflicts, rowLimitExceeded: false };
 }
 
 // ---- Pivot table (CSV Studio) ----

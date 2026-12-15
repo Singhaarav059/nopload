@@ -158,14 +158,13 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       return imagesToPdf(files, files.map((f) => f.name), {
         orientation: s(o.orientation), pageSize: s(o.pageSize), margin: n(o.margin), width: n(o.pageWidth), height: n(o.pageHeight),
         separate: b(o.separate), fit: s(o.imageFit), perPage: n(o.perPage) || 1,
-      }, progress);
+      }, progress, { signal, track });
     }
     case "scan": {
-      const { imagesToPdf, scanFilter } = await import("./convert");
-      const filtered = await Promise.all(files.map((f) => scanFilter(f, s(o.filter))));
-      return imagesToPdf(filtered, files.map((_, i) => `scan-${i + 1}`), {
+      const { imagesToPdf } = await import("./convert");
+      return imagesToPdf(files, files.map((_, i) => `scan-${i + 1}`), {
         orientation: s(o.orientation) || "auto", pageSize: s(o.pageSize), margin: n(o.margin) || 0, width: n(o.pageWidth), height: n(o.pageHeight), separate: b(o.separate),
-      }, progress).then((r) => r.length > 1 ? r : r.map((x) => ({ ...x, name: `scan-${new Date().toISOString().slice(0, 10)}.pdf` })));
+      }, progress, { filter: s(o.filter), signal, track }).then((r) => r.length > 1 ? r : r.map((x) => ({ ...x, name: `scan-${new Date().toISOString().slice(0, 10)}.pdf` })));
     }
     case "pdfToJpg": {
       const { pdfToImages, extractImages, extractFigures } = await import("./convert");
