@@ -1,0 +1,48 @@
+name: Kit UI
+# Full browser coverage without sending hundreds of requests to the public host.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dot/nopload-kit-ui-verification]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kit-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Kit UI (Chromium, ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, custom]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build:static
+      - run: npx playwright-core install --with-deps chromium
+      - name: Check fixture encoder
+        run: ffmpeg -version
+      - name: Exercise Kit routes
+        if: matrix.part != 'custom'
+        run: node tests/qa/kit-ui.mjs --browsers chromium --shard ${{ matrix.part }}/4
+      - name: Exercise dedicated workspaces
+        if: matrix.part == 'custom'
+        run: node tests/qa/kit-custom.mjs --browsers chromium
+      - name: Save browser results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-ui-chromium-${{ matrix.part }}
+          path: tests/qa/.results/kit-*.json
+          if-no-files-found: warn
+          include-hidden-files: true
