@@ -239,6 +239,10 @@ export async function makeFixtures(browser, dir) {
 
   const report = readFileSync(join(fixtures, "report.pdf"));
   writeFileSync(join(dir, "truncated.pdf"), report.subarray(0, Math.floor(report.length * 0.6)));
+  const plainPdf = Buffer.from(await (await PDFDocument.load(report)).save({ useObjectStreams: false }));
+  const xref = plainPdf.lastIndexOf("\nxref\n");
+  if (xref < 0) throw new Error("expected a plain cross-reference table for the repair fixture");
+  writeFileSync(join(dir, "missing-xref.pdf"), plainPdf.subarray(0, xref + 1));
   writeFileSync(join(dir, "page.html"), `<!doctype html><html><head><meta charset="utf-8"><title>Test page</title></head><body><h1>Hello HTML fixture</h1><p>Paragraph with <b>bold</b> text.</p><table border=1><tr><td>A</td><td>B</td></tr></table><script>document.body.insertAdjacentHTML('beforeend','<p id=ran>SCRIPT RAN</p>')</script></body></html>`);
 }
 

@@ -27,6 +27,8 @@ entry are present. It does not prove that a tool's UI or output works.
   with the real component mounted in isolation.
 - The EPUB writer's default and known-answer tests opened the generated archive,
   checked its uncompressed first entry, and followed its chapter links.
+- Repair PDF recovered all three pages when only the cross-reference table
+  was removed, and distinguished a file with irretrievably missing page data.
 
 ## Release gates
 

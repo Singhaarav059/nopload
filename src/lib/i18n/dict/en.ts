@@ -2524,7 +2524,7 @@ const en = {
   // Errors (codes from src/lib/pdf/errors.ts)
   "err.notPdf": "This isn't a PDF, or the file is empty. Check that you picked the right file.",
   "err.damaged": "This PDF is damaged and can't be read. Repairing it may help.",
-  "err.unrecoverable": "This PDF is too damaged to recover.",
+  "err.unrecoverable": "No pages could be recovered from this PDF. Try downloading or exporting the original again.",
   "err.encrypted": "This PDF is password-protected. Unlock it first, then try again.",
   "err.alreadyEncrypted": "This PDF already has a password. Unlock it first to set a new one.",
   "err.passwordTooLong": "That password is too long. Use up to 127 characters (fewer with non-Latin letters).",

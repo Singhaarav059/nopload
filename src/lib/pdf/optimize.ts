@@ -3,7 +3,7 @@ import { Unzlib, zlibSync } from "fflate";
 import { baseName, bytesOf, canvasToBlob, closePdf, openPdf, pdfBlob, pdfjs, renderPage, yieldToPage, type Output, type Progress } from "./common";
 import { loadPdf } from "./organize";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { PdfError } from "./errors";
+import { PdfError, toPdfError } from "./errors";
 import { decodeJpeg, decodeJpegCmyk, encodeJpeg, jpegFrame, prepareJpeg } from "./jpeg";
 import { asGray, cmykToRgb, luma, expandPalette, invert, palette, predictPng, resample, toRGBA, unpack, unpredictPng, type Pixels } from "./pixels";
 import { placements } from "./placements";
@@ -523,8 +523,8 @@ export async function repair(file: File): Promise<Output[]> {
   const stem = baseName(file.name);
   try {
     const { output } = await runQpdf(input, (i, o) => ["--object-streams=generate", i, o]);
-    await PDFDocument.load(output, { updateMetadata: false, ignoreEncryption: true });
-    return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(output) }];
+    const repaired = await PDFDocument.load(output, { updateMetadata: false, ignoreEncryption: true });
+    if (repaired.getPageCount() > 0) return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(output) }];
   } catch {
     // pdf-lib finds objects by scanning the file rather than trusting the
     // cross-reference table, so a damaged table often still rebuilds with text intact.
@@ -550,19 +550,25 @@ export async function repair(file: File): Promise<Output[]> {
   }
   {
     // Last resort: pdf.js is very forgiving. Render what it can read into a fresh PDF.
-    const src = await openPdf(input);
+    const src = await openPdf(input).catch((error: unknown) => {
+      const failure = toPdfError(error, file.name, input.subarray(0, 1024));
+      if (failure.code === "damaged" || failure.code === "no_pages") throw new PdfError("unrecoverable", file.name, failure);
+      throw failure;
+    });
     const out = await PDFDocument.create();
-    for (let i = 1; i <= src.numPages; i++) {
-      try {
-        const page = await src.getPage(i);
-        const v = page.getViewport({ scale: 1 });
-        const canvas = await renderPage(page, 2);
-        const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
-        out.addPage([v.width, v.height]).drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
-      } catch {
-        /* unreadable page skipped */
+    try {
+      for (let i = 1; i <= src.numPages; i++) {
+        try {
+          const page = await src.getPage(i);
+          const v = page.getViewport({ scale: 1 });
+          const canvas = await renderPage(page, 2);
+          const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
+          out.addPage([v.width, v.height]).drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
+        } catch {
+          /* unreadable page skipped */
+        }
       }
-    }
+    } finally { await closePdf(src); }
     if (!out.getPageCount()) throw new PdfError("unrecoverable", file.name);
     return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(await out.save()), note: "rebuilt" }];
   }
