@@ -348,6 +348,24 @@ await suite(async ({ name, browser, test }) => {
   });
 
   await test("200 pages: opens, scrolls smoothly, an edit on page 150", async () => {
+    // Measure the browser's idle display cadence before opening the editor.
+    // Some headless runners deliver 30 Hz frames even on a blank page.
+    await page.goto("about:blank");
+    const idleFrame = await page.evaluate(async () => {
+      const deltas = [];
+      await new Promise((done) => {
+        let last;
+        const frame = (now) => {
+          if (last !== undefined) deltas.push(now - last);
+          last = now;
+          if (deltas.length < 36) requestAnimationFrame(frame);
+          else done();
+        };
+        requestAnimationFrame(frame);
+      });
+      deltas.sort((a, b) => a - b);
+      return deltas[deltas.length >> 1];
+    });
     const t0 = Date.now();
     await openEditor(page, C.big);
     const openMs = Date.now() - t0;
@@ -380,10 +398,14 @@ await suite(async ({ name, browser, test }) => {
     await page.keyboard.press("Escape");
     await settle(page);
     const editMs = Date.now() - t1;
-    ok(frames.median < 20 && frames.p95 < 50, `frame times ${JSON.stringify(frames)}`);
     const saved = await saveFile(page);
     ok(has(await textOf(saved, 150), "Edited on page 150."), "edit not saved");
-    return `open ${openMs} ms; scroll frames median ${frames.median.toFixed(1)} ms, p95 ${frames.p95.toFixed(1)} ms; edit+commit ${editMs} ms`;
+    // Keep the original budget on 60 Hz and the absolute tail-latency gate
+    // on every runner. At 30 Hz the median must stay near its idle cadence.
+    const medianBudget = idleFrame <= 20 ? 20 : Math.min(42, idleFrame * 1.2);
+    ok(idleFrame <= 36 && frames.median < medianBudget && frames.p95 < 50,
+      `idle ${idleFrame.toFixed(1)} ms, frame times ${JSON.stringify(frames)}`);
+    return `open ${openMs} ms; idle ${idleFrame.toFixed(1)} ms; scroll frames median ${frames.median.toFixed(1)} ms, p95 ${frames.p95.toFixed(1)} ms; edit+commit ${editMs} ms`;
   });
 
   for (const [w, h] of [[1280, 900], [390, 844]]) {
