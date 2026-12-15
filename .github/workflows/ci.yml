@@ -7,6 +7,7 @@ name: CI
 # second run for the pull request itself.
 on:
   push:
+    branches-ignore: [dot/nopload-webkit-scroll-proof]
   workflow_dispatch:
 
 concurrency:

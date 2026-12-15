@@ -1,0 +1,37 @@
+name: WebKit PDF performance proof
+on:
+  push:
+    branches: [dot/nopload-webkit-scroll-proof]
+permissions:
+  contents: read
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build:static
+      - run: npx playwright-core install --with-deps chromium webkit
+      - name: Start the ordinary local static site
+        run: |
+          nohup npm run serve:static > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3202/en > /dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: 200-page read, scroll, edit and save, two clean WebKit sessions
+        env:
+          E2E_ONLY: "^200 pages"
+          FULL_ERR: "1"
+        run: |
+          result=0
+          for i in 1 2; do npm run test:e2e:pdf-editor -- webkit || result=1; done
+          exit "$result"
+      - name: Verify the locked-file notice with its original limit
+        if: success() || failure()
+        env:
+          E2E_ONLY: "^sign-pdf: a protected file"
+        run: npm run test:e2e:errors -- webkit
