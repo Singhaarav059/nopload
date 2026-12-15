@@ -117,6 +117,10 @@ await suite(async ({ name, browser, test }) => {
         await page.locator("input[type=file]").first().setInputFiles(fixture("scanned.pdf"));
         await page.getByRole("button", { name: t["tool.compress.action"], exact: true }).click();
         await page.getByText(t["res.doneTitle"]).waitFor({ timeout: 60000 });
+        // When the original is the smaller file it is kept but isn't
+        // auto-downloaded. Exercise the explicit Download action.
+        await page.getByRole("button", { name: t["res.download"], exact: true }).click();
+        await page.waitForFunction(() => window.__pdfs.length > 0, null, { timeout: 10000 });
         const bytes = await page.evaluate(async () => [...new Uint8Array(await window.__pdfs.at(-1).arrayBuffer())]);
         const path = join(downloads, `${name}-${how.replace(/\W+/g, "-")}-compressed.pdf`);
         writeFileSync(path, Buffer.from(bytes));

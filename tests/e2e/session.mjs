@@ -11,6 +11,24 @@ const t = dict("en");
 
 await suite(async ({ browser, test }) => {
   const ctx = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 1400 } });
+  // The initial page model and canvas must represent the restored document.
+  // Track commands, never the file or the edit payload.
+  await ctx.addInitScript(() => {
+    window.__sessionEditorCommands = [];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      const [message] = args;
+      if (message?.job === "pdfedit") window.__sessionEditorCommands.push(message.req.cmd);
+      return Reflect.apply(post, this, args);
+    };
+  });
+  const replayBeforeModel = async (p) => {
+    await p.waitForFunction(() => window.__sessionEditorCommands?.includes("model"), null, { timeout: 10000 });
+    const commands = await p.evaluate(() => window.__sessionEditorCommands);
+    const replay = commands.indexOf("replay"), model = commands.indexOf("model");
+    if (replay < 0 || model < 0 || replay > model)
+      throw new Error(`the original was modeled before the kept edits were replayed: ${commands.join(", ")}`);
+  };
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
   // Edit PDF draws the page itself; a drawn rectangle is one more shape on it.
@@ -47,6 +65,7 @@ await suite(async ({ browser, test }) => {
       await page.locator('a[hreflang="hi"]').click();
       await page.waitForURL(/\/hi\//);
       await pageImage();
+      await replayBeforeModel(page);
       await page.waitForFunction((m) => document.querySelectorAll(".pe2-page [data-content=path]").length === m, after);
       step = "back";
       await page.goBack();
@@ -87,6 +106,7 @@ await suite(async ({ browser, test }) => {
       for (const p of tabs) {
         await p.waitForURL(/\/hi\//);
         await pageImage(p);
+        await replayBeforeModel(p);
         await p.waitForFunction((m) => document.querySelectorAll(".pe2-page [data-content=path]").length > m, base, { timeout: 20000 }).catch(() => {});
         await p.waitForTimeout(500);
         counts.push((await shapes(p)) - base);

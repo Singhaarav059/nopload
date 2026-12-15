@@ -64,21 +64,22 @@ const noForeign = (foreign) => {
 
 await suite(async ({ name, browser, test }) => {
   if (name === "chromium") {
-    await test("Chrome reads the manifest without errors and finds nothing to install", async () => {
+    await test("Chrome reads the browser-mode manifest without registered share or file handlers", async () => {
       const { ctx } = await context(browser);
       const page = await ctx.newPage();
       try {
         await page.goto(base + "/en");
         const cdp = await ctx.newCDPSession(page);
-        // What DevTools' Application panel shows: the manifest Chrome fetched, its parse errors, and why it can't be installed.
+        // Validate what the site declares. Chrome can manually install ordinary browser pages too.
         const { errors, data } = await cdp.send("Page.getAppManifest", {});
         if (errors.length) throw new Error(errors.map((e) => e.message).join("; "));
         const manifest = JSON.parse(data);
         if (manifest.share_target || manifest.file_handlers || manifest.display !== "browser") throw new Error(`manifest: ${data.slice(0, 200)}`);
-        const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
-        const ids = installabilityErrors.map((e) => e.errorId);
-        if (!ids.length) throw new Error("Chrome would offer to install the site");
-        return `not installable: ${ids.join(", ")}`;
+        if (manifest.start_url !== "/" || manifest.scope !== "/") throw new Error("manifest navigation unexpectedly changed");
+        for (const icon of manifest.icons ?? []) {
+          if (new URL(icon.src, base).origin !== origin) throw new Error("manifest icon leaves the site");
+        }
+        return "browser mode; no share or file handlers; same-origin icons";
       } finally {
         await ctx.close();
       }

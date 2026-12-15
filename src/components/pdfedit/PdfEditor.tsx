@@ -85,6 +85,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const [blanks, setBlanks] = useState<number[]>([]);
   const [doc, setDoc] = useState<{ pdf: PDFDocumentProxy; version: number } | null>(null);
   const [changedAt, setChangedAt] = useState<Record<number, number>>({});
+  const [allChangedAt, setAllChangedAt] = useState(0);
   const [models, setModels] = useState<Record<number, { model: PageModel; metrics: FontMetrics[] }>>({});
   const [standins, setStandins] = useState<Record<string, Record<string, number>>>({});
   const [ops, setOps] = useState<Op[]>([]);
@@ -97,6 +98,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [restore, setRestore] = useState<Kept | null>(null);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [ink, setInk] = useState<{ color: Color; width: number; fill: Color | null }>({ color: SWATCHES[2], width: 2, fill: null });
@@ -129,10 +131,10 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     const pdf = await openPdf(bytes);
     const v = ++version.current;
     setDoc((old) => { if (old) setTimeout(() => void import("@/lib/pdf/common").then((c) => c.closePdf(old.pdf)).catch(() => {}), 4000); return { pdf, version: v }; });
-    setChangedAt((c) => {
+    if (changed === "all") setAllChangedAt(v);
+    else setChangedAt((c) => {
       const n = { ...c };
-      if (changed === "all") for (const k of Object.keys(n)) n[+k] = v;
-      else for (const id of changed) n[id] = v;
+      for (const id of changed) n[id] = v;
       return n;
     });
     return v;
@@ -145,16 +147,44 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       const key = await fileKey(raw);
       keyRef.current = key;
       void tidy();
-      const info = await client.open(raw.slice());
+      let info = await client.open(raw.slice());
       if (gone) return;
-      setPages(info.pages);
+      let resumedOps = resume?.items as Op[] | undefined;
+      let bytes = info.bytes ?? raw;
+      // Replay the tab's carried edits before mounting PageView. Otherwise the
+      // first visible pages can cache models and canvases from the original.
+      if (resumedOps?.length) {
+        try {
+          bytes = (await client.replay(resumedOps)).bytes;
+        } catch {
+          if (gone) return;
+          // Replay can have applied part of the draft. Reset the worker to
+          // the original and leave the exact tab draft available for retry.
+          const draft = { key, name: file.name, ops: resumedOps, at: Date.now() };
+          info = await client.open(raw.slice());
+          if (gone) return;
+          resumedOps = undefined;
+          bytes = info.bytes ?? raw;
+          setRestore(draft);
+          setRestoreFailed(true);
+        }
+      }
+      if (gone) return;
       origCount.current = info.pages.length;
-      setOrder(info.order);
+      await showBytes(bytes, "all");
+      if (gone) return;
+      const last = resumedOps?.findLast((op): op is Extract<Op, { k: "pages" }> => op.k === "pages");
+      const maxId = last ? Math.max(...last.order, info.pages.length - 1) : info.pages.length - 1;
+      setPages([...info.pages, ...Array.from({ length: maxId + 1 - info.pages.length }, (_, i) => ({ ...info.pages[0], id: info.pages.length + i, rotate: 0 }))]);
+      setOrder(last?.order ?? info.order);
+      setTurns(last?.rotate ?? {});
+      setBlanks(last?.blank ?? []);
       setDecrypted(info.decrypted);
-      await showBytes(info.bytes ?? raw, "all");
-      if (resume?.items?.length && !gone) { setRestore({ key, name: file.name, ops: resume.items as Op[], at: 0, auto: true }); return; }
-      const k = await kept(key);
-      if (k && k.ops.length && !gone) setRestore(k);
+      if (resumedOps?.length) setOps(resumedOps);
+      if (!resume?.items.length) {
+        const k = await kept(key);
+        if (k && k.ops.length && !gone) setRestore(k);
+      }
     })().catch((e) => !gone && onError(e));
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -324,10 +354,22 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   };
 
   const doRestore = async (k: Kept) => {
-    setRestore(null);
+    if (busy) return;
     setBusy(true);
     try {
-      const r = await client.replay(k.ops);
+      let r: Awaited<ReturnType<EditClient["replay"]>>;
+      try {
+        r = await client.replay(k.ops);
+      } catch {
+        // The worker may have partially applied the draft. Restore the edits
+        // represented by the currently displayed document before allowing edits.
+        setRestore(k);
+        setRestoreFailed(true);
+        await client.replay(ops);
+        return;
+      }
+      setRestore(null);
+      setRestoreFailed(false);
       setOps(k.ops);
       const last = [...k.ops].reverse().find((x) => x.k === "pages") as Extract<Op, { k: "pages" }> | undefined;
       if (last) {
@@ -336,16 +378,13 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         setOrder(last.order); setTurns(last.rotate); setBlanks(last.blank);
       }
       await showBytes(r.bytes, "all");
-      refresh(Object.keys(models).map(Number));
+      refresh([...new Set([...Object.keys(models).map(Number), ...visible.current])]);
+    } catch (e) {
+      onError(e);
     } finally {
       setBusy(false);
     }
   };
-
-  useEffect(() => {
-    if (restore?.auto && pages.length) { const k = restore; queueMicrotask(() => void doRestore(k)); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restore, pages.length]);
 
   // ---- text editing ----
   const styleOf = useCallback((p: Para | null): TextStyle => p?.styles[p.lines[0]?.styles[0] ?? 0] ?? { font: "plain:arimo:r:n", size: 12, color: { space: "g", c: [0] }, mode: 0, tc: 0, tw: 0, tz: 1, rise: 0 }, []);
@@ -918,11 +957,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} aria-hidden /> {actionLabel}</button>
         {phone && <button type="button" className="pe2-btn pe2-options" aria-pressed={sheetOpen || !!editing || !!pick} onClick={() => setSheetOpen((o) => !o)}><SlidersHorizontal size={18} aria-hidden /><span>{t("pe2.options")}</span></button>}
       </div>
-      {restore && !restore.auto && (
+      {restore && (
         <div className="pe2-banner" role="status">
-          <span>{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
-          <button type="button" className="btn btn-sm" onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => { void forget(restore.key); setRestore(null); }}>{t("pe2.startFresh")}</button>
+          <span>{restoreFailed && <strong>{t("res.error")}. </strong>}{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
+          <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => { void forget(restore.key); setRestore(null); setRestoreFailed(false); }}>{t("pe2.startFresh")}</button>
         </div>
       )}
       <div className="pe2-body">
@@ -932,7 +971,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               <li key={id} draggable onDragStart={(ev) => ev.dataTransfer.setData("text/x-page", String(id))}
                 onDragOver={(ev) => ev.preventDefault()} onDrop={(ev) => { ev.preventDefault(); const from = +ev.dataTransfer.getData("text/x-page"); if (from !== id) movePage(from, i); }}>
                 <button type="button" className="pe2-thumb" aria-label={`${t("pe2.page")} ${i + 1}`} onClick={() => { document.querySelector(`[data-page="${id}"]`)?.scrollIntoView({ block: "start" }); setRailOpen(false); }}>
-                  <Thumb doc={doc?.pdf ?? null} pos={i + 1} version={changedAt[id] ?? 0} ratio={(() => { const p = pages[id]; const r = ((p?.rotate ?? 0) + (turns[id] ?? 0)) % 180; return p ? (r ? p.w / p.h : p.h / p.w) : 1.3; })()} />
+                  <Thumb doc={doc?.pdf ?? null} pos={i + 1} version={Math.max(allChangedAt, changedAt[id] ?? 0)} ratio={(() => { const p = pages[id]; const r = ((p?.rotate ?? 0) + (turns[id] ?? 0)) % 180; return p ? (r ? p.w / p.h : p.h / p.w) : 1.3; })()} />
                   <span className="pe2-num">{i + 1}</span>
                 </button>
                 <span className="pe2-thumb-acts">
@@ -953,7 +992,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               if (!v) return null;
               const e = editing?.page === id ? editing : null;
               return (
-                <PageView key={id} id={id} pos={i + 1} view={v} doc={doc?.pdf ?? null} version={doc?.version ?? 0} changedAt={changedAt[id] ?? 0}
+                <PageView key={id} id={id} pos={i + 1} view={v} doc={doc?.pdf ?? null} version={doc?.version ?? 0} changedAt={Math.max(allChangedAt, changedAt[id] ?? 0)}
                   model={models[id]?.model} tool={tool} pick={pick} editingPara={e?.para?.id ?? null}
                   preview={preview && preview.page === id ? preview : null} labels={labels}
                   onPick={onPick} onDraw={onDraw} onTransform={onTransform} onVisible={onVisible}

@@ -1,6 +1,6 @@
 // Every kit tool's run() in real browsers, with realistic input and edge cases.
 //
-//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--case <variant regex>] [--shard <index>/<count>] [--quick | --oracles]
+//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--case <variant regex>] [--shard <index>/<count>] [--recycle <tools per browser context>] [--quick | --oracles]
 //
 // The kit (src/lib/kit) is bundled with tests/qa/lib/inpage.ts and loaded into
 // a blank page on the static server's origin (so /vendor files load as on the
@@ -37,6 +37,8 @@ if (!/^\d+\/\d+$/.test(shard) || part < 1 || total < 1 || part > total || total 
 // A targeted run (--only) writes its own file, so it never replaces a full run's.
 const suffix = (only ? "-only" : arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "") + (total > 1 ? `-${part}-of-${total}` : "") + (caseFilter ? "-case" : "");
 const family = arg("family") ? new RegExp(`^(${arg("family")})$`) : null; // e.g. --family media|images
+const recycle = Number(arg("recycle", "25"));
+if (!Number.isSafeInteger(recycle) || recycle < 1) throw new Error("Use a positive --recycle count.");
 const quick = process.argv.includes("--quick");
 const oraclesOnly = process.argv.includes("--oracles"); // defaults + known answers only
 const made = await makeFixtures();
@@ -228,10 +230,10 @@ async function main() {
         runs.push(rec);
         if (r.status === "crash" || r.status === "hang") { checkpoint(); await reset(); }
       }
-      if (i % 25 === 0) {
+      if (i % recycle === 0) {
         process.stdout.write(`${engine}: ${i}/${meta.length} tools, ${runs.length} runs\r`);
         checkpoint();
-        if (!quick && !oraclesOnly && i < meta.length) await reset();
+        if (i < meta.length) await reset();
       }
     }
     await browser.close();

@@ -76,6 +76,44 @@ const CASES = [
   ["fade batch keeps names apart", "audio-fade", ["tone.mp3", "tone.mp3"], { afmt: "wav" }, (r) => { must(r.files.length === 2, `files ${r.files.length}`); must(r.files[0].name !== r.files[1].name, r.files.map((f) => f.name).join(", ")); }],
   ["batch: one bad file named, rest done", "audio-trimmer", ["tone.mp3", "notsound.mp3", "quiet.wav"], { from: "0", to: "2", afmt: "wav" }, (r) => { must(r.files.length === 2, `files ${r.files.length}`); must((r.failed ?? []).some((f) => f.name === "notsound.mp3"), JSON.stringify(r.failed)); }],
 ];
+const channelFrequencies = [211, 307, 419, 53, 661, 787];
+ff("-f", "lavfi", "-i", `aevalsrc=${channelFrequencies.map((hz) => `0.25*sin(2*PI*${hz}*t)`).join("|")}:s=48000:d=1:c=5.1`, join(FX, "six.wav"));
+
+ff("-f", "lavfi", "-i", "color=c=black:s=160x96:r=15:d=1", "-i", join(FX, "six.wav"), "-c:v", "libvpx-vp9", "-c:a", "libopus", "-mapping_family", "1", "-shortest", join(FX, "six.webm"));
+
+const audioFrequency = (result) => {
+  const path = join(FX, "channel-oracle.wav");
+  writeFileSync(path, Buffer.from(result.files[0].b64, "base64"));
+  try {
+    const raw = ff("-i", path, "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1");
+    const n = raw.length / 2;
+    const power = (f) => {
+      let re = 0, im = 0;
+      for (let i = 0; i < n; i++) { const value = raw.readInt16LE(i * 2); re += value * Math.cos(2 * Math.PI * f * i / 8000); im += value * Math.sin(2 * Math.PI * f * i / 8000); }
+      return Math.hypot(re, im) / n;
+    };
+    return channelFrequencies.map(power);
+  } finally { rmSync(path, { force: true }); }
+};
+CASES.push(
+  ["channels selects only channel five", "stereo-to-mono", ["six.wav"], { op: "channel", channelNumber: 5, afmt: "wav" }, (r, p) => {
+    must(p[0].ch === 1 && /Channel 5 of 6/.test(r.note), r.note);
+    const power = audioFrequency(r);
+    must(power[4] > 1000 && power.every((strength, i) => i === 4 || strength < power[4] * 0.02), JSON.stringify(power));
+  }],
+  ["channels extracts one numbered channel from video", "extract-audio-from-video", ["six.webm"], { ch: "channel", channelNumber: 3, afmt: "wav" }, (r, p) => {
+    must(p[0]?.ch === 1 && /Channel 3 of 6/.test(r.note ?? ""), r.error ?? r.note);
+    const power = audioFrequency(r);
+    must(power[2] > 1000 && power.every((strength, i) => i === 2 || strength < power[2] * 0.03), JSON.stringify(power));
+  }],
+  ["channels mixes all six instead of dropping the surround channels", "stereo-to-mono", ["six.wav"], { op: "mono", afmt: "wav" }, (r, p) => {
+    must(p[0].ch === 1, "expected mono");
+    const power = audioFrequency(r);
+    must(power.every((strength) => strength > 200), JSON.stringify(power));
+  }],
+  ["channels rejects a channel that does not exist", "stereo-to-mono", ["six.wav"], { op: "channel", channelNumber: 8, afmt: "wav" }, (r) => must(/1 to 6/.test(r.error ?? ""), r.error)],
+  ["channels leaves the normal stereo swap available", "stereo-to-mono", ["tone.mp3"], { op: "swap", afmt: "wav" }, (_r, p) => must(p[0].ch === 2, "expected two channels")],
+);
 writeFileSync(join(FX, "notsound.mp3"), "this is not sound");
 
 for (const engine of engines()) {

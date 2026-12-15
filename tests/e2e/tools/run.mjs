@@ -3,7 +3,7 @@
 //
 //   npm run build:static
 //   node scripts/serve-static.mjs out 3202 &
-//   node tests/e2e/tools/run.mjs [--lang en,ar,ja] [--only <slug regex>] [--browser chromium]
+//   node tests/e2e/tools/run.mjs [--lang en,ar,ja] [--only <slug regex>] [--browser chromium] [--shard 1/4] [--report path.json]
 //
 // Each tool slug in src/lib/tools.ts has a spec here named <slug>.mjs. A spec
 // runs the tool once with its default options and once with one option
@@ -31,14 +31,27 @@ const arg = (name, fallback) => {
 const langs = arg("lang", "en,ar,ja").split(",");
 const only = arg("only") ? new RegExp(arg("only")) : null;
 const engine = arg("browser", "chromium");
+const shard = arg("shard", "1/1"), reportPath = arg("report");
+const [part, total] = shard.split("/").map(Number);
+if (!/^\d+\/\d+$/.test(shard) || part < 1 || total < 1 || part > total || total > 64) throw new Error("Use --shard <index>/<count>, starting at 1.");
 
 const here = join(root, "tests/e2e/tools");
 const catalogSlugs = [...new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([^"]+)"/g)].map((m) => m[1]))];
 const slugs = catalogSlugs.filter((s) => !only || only.test(s));
-if (!slugs.length) throw new Error("No main tools match this selection");
 const specFiles = new Set(readdirSync(here).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)));
 const specs = {};
 for (const slug of slugs) if (specFiles.has(slug)) specs[slug] = (await import(pathToFileURL(join(here, `${slug}.mjs`)).href)).default;
+// Keep dependent specs on the same shard (Unlock takes Protect's output).
+const selected = new Set(slugs);
+const groupOf = (slug, seen = new Set()) => {
+  if (seen.has(slug)) return slug;
+  seen.add(slug);
+  const dependency = specs[slug]?.after;
+  return dependency && selected.has(dependency) ? groupOf(dependency, seen) : slug;
+};
+const shardGroups = [...new Set(slugs.map((slug) => groupOf(slug)))];
+for (let i = slugs.length - 1; i >= 0; i--) if (shardGroups.indexOf(groupOf(slugs[i])) % total !== part - 1) slugs.splice(i, 1);
+if (!slugs.length) throw new Error("No main tools match this selection and shard");
 // A spec that needs another's output (unlock needs protect's file) runs after it.
 for (const slug of [...slugs]) {
   const after = slugs.indexOf(specs[slug]?.after);
@@ -54,6 +67,10 @@ const fx = (n) => (n.startsWith("/") ? n : [ "photo.jpg", "logo.png", "form.pdf"
 const browser = await launch(engine);
 await makeFixtures(browser, fxDir);
 const results = [];
+const record = (result) => {
+  results.push(result);
+  if (reportPath) writeFileSync(reportPath, JSON.stringify({ engine, langs, shard, tools: slugs, results }, null, 1));
+};
 const state = {}; // files one spec leaves for a later one (protect → unlock)
 
 for (const lang of langs) {
@@ -85,7 +102,7 @@ for (const lang of langs) {
   for (const slug of slugs) {
     const spec = specs[slug];
     if (!spec) {
-      results.push({ lang, slug, variant: "-", ok: false, untested: true, detail: `no spec: add tests/e2e/tools/${slug}.mjs` });
+      record({ lang, slug, variant: "-", ok: false, untested: true, detail: `no spec: add tests/e2e/tools/${slug}.mjs` });
       continue;
     }
     for (const [variant, v] of Object.entries(spec.variants)) {
@@ -158,7 +175,7 @@ for (const lang of langs) {
       } else if (k) {
         rec.known = k.reason;
       }
-      results.push(rec);
+      record(rec);
       console.log(line(rec));
       await page.close();
     }
@@ -197,5 +214,5 @@ for (const verdict of verdicts.values()) tools[verdict]++;
 tools.attempted = verdicts.size;
 tools.untested = tools.inRegistry - tools.attempted;
 console.log(`\n${cases.pass}/${cases.attempted} cases passed; ${cases.known} known failures, ${cases.fail} failures, ${cases.untested} missing specs (${langs.join(", ")})`);
-console.log("QA_SUMMARY " + JSON.stringify({ schema: 1, scope: "src/lib/tools.ts", browser: engine, languages: langs, tools, cases }));
+console.log("QA_SUMMARY " + JSON.stringify({ schema: 1, scope: "src/lib/tools.ts", browser: engine, languages: langs, shard, tools, cases }));
 process.exit(cases.fail || cases.untested ? 1 : 0);

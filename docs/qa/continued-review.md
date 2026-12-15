@@ -32,6 +32,17 @@ local directory names above the folder the user selected.
 offers an action report. AllKit’s portable report is opt-in and keeps file contents and settings out;
 retry works inside the same batch rather than requiring the completed files to run again.
 
+## Additional tools and checks
+
+- **Channels and Extract Audio from Video.** Select a numbered channel, mix every channel to mono, or keep the existing stereo tools. A six-tone fixture verified the exact tone in the saved mono WAV from both a multichannel WAV and a multichannel WebM, all six tones in the mono mix, invalid-number feedback, and the existing stereo swap.
+- **Remove Silence.** The source and cleaned playback are separate. Preview and WAV export share the same hum/noise processing, analysis, cut points and normalization. An isolated Chromium test played the actual waveform component and verified the 3.14-second preview/export and matching peaks from a five-second synthetic recording. The full route test is separate.
+- **Background Generator.** Custom dimensions are exact or rejected explicitly, tiny dotted presets cannot produce a zero-step loop, and users can set the gradient angle and dot spacing. Chromium verified the 3×5 download, color direction at 90°/270°, invalid dimensions, and too-dense dots.
+- **Edit PDF session.** Restore an individual tab’s carried edits before its first page model loads. If the replay fails, reopen the original and retain the draft for retry. The initialization and recovery passed a focused implementation test; browser end-to-end verification remains required.
+- **Browser manifest.** Test the site’s browser-mode manifest and absent app handlers, rather than treating Chrome’s ability to manually install ordinary websites as a product defect.
+- **Offline and language tests.** Click the explicit offline download and wait for bytes; keeping the original intentionally skips auto-download. The phone OCR test opens its settings before checking the language list.
+- **Repeatable QA.** The main browser runner can shard tools, keeping protection/unlock fixtures together, and save a report after each case. Kit tests can recycle browser contexts to reduce memory pressure. Initial Kit interruptions in Background Generator, Add Subtitles and Compress Image to KB passed again in isolated Chromium runs; the first failures are still recorded as interrupted demonstrations, not silently turned into passes.
+- The [batch and settings preview](https://c7af2a25.nopload.pages.dev) passed three Chromium scenarios: two ZIP layouts with identical basenames, retry/report while keeping the completed file, and a phone options panel checked at 360px with a 1280px desktop comparison.
+
 ## Open
 
 Full desktop/mobile/browser coverage and individualized verification of the remaining tools

@@ -2163,13 +2163,34 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (String(o.title)) { g.fillStyle = dark ? "#d1d5db" : "#4b5563"; g.font = `500 ${Math.round(bar * 0.42)}px ${FONT}`; g.textBaseline = "middle"; g.textAlign = o.os === "mac" ? "center" : "left"; g.fillText(String(o.title), o.os === "mac" ? pad + w / 2 : pad + bar * 0.5, cy); }
     return c;
   } }),
-  raw({ slug: "background-generator", name: "Background Generator", desc: "Gradient, mesh, dotted and wavy backgrounds as PNG or JPG, any size", keywords: "wallpaper background gradient desktop phone", input: "none", live: true, opts: [sel("kind", "Style", [["mesh", "Mesh gradient"], ["linear", "Linear gradient"], ["dots", "Dots"], ["waves", "Waves"], ["grain", "Grainy gradient"]]), own(sel("size", "Size", [["1920x1080", "Desktop 1920 × 1080"], ["2560x1440", "Desktop 2560 × 1440"], ["1170x2532", "Phone 1170 × 2532"], ["1500x500", "X / Twitter header"], ["1584x396", "LinkedIn banner"], ["1200x630", "Social card"]]), { kind: "text", placeholder: "W x H in px, like 1080x1080", default: "1080x1080" }), col("a", "Colour 1", "#a78bfa"), col("b", "Colour 2", "#f9a8d4"), col("c", "Colour 3", "#93c5fd"), nm("seed", "Variation", 1, 1, 999), ...imgFmt("Format", "png")], run: async ({ o }) => {
-    const [w, h] = String(o.size).split(/[x×*]/i).map((v) => Math.min(16384, Math.max(1, Math.round(+v) || 1080))), c = canvas(w, h), g = ctx(c), cols = [String(o.a), String(o.b), String(o.c)];
+  raw({ slug: "background-generator", name: "Background Generator", desc: "Gradient, mesh, dotted and wavy backgrounds as PNG or JPG, any size", keywords: "wallpaper background gradient desktop phone", input: "none", live: true, opts: [sel("kind", "Style", [["mesh", "Mesh gradient"], ["linear", "Linear gradient"], ["dots", "Dots"], ["waves", "Waves"], ["grain", "Grainy gradient"]]), own(sel("size", "Size", [["1920x1080", "Desktop 1920 × 1080"], ["2560x1440", "Desktop 2560 × 1440"], ["1170x2532", "Phone 1170 × 2532"], ["1500x500", "X / Twitter header"], ["1584x396", "LinkedIn banner"], ["1200x630", "Social card"]]), { kind: "text", placeholder: "W x H in px, like 1080x1080", default: "1080x1080" }), col("a", "Colour 1", "#a78bfa"), col("b", "Colour 2", "#f9a8d4"), col("c", "Colour 3", "#93c5fd"), { ...rg("angle", "Gradient direction", 135, 0, 360, 1, "°"), when: { key: "kind", is: ["linear"] } }, { ...nm("spacing", "Dot spacing (0 = automatic)", 0, 0, 500, 1, "px"), when: { key: "kind", is: ["dots"] } }, nm("seed", "Variation", 1, 1, 999), ...imgFmt("Format", "png")], run: async ({ o }) => {
+    const size = String(o.size).match(/^\s*([1-9]\d{0,4})\s*[x×*]\s*([1-9]\d{0,4})\s*$/i);
+    if (!size) return { error: km("Enter width and height in pixels, like 1920 × 1080.") };
+    const w = +size[1], h = +size[2];
+    if (w > 16384 || h > 16384 || w * h > 33_554_432) return { error: km("Choose a canvas up to 33 megapixels and no side over 16,384 pixels.") };
+    const c = canvas(w, h), g = ctx(c), cols = [String(o.a), String(o.b), String(o.c)];
     let s = +o.seed * 9301 + 49297; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-    if (o.kind === "linear") { const gr = g.createLinearGradient(0, 0, w, h); cols.forEach((x, i) => gr.addColorStop(i / 2, x)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+    if (o.kind === "linear") {
+      const radians = num(o.angle, 135) * Math.PI / 180, dx = Math.sin(radians), dy = -Math.cos(radians);
+      const reach = (Math.abs(dx) * w + Math.abs(dy) * h) / 2;
+      const gr = g.createLinearGradient(w / 2 - dx * reach, h / 2 - dy * reach, w / 2 + dx * reach, h / 2 + dy * reach);
+      cols.forEach((x, i) => gr.addColorStop(i / 2, x)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }
     else { g.fillStyle = cols[0]; g.fillRect(0, 0, w, h); }
     if (o.kind === "mesh" || o.kind === "grain") { for (let i = 0; i < 6; i++) { const x = rnd() * w, y = rnd() * h, r = Math.max(w, h) * (0.35 + rnd() * 0.45), gr = g.createRadialGradient(x, y, 0, x, y, r), col0 = cols[i % 3]; gr.addColorStop(0, col0); gr.addColorStop(1, col0 + "00"); g.fillStyle = gr; g.fillRect(0, 0, w, h); } }
-    if (o.kind === "dots") { const gap = Math.round(Math.min(w, h) / 24); g.fillStyle = cols[1]; for (let y = gap / 2; y < h; y += gap) for (let x = gap / 2; x < w; x += gap) { g.beginPath(); g.arc(x, y, gap * 0.12 * (0.6 + rnd() * 0.8), 0, Math.PI * 2); g.fill(); } }
+    if (o.kind === "dots") {
+      const requested = Math.round(num(o.spacing, 0));
+      // Keep at least one pixel per step and bound the number of draw calls.
+      const minGap = Math.max(1, Math.ceil(Math.sqrt(w * h / 60_000)));
+      if (requested && requested < minGap) return { error: km("Use at least {n} pixels between dots for this canvas size.", { n: minGap }) };
+      const gap = requested || Math.max(minGap, Math.round(Math.min(w, h) / 24));
+      g.fillStyle = cols[1];
+      for (let y = gap / 2; y < h; y += gap) for (let x = gap / 2; x < w; x += gap) {
+        g.beginPath();
+        g.arc(x, y, gap * 0.12 * (0.6 + rnd() * 0.8), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
     if (o.kind === "waves") { for (let k = 0; k < 6; k++) { g.beginPath(); const base = h * (0.3 + k * 0.12), amp = h * (0.04 + rnd() * 0.05), f = (1 + rnd() * 2) * Math.PI * 2 / w, ph = rnd() * 10; g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, base + Math.sin(x * f + ph) * amp); g.lineTo(w, h); g.closePath(); g.fillStyle = cols[1 + (k % 2)] + "55"; g.fill(); } }
     if (o.kind === "grain") { const p = pixels(c); for (let i = 0; i < p.data.length; i += 4) { const n = (rnd() - 0.5) * 36; p.data[i] += n; p.data[i + 1] += n; p.data[i + 2] += n; } put(c, p); }
     return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `background-${w}x${h}.${extOf(o.fmt as Fmt)}`, note: `${w} × ${h}` };
