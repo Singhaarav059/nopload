@@ -1,23 +1,23 @@
 slug	registry	english_route_5d583bc	kit_default_chromium	targeted_live_ui_evidence	latest_review_open
-accessible-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+accessible-pdf	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 add-audio-to-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-border-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-date-to-pdf	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-days	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-add-header-footer	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-header-footer	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 add-noise-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-padding-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-add-page-numbers	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-page-numbers	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 add-prefix-suffix	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-text-to-gif	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-text-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 add-text-to-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-add-watermark	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+add-watermark	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 adjust-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 age-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 ai-background-remover	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-ai-image-upscaler	Kit	loaded	skipped	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-alternate-mix-pdf	Main	loaded	not applicable	1 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+ai-image-upscaler	Kit	loaded	skipped	Real model and worker doubled a 32×24 image on 5b6fd6b	full variant, device and browser parity not established
+alternate-mix-pdf	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 amount-in-words	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 angle-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 app-icon-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -72,12 +72,12 @@ case-converter	Kit	loaded	passed	no targeted live result captured at this checkp
 change-audio-volume	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 change-image-dpi	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 character-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-chat-with-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+chat-with-pdf	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 chmod-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 cidr-splitter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 circle-crop	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 clamp-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-clean-up-scans	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+clean-up-scans	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 clip-path-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 code-point-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 code-to-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -89,13 +89,13 @@ color-mixer	Kit	loaded	passed	no targeted live result captured at this checkpoin
 color-picker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 colorize-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 combine-images	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-commission-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+commission-calculator	Kit	loaded	passed	No published route result for latest options; isolated engine cases passed	full variant, device and browser parity not established
 compare-images	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-compare-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compare-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 compare-two-files	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 compound-interest	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 compress-image-to-kb	Kit	loaded	crash; isolated retry passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-compress-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+compress-pdf	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 constant-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 contact-sheet	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 contrast-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -108,7 +108,7 @@ cpm-calculator	Kit	loaded	passed	no targeted live result captured at this checkp
 credit-note	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 cron-helper	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 crop-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-crop-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+crop-pdf	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 css-animation-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 css-filter-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 css-formatter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -169,8 +169,8 @@ duplicate-word-finder	Kit	loaded	passed	no targeted live result captured at this
 duration-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 ean-barcode	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 edge-detection	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-edit-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-edit-pdf-metadata	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+edit-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+edit-pdf-metadata	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 electricity-cost-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 emboss-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 emi-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -179,20 +179,20 @@ encrypt-file	Kit	loaded	handled intended validation	1 focused Chromium scenario(
 encrypt-text	Kit	loaded	handled intended validation	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
 energy-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 engagement-rate-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-exam-photo-resizer	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+exam-photo-resizer	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 excel-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-excel-to-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+excel-to-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 exif-editor	Kit	loaded	handled intended validation	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 exif-remover	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 exif-viewer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 expense-report	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-exponent-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+exponent-calculator	Kit	loaded	passed	No published route result for latest options; isolated engine edge cases passed	full variant, device and browser parity not established
 extract-audio-from-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 extract-emails	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 extract-hashtags	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 extract-mentions	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 extract-numbers	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-extract-pages	Main	loaded	not applicable	4 focused Chromium cases passed on b16d67c with corrected test	full variant, device and browser parity not established
+extract-pages	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 extract-phone-numbers	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 extract-urls	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 facebook-cover-resizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -211,7 +211,7 @@ file-splitter	Kit	loaded	passed	no targeted live result captured at this checkpo
 file-type-detector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 find-replace	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 flac-to-mp3	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-flatten-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+flatten-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 flatten-transparency	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 flexbox-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 flip-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -248,7 +248,7 @@ golden-ratio	Kit	loaded	passed	no targeted live result captured at this checkpoi
 gpa-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 gradient-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 grayscale-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-grayscale-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+grayscale-pdf	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 green-screen-remover	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 grid-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 gst-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -273,7 +273,7 @@ html-minifier	Kit	loaded	passed	no targeted live result captured at this checkpo
 html-playground	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
 html-table-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 html-to-markdown	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-html-to-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+html-to-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 http-client	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 http-headers-reference	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 http-status	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -300,7 +300,7 @@ instagram-image-resizer	Kit	loaded	passed	no targeted live result captured at th
 instagram-line-break	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 invert-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 invisible-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-invoice-discount-late-fee	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+invoice-discount-late-fee	Kit	loaded	passed	No published route result for latest options; isolated engine cases passed	full variant, device and browser parity not established
 invoice-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 invoice-hours	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 ip-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -311,7 +311,7 @@ italic-text-generator	Kit	loaded	passed	no targeted live result captured at this
 javascript-playground	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
 join-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 jpg-to-bmp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-jpg-to-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+jpg-to-pdf	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 jpg-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 jpg-to-svg	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 jpg-to-webp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -374,7 +374,7 @@ markdown-toc	Kit	loaded	passed	no targeted live result captured at this checkpoi
 markup-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 media-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 meme-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-merge-pdf	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+merge-pdf	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 mesh-gradient	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 metronome	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
 mime-lookup	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -391,7 +391,7 @@ mov-to-mp4	Kit	loaded	passed	no targeted live result captured at this checkpoint
 mp3-to-wav	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 mp4-to-webm	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 mute-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-n-up-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+n-up-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 nanoid-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 nato-alphabet	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 ndjson-to-json	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -402,11 +402,11 @@ noise-texture-generator	Kit	loaded	passed	no targeted live result captured at th
 number-base-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 number-formatter-dev	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 number-to-words	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-ocr-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+ocr-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 octal-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 og-image-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-optimize-pdf-for-web	Main	loaded	not applicable	1 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
-organize-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+optimize-pdf-for-web	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+organize-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pace-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 packing-slip	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 palette-exporter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -420,11 +420,11 @@ password-generator	Kit	loaded	passed	no targeted live result captured at this ch
 password-strength-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 path-case	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 payback-period	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-attachments	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-booklet	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-bookmarks	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-attachments	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+pdf-booklet	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+pdf-bookmarks	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pdf-fonts	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-forms	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-forms	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pdf-image-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 pdf-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 pdf-link-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -434,17 +434,17 @@ pdf-page-counter	Kit	loaded	passed	no targeted live result captured at this chec
 pdf-page-size	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 pdf-size-analyzer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 pdf-slideshow	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
-pdf-to-excel	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-excel	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pdf-to-html	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-to-jpg	Main	loaded	not applicable	8 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
-pdf-to-markdown	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
-pdf-to-pdfa	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-jpg	Main	loaded	not applicable	8/8 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-markdown	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+pdf-to-pdfa	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pdf-to-png	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-to-powerpoint	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-powerpoint	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pdf-to-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 pdf-to-webp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-pdf-to-word	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
-pdf-viewer	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+pdf-to-word	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+pdf-viewer	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pdf-word-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 percentage-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 percentage-change	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -467,14 +467,14 @@ png-to-webp	Kit	loaded	passed	no targeted live result captured at this checkpoin
 pomodoro-timer	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 posterize-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 power-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-powerpoint-to-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+powerpoint-to-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 pressure-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 prime-checker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 profile-picture-maker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 profit-margin	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 proforma-invoice	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 proportion-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-protect-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+protect-pdf	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 purchase-order	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 px-to-rem	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 python-requests-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -494,11 +494,11 @@ random-palette-generator	Kit	loaded	passed	no targeted live result captured at t
 random-picker	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 random-string	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 ratio-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-read-pdf-aloud	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+read-pdf-aloud	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 reading-time	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 receipt-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 redact-image	Kit	loaded	custom interface	4 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
-redact-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+redact-pdf	Main	loaded	not applicable	7/7 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 regex-escape	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 regex-library	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 regex-match-extractor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -506,16 +506,16 @@ regex-splitter	Kit	loaded	passed	no targeted live result captured at this checkp
 regex-tester	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 relative-time	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 remove-background	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-remove-blank-pages	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+remove-blank-pages	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 remove-duplicate-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 remove-empty-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 remove-extra-spaces	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 remove-line-breaks	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-remove-pages	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
-remove-silence	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-repair-pdf	Main	loaded	not applicable	3 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+remove-pages	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
+remove-silence	Kit	loaded	passed	Original playback, cleaned preview and exported WAV verified on 682b112	full variant, device and browser parity not established
+repair-pdf	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 repeated-phrase-finder	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-resize-pdf	Main	loaded	not applicable	2 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+resize-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 resize-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 resolution-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 revenue-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -531,15 +531,15 @@ roi-calculator	Kit	loaded	passed	no targeted live result captured at this checkp
 roman-numerals	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 rot13	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 rotate-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-rotate-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+rotate-pdf	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 rotate-video	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 rounded-corners	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 rsa-key-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 rule-of-72	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 salary-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-sanitize-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sanitize-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 savings-goal	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-scan-to-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+scan-to-pdf	Main	loaded	not applicable	3/3 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 scientific-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 screen-recorder	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
 screenshot-beautifier	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -555,7 +555,7 @@ shades-generator	Kit	loaded	passed	no targeted live result captured at this chec
 share-link-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 sharpen-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 shuffle-lines	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-sign-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+sign-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 signature-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 simple-interest	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 sip-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -574,7 +574,7 @@ spacing-scale-generator	Kit	loaded	passed	no targeted live result captured at th
 speed-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 split-bill	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 split-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-split-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+split-pdf	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 split-pdf-pages-in-half	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 split-scanned-photos	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 spreadsheet-editor	Kit	loaded	custom interface	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -595,7 +595,7 @@ strikethrough-text	Kit	loaded	passed	no targeted live result captured at this ch
 string-escape	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 strip-html-tags	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 subnet-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-summarize-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+summarize-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 svg-inspector	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 svg-optimizer	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 svg-to-css	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -630,7 +630,7 @@ title-case	Kit	loaded	passed	no targeted live result captured at this checkpoint
 tone-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 totp-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 totp-secret-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-translate-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+translate-pdf	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 trim-image	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 trim-whitespace	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 tsv-to-csv	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -644,7 +644,7 @@ unique-words	Kit	loaded	passed	no targeted live result captured at this checkpoi
 unit-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 unit-price	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 unix-timestamp	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-unlock-pdf	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+unlock-pdf	Main	loaded	not applicable	2/2 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 upc-barcode	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 upi-qr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 uppercase	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -659,7 +659,7 @@ utm-cleaner	Kit	loaded	passed	no targeted live result captured at this checkpoin
 uuid-generator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 vat-calculator	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 vcard-qr	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-verify-pdf-signature	Main	loaded	not applicable	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
+verify-pdf-signature	Main	loaded	not applicable	1/1 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 video-compressor	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 video-contact-sheet	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 video-converter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
@@ -698,7 +698,7 @@ window-frame	Kit	loaded	passed	no targeted live result captured at this checkpoi
 word-counter	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 word-frequency	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 word-to-markdown	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
-word-to-pdf	Main	loaded	not applicable	4 unique Chromium case(s) passed; 0 failed on 5b6fd6b	full variant, device and browser parity not established
+word-to-pdf	Main	loaded	not applicable	4/4 English Chromium cases passed on 5b6fd6b	full variant, device and browser parity not established
 working-days	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established
 world-clock	Kit	loaded	custom interface	1 focused Chromium scenario(s) passed on 5b6fd6b	full variant, device and browser parity not established
 wrap-text	Kit	loaded	passed	no targeted live result captured at this checkpoint	full variant, device and browser parity not established

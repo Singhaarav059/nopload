@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Spreadsheet calculation (deep references and cycles)
+        run: node --test tests/qa/sheet-formulas.mjs
       - name: Hand-over to tools (Open with, share sheet)
         run: npm run test:handoff
       # Record translation failures now, but finish the independent server
@@ -132,6 +134,11 @@ jobs:
       - name: Batch folders, selective retry and phone settings
         if: matrix.browser == 'chromium' && (success() || failure())
         run: node tests/qa/batch-workspace.mjs chromium
+      - name: Document Editor page setup placement
+        if: success() || failure()
+        run: node tests/e2e/doc-editor.mjs ${{ matrix.browser }}
+        env:
+          E2E_ONLY: "^Page setup is visible"
       - name: Read aloud
         if: success() || failure()
         run: npm run test:e2e:listen -- ${{ matrix.browser }}

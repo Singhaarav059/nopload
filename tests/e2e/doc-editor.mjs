@@ -44,6 +44,24 @@ async function save(page, fmt) {
 }
 
 await suite(async ({ browser, test }) => {
+  await test("Page setup is visible without opening toolbar overflow at phone and desktop widths", async () => {
+    for (const width of [360, 900]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+      try {
+        const page = await ctx.newPage();
+        await open(page, "/en/document-editor");
+        await page.getByRole("textbox", { name: "Document text" }).waitFor();
+        const button = page.getByRole("button", { name: /^Page setup:/ });
+        const rect = await button.boundingBox({ timeout: 10000 });
+        if (!rect || rect.x < 0 || rect.x + rect.width > width) throw new Error(`Page setup is out of reach at ${width}px`);
+        await button.click();
+        await page.getByLabel("Orientation").selectOption("l");
+        await page.getByRole("button", { name: /Page setup:.*landscape/i }).waitFor();
+      } finally { await ctx.close(); }
+    }
+    return "Page setup and landscape available at 360px and 900px";
+  });
+
   await test("a written document saves as Word with its title, bold, list and table, and as PDF", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
     const page = await ctx.newPage();

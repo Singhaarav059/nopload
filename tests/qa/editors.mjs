@@ -23,6 +23,12 @@ async function docPage(page) {
   return doc;
 }
 const openDoc = async (page, path) => { await page.locator('input[type=file][accept^=".docx"]').setInputFiles(path); await page.waitForTimeout(1200); };
+async function openPageSetup(page) {
+  const button = page.getByRole("button", { name: /^Page setup:/ });
+  const more = page.getByRole("button", { name: "More tools", exact: true });
+  if (!(await button.isVisible()) && await more.isVisible() && (await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await button.click();
+}
 async function saveDoc(page, fmt) {
   await page.getByRole("combobox", { name: "Save as" }).selectOption(fmt);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -117,14 +123,14 @@ for (const engine of engines()) {
   await t("document editor: a new name and landscape are kept, with no typing after", async (page) => {
     await docPage(page);
     await page.getByRole("textbox", { name: "Document name" }).fill("Quarterly plan");
-    await page.getByRole("button", { name: /^Page setup/ }).click();
+    await openPageSetup(page);
     await page.getByLabel("Orientation").selectOption("l");
     await page.waitForTimeout(1200);
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("textbox", { name: "Document text" }).waitFor();
     await page.waitForTimeout(800);
     const name = await page.getByRole("textbox", { name: "Document name" }).inputValue();
-    await page.getByRole("button", { name: /^Page setup/ }).click();
+    await openPageSetup(page);
     const land = await page.getByLabel("Orientation").inputValue();
     must(name === "Quarterly plan" && land === "l", `after a reload: "${name}", ${land === "l" ? "landscape" : "portrait"}`);
     // And again: a reload with nothing changed keeps them (the first save no longer writes old values).

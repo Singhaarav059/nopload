@@ -37,6 +37,7 @@ const SUITES = [
   ["directory layout and controls", ["tests/qa/catalog-desk.mjs", "--browsers", browsers]],
   ["large text and Markdown diffs", ["--test", "tests/qa/text-diff.mjs"]],
   ["calendar arithmetic and working-day ranges", ["--test", "tests/add-calendar.mjs"]],
+  ["spreadsheet dependency order and long formula chains", ["--test", "tests/qa/sheet-formulas.mjs"]],
   ["time-zone gaps and repeated times", ["--test", "tests/wall-time.mjs"]],
   ["Markdown heading and contents targets", ["--test", "tests/qa/markdown-headings.mjs"]],
   ["large Markdown Word export", ["tests/qa/markdown-word.mjs", "--browsers", browsers]],
