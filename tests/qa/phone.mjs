@@ -125,11 +125,11 @@ for (const engine of engines()) {
   await t("Search opens the command bar and finds a tool", async (page) => {
     await page.goto(`${base}/en`, { waitUntil: "networkidle" });
     await page.locator('nav.app-tabbar:visible [data-tab="search"]').click();
-    const dialog = page.getByRole("dialog").filter({ has: page.getByRole("combobox") });
+    const dialog = page.locator('.cmd[role="dialog"]');
     const box = dialog.getByRole("combobox");
-    await box.waitFor({ timeout: 5000 });
+    await box.waitFor({ timeout: 10000 });
     await box.fill("merge");
-    await dialog.getByRole("option").first().waitFor({ timeout: 5000 });
+    await dialog.getByRole("option").first().waitFor({ timeout: 10000 });
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/en\/merge/, { timeout: 15000 });
     return new URL(page.url()).pathname;

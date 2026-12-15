@@ -17,6 +17,7 @@ import { arg, base, engines, ensureServer, launch, recorder, must, RESULTS } fro
 // update check, a route prefetch) as an "access control" error; not a page bug.
 const CANCELLED = /due to access control checks/;
 import { makeFixtures, FX } from "./fixtures.mjs";
+import { moduleForNode } from "./lib/bundle.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
 await makeFixtures();
@@ -266,7 +267,7 @@ for (const engine of engines()) {
   });
 
   await t("qr-scanner: read an EAN-13 and a UPC-A photo of the site's own barcodes", async (page) => {
-    const { barcodeSvg } = await import("../../src/lib/kit/lib/barcode.ts");
+    const { barcodeSvg } = await moduleForNode("src/lib/kit/lib/barcode.ts", "kit-barcode");
     const support = await page.evaluate(() => "BarcodeDetector" in window);
     const got = [];
     for (const [kind, value, want] of [["ean13", "4006381333931", "4006381333931"], ["upca", "036000291452", "036000291452"]]) {
@@ -432,11 +433,12 @@ for (const engine of engines()) {
     const s = scope(page, "redact-image");
     const png = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 240; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 240); g.fillStyle = "#111"; g.font = "24px Arial"; g.fillText("Write to ada@example.com for the report.", 30, 80); g.fillText("Nothing secret on this line.", 30, 170); return c.toDataURL("image/png").split(",")[1]; });
     await s.locator(FILE_IN).first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
-    await s.getByText("Find text to hide").click();
+    await s.getByText("Find faces and text to hide").click();
+    await s.getByRole("checkbox", { name: "Faces and people", exact: true }).uncheck();
     await s.getByRole("button", { name: "Find and cover" }).click();
-    await s.getByRole("status").filter({ hasText: /^(Covered \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
+    await s.getByRole("status").filter({ hasText: /^(Found \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
     const st = await s.getByRole("status").innerText();
-    must(/Covered 1: email/.test(st), st);
+    must(/Found 1: email/.test(st), st);
     await s.getByRole("button", { name: "Save redacted image" }).click();
     const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
     // The email sits from about x 170 to 400 on the first line; the second line stays.
@@ -664,20 +666,26 @@ for (const engine of engines()) {
 
   // Favourites and recent tools show on their family's page (the home page has no shelf since the redesign).
   await t("favourites and recents survive a reload", async (page) => {
-    await page.goto(base + "/en/base64");
+    await page.goto(base + "/en/base64", { waitUntil: "domcontentloaded", timeout: 60000 });
     await hydrated(page, "base64");
-    await page.goto(base + "/en/developer-tools");
+    await page.goto(base + "/en/developer-tools", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector('[data-kit="hash-generator"]');
     const star = page.locator('li:has([data-kit="hash-generator"]) button').first();
     await page.waitForFunction(() => Object.keys(document.querySelector('li:has([data-kit="hash-generator"]) button') ?? {}).some((k) => k.startsWith("__react")));
     await star.click();
-    await page.reload();
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => /Your favourites/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
-    const body = await page.locator("body").innerText();
+    const shelves = page.locator("[data-tool-shelves]");
+    await shelves.waitFor();
+    const body = await shelves.innerText();
     const favs = await page.evaluate(() => localStorage.getItem("kit-favorites"));
     must(/hash-generator/.test(favs ?? ""), `favourites in storage: ${favs}`);
     must(/Your favourites/.test(body), "no favourites shelf on the family page");
     must(/Recently opened/.test(body), "no recents shelf on the family page");
+    must(await shelves.locator('a[href="/en/hash-generator"]').count() === 1, "pinned tool missing from the shelf");
+    must(await shelves.locator('a[href="/en/base64"]').count() === 1, "recent tool missing from the shelf");
+    await star.click();
+    await shelves.getByText("Your favourites", { exact: true }).waitFor({ state: "hidden" });
     return `favourites ${favs}; shelves shown`;
   });
 

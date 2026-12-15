@@ -121,7 +121,7 @@ async function describeBlob(blob: Blob, name: string) {
         const b = new DataView(await blob.arrayBuffer());
         if (b.getUint32(0) !== 0x69636e73 || b.getUint32(4) !== b.byteLength) throw new Error("bad ICNS header");
         const sizes = new Map([[0x69637034, 16], [0x69637035, 32], [0x69637036, 64], [0x69633037, 128], [0x69633038, 256], [0x69633039, 512], [0x69633130, 1024]]);
-        const frames = [];
+        const frames: number[] = [];
         for (let at = 8; at < b.byteLength;) {
           const size = sizes.get(b.getUint32(at)), chunk = b.getUint32(at + 4);
           if (!size || chunk <= 8 || at + chunk > b.byteLength || frames.includes(size)) throw new Error("bad ICNS icon record");
@@ -158,6 +158,19 @@ async function describeBlob(blob: Blob, name: string) {
       const t = await blob.text();
       d.head = t.slice(0, 200);
       if (!t.trim()) d.problem = "empty text file";
+    } else if (ext === "epub") {
+      const { unzipSync, strFromU8 } = await import("fflate");
+      const bytes = new Uint8Array(await blob.arrayBuffer()), h = new DataView(bytes.buffer);
+      if (h.getUint32(0, true) !== 0x04034b50 || h.getUint16(8, true) !== 0
+        || h.getUint16(26, true) !== 8 || h.getUint16(28, true) !== 0 || strFromU8(bytes.subarray(30, 38)) !== "mimetype") {
+        throw new Error("EPUB mimetype isn't the first uncompressed ZIP entry");
+      }
+      const entries = unzipSync(bytes);
+      const read = (path: string) => entries[path] ? strFromU8(entries[path]) : "";
+      if (read("mimetype") !== "application/epub+zip" || !read("META-INF/container.xml").includes("OEBPS/content.opf")) throw new Error("bad EPUB package");
+      const opf = read("OEBPS/content.opf"), nav = read("OEBPS/nav.xhtml"), chapter = read("OEBPS/chapter.xhtml");
+      if (!opf.includes("chapter.xhtml") || !nav.includes('epub:type="toc"') || !chapter.includes("http://www.w3.org/1999/xhtml")) throw new Error("missing EPUB content or navigation");
+      d.epub = { title: /<dc:title>([^<]*)<\/dc:title>/.exec(opf)?.[1], nav, chapter };
     } else if (ext === "zip") {
       const b = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
       if (!(b[0] === 0x50 && b[1] === 0x4b)) d.problem = "bad ZIP header";

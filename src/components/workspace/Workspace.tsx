@@ -9,6 +9,7 @@ import { addTransitionType, startTransition, useCallback, useEffect, useEffectEv
 // change sets goes inside fn, so the page never shows a half-changed step.
 const morph = (fn: () => void) => startTransition(() => { addTransitionType("ws-step"); fn(); });
 import { trackRun } from "@/lib/stats";
+import { rememberRecent } from "@/lib/kit/tool-history";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, RotateCcw, X } from "lucide-react";
 import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
@@ -116,6 +117,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const handed = () => (peekHandoff() ?? []).filter((f) => tool.accept.includes(fileExt(f.name)));
   const [items, setItems] = useState<Item[]>(() => handed().map((file) => ({ id: uid(), file })));
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
+  useEffect(() => { rememberRecent(tool.slug); }, [tool.slug]);
   const [savedReview, setSavedReview] = useState<{ file: File; keep: boolean; value: SmartReview } | null>(null);
   // The settings this tool was last used with on this device (src/lib/settings.ts), once the
   // page is up (storage isn't there while the server renders). A landing page's preset wins.

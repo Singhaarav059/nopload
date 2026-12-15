@@ -142,7 +142,9 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
         </div>
       </header>
       <DeskFamily items={items} piles={piles}
-        labels={{ filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"] }} />
+        labels={{ filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"],
+          pinned: kui(meta, "search.favs", undefined, lang), recent: kui(meta, "search.recent", undefined, lang),
+          pin: kui(meta, "search.pin", undefined, lang), unpin: kui(meta, "search.unpin", undefined, lang) }} />
     </div>
   );
 }

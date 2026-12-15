@@ -10,7 +10,7 @@ import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, R
 import type { FamilyId, KitTool, Opt, OptInfo, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, filesOf, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
-import { rememberRecent } from "./KitSearch";
+import { rememberRecent } from "@/lib/kit/tool-history";
 import { Machine } from "@/components/Machine";
 import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";

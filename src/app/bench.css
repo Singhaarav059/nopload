@@ -527,6 +527,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-objs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .tk-o { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 2px; height: 100%; padding: 12px; border: 1px solid var(--b-line); border-radius: var(--b-r); background: var(--b-raised); color: var(--b-ink); text-align: start; box-shadow: var(--b-sh-1); transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
 .tk-o:hover, .tk-o:focus-visible { border-color: var(--b-line-2); box-shadow: var(--b-sh-2); }
+.tk-o.tk-o-pinnable { padding-inline-end: 50px; overflow-wrap: anywhere; }
 .tk-o-art { grid-row: 1 / span 2; display: block; }
 .tk-o-name { align-self: end; font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; }
 .tk-o-desc { align-self: start; font-size: 13px; line-height: 1.4; color: var(--b-ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
