@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [dot/nopload-kit-ui-verification]
+    paths: ['.github/workflows/kit-ui.yml', 'tests/qa/**', 'src/**']
 
 permissions:
   contents: read
