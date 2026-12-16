@@ -4,6 +4,7 @@
 //   node tests/impose.mjs
 import { PDFDocument, PDFName, PDFArray, PDFHexString, PDFRawStream, StandardFonts, rgb, cmyk, decodePDFRawStream } from "pdf-lib";
 import { load, openPdf, check, eq, nodeCanvas } from "./lib/load.mjs";
+import { indexedColorFixture } from "./lib/pdf-option-fixtures.mjs";
 
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 nodeCanvas();
@@ -347,6 +348,30 @@ await test("greyscale with pictures kept: text turns grey, the photo stays in co
   const after = await colourUse(await bytesOf(out.blob));
   ok(!after.ops.some((op) => ["rg", "RG", "k", "K"].includes(op)), `colour operators left: ${after.ops}`);
   ok(after.spaces.some((s) => /RGB/.test(s)), `the photo lost its colour: ${after.spaces}`);
+});
+
+await test("greyscale with pictures kept: an indexed image keeps its palette while shared vector ink turns grey", async () => {
+  const input = await indexedColorFixture();
+  const pixels = async (bytes) => {
+    const pdf = await openPdf(bytes.slice());
+    try {
+      const p = await pdf.getPage(1), viewport = p.getViewport({ scale: 1 });
+      const { createCanvas } = await import("@napi-rs/canvas");
+      const canvasContext = createCanvas(viewport.width, viewport.height).getContext("2d");
+      await p.render({ canvasContext, viewport }).promise;
+      return [40, 110].map((x) => [...canvasContext.getImageData(x, 60, 1, 1).data].slice(0, 3));
+    } finally { await (await load("common")).closePdf(pdf); }
+  };
+  const [[r, g, b], sourceVector] = await pixels(input);
+  ok(g > r + 80 && g > b + 80 && sourceVector[1] > sourceVector[0] + 80, "fixture starts with green image and vector pixels");
+  const [keep] = await runTool("grayscale", [asFile(input)], { grayImages: false });
+  const [photo, vector] = await pixels(await bytesOf(keep.blob));
+  eq(photo.join(), [r, g, b].join(), "indexed photo retains original colour");
+  ok(vector[0] > 50 && vector[0] < 200 && vector[0] === vector[1] && vector[1] === vector[2], `vector turned grey: ${vector}`);
+  const [all] = await runTool("grayscale", [asFile(input)], { grayImages: true });
+  for (const color of await pixels(await bytesOf(all.blob))) {
+    ok(color[0] === color[1] && color[1] === color[2], `both image and vector turned grey: ${color}`);
+  }
 });
 
 await test("header and footer: filled in on the chosen pages", async () => {
