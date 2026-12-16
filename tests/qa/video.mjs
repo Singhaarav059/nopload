@@ -22,6 +22,7 @@ const FX = mkdtempSync(join(tmpdir(), "qa-video-"));
 const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
 // a.mp4: 4 s, 640×360, 30 fps, H.264 + AAC, keyframe every second. b.mov: 3 s square, no sound.
 ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", "-c:a", "aac", "-shortest", join(FX, "a.mp4"));
+ff("-i", join(FX, "a.mp4"), "-c", "copy", "-f", "mpegts", join(FX, "a.ts"));
 ff("-f", "lavfi", "-i", "testsrc=size=480x480:rate=30:duration=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", join(FX, "b.mov"));
 ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-c:v", "libvpx-vp9", "-b:v", "500k", "-deadline", "realtime", join(FX, "c.webm"));
 // Shaky: a still picture moved a few pixels at random each frame.
@@ -103,6 +104,16 @@ const CASES = [
   ["splitter at times exact", "video-splitter", ["a.mp4"], { how: "at", at: "0:01.5, 3", vmode: "exact", vfmt: "mkv" }, (r, p) => { must(r.files.length === 3, `parts ${r.files.length}`); near(p[0].dur, 1.5, 0.1, "part 1"); }],
   ["add audio replace", "add-audio-to-video", ["a.mp4", "song.mp3"], { mix: "replace", vfmt: "same" }, (r, p) => { must(p[0].a, "sound"); near(p[0].dur, 4, 0.25, "length"); must(p[0].v.codec === "h264", "picture copied"); }],
   ["add audio mix to silent mov", "add-audio-to-video", ["b.mov", "song.mp3"], { mix: "mix", vfmt: "mov" }, (r, p) => { must(p[0].a, "sound"); must(/mov/.test(p[0].fmt), p[0].fmt); }],
+  ["add audio accepts a TS clip with no MIME type after the sound", "add-audio-to-video", ["song.mp3", "a.ts"], { vfmt: "same" }, (r, p) => {
+    must(/mpegts/.test(p[0]?.fmt ?? "") && p[0]?.a?.codec === "aac" && p[0]?.v?.codec === "h264", r.error ?? JSON.stringify(p[0]));
+    near(p[0].dur, 4, 0.15, "duration");
+  }],
+  ["add audio rejects two video files even if both contain audio", "add-audio-to-video", ["a.mp4", "a.mp4>second.mp4"], {}, (r) => {
+    must(/one video and one sound/.test(r.error ?? "") && !r.files?.length, r.error ?? "second video used as the soundtrack");
+  }],
+  ["add audio rejects extra soundtrack files instead of discarding them", "add-audio-to-video", ["a.mp4", "song.mp3", "song.mp3"], {}, (r) => {
+    must(/one video and one sound/.test(r.error ?? "") && !r.files?.length, r.error ?? "extra soundtrack silently dropped");
+  }],
   ["add audio rejects a malformed offset", "add-audio-to-video", ["a.mp4", "song.mp3"], { off: "1xyz" }, (r) => must(/valid start time/.test(r.error ?? ""), r.error ?? "invalid offset was accepted")],
   ["add audio rejects an offset after the video ends", "add-audio-to-video", ["a.mp4", "song.mp3"], { off: "0:05" }, (r) => must(/before the video ends/.test(r.error ?? ""), r.error ?? "late offset was accepted")],
   ["reverse", "reverse-video", ["a.mp4"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 4, 0.2, "length"); near(p[0].v.frames, 120, 3, "frames"); must(p[0].a, "sound reversed"); }],

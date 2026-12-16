@@ -264,11 +264,12 @@ export const VIDEO_TOOLS: KitTool[] = [
     emptyHint: "Add the video and the sound file (in any order).",
     opts: [sel("mix", "With the video's own sound", [["replace", "Replace it"], ["mix", "Mix both"]], "replace"), { ...rg("orig", "Video's own sound", 40, 0, 200, 5, "%"), when: { key: "mix", is: ["mix"] } } as Opt, rg("vol", "New sound volume", 100, 0, 200, 5, "%"), tx("off", "New sound starts at (m:ss)", "0:00"), tog("loop", "Loop the new sound if it's shorter", true), rg("fade", "Fade out at the end", 2, 0, 10, 0.5, "s"), vfmt("vfmt", "same", [["same", "Same as the video"]])],
     run: async ({ files, o, progress }) => {
-      const vid = files.find((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|mkv|webm)$/i.test(f.name) && !f.type.startsWith("audio/")), aud = files.find((f) => f !== vid);
-      if (!vid || !aud) return { error: km("Add one video and one sound file.") };
+      const isVideo = (f: File) => f.type.startsWith("video/") || !f.type.startsWith("audio/") && /\.(mp4|mov|m4v|mkv|webm|ts|mts|m2ts)$/i.test(f.name);
+      const vid = files.find(isVideo), aud = files.find((f) => !isVideo(f));
+      if (files.length !== 2 || !vid || !aud) return { error: km("Add one video and one sound file.") };
       const offset = String(o.off ?? "").trim(), at = offset ? editTimestamp(offset) : 0;
       if (at === null) return { error: km("Enter a valid start time, such as 12.5 or 0:12.5.") };
-      const info = await probeVideo(vid), dur = info.duration, fmt = (o.vfmt === "same" ? sameFormat(vid) : String(o.vfmt)) as VideoFormatId;
+      const info = await probeVideo(vid, { relativeToPicture: true }), dur = info.duration, fmt = (o.vfmt === "same" ? sameFormat(vid) : String(o.vfmt)) as VideoFormatId;
       if (at >= dur) return { error: km("The new sound must start before the video ends ({time}).", { time: fmtTime(dur) }) };
       const add = await decodeAudio(aud);
       let orig: AudioBuffer | null = null;
@@ -493,7 +494,7 @@ export const VIDEO_TOOLS: KitTool[] = [
       let song: AudioBuffer | null = null;
       if (music) {
         try { song = await stereo48(await decodeAudio(music)); }
-        catch (e) { return { error: `${music.name}: ${why(e, km("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work."))}` }; }
+        catch (e) { return { error: `${music.name}: ${why(e, km("couldn't be converted"))}` }; }
       }
       const acodec = fmt === "webm" ? "opus" : "aac";
       const as = song ? new m.AudioBufferSource({ codec: acodec, bitrate: 192_000 }) : null;
