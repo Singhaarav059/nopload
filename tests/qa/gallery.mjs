@@ -49,6 +49,15 @@ const lastZip = (page) => page.evaluate(async () => {
   return { zip: z.name, names };
 });
 
+async function openKitSettings(page) {
+  const toggle = page.locator(".kw-panel .tk-grab");
+  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+}
+async function closeKitSettings(page) {
+  const toggle = page.locator(".kw-panel .tk-grab");
+  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
+}
+
 const count = async (page) => (await page.locator("[data-gallery-count]").innerText()).replace(/\s+/g, " ").trim();
 
 async function splitImage(page) {
@@ -77,8 +86,27 @@ async function splitImage(page) {
   const z2 = await lastZip(page);
   must(z2.names.length === 1 && z2.names[0] === (await items.nth(1).getAttribute("data-gallery-item")), `inverted ZIP: ${z2.names.join(", ")}`);
   // The lightbox opens on the clicked tile and steps with the arrow keys.
-  await items.nth(0).locator("button").first().click();
+  const preview = items.nth(0).getByRole("button", { name: /^Open / });
   const dialog = page.getByRole("dialog");
+  // Scroll the tile into the space between the sticky header and download bar.
+  // A real pointer must be able to open it; a synthetic event would mask overlap.
+  const point = await preview.evaluate((el) => {
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    const { left, top, width, height } = el.getBoundingClientRect();
+    for (const fy of [0.5, 0.25, 0.75]) {
+      for (const fx of [0.5, 0.25, 0.75]) {
+        const x = left + width * fx, y = top + height * fy;
+        if (el.contains(document.elementFromPoint(x, y))) return { x, y };
+      }
+    }
+    return null;
+  });
+  must(point, "the sticky chrome covers the tile after ordinary scrolling");
+  await page.mouse.click(point.x, point.y);
+  await dialog.waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached", timeout: 5000 });
+  await preview.press("Enter");
   await dialog.waitFor({ timeout: 5000 });
   must((await dialog.innerText()).includes("1 / 3"), "lightbox position");
   await page.keyboard.press("ArrowRight");
@@ -87,15 +115,21 @@ async function splitImage(page) {
   await dialog.waitFor({ state: "detached", timeout: 5000 });
   // Naming template: the names shown are the names zipped; off again gives the tool's own.
   const own = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
-  await page.locator("[data-gallery-naming]").check();
-  await page.locator("[data-naming] input").first().fill("tile-{n:2}-{w}x{h}-{name}");
-  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "tile-01-200x200-stripes.jpg", null, { timeout: 10000 });
   await page.getByRole("button", { name: "All", exact: true }).click();
-  await page.locator("[data-gallery-zip]").click();
+  const naming = page.locator("[data-gallery-naming]");
+  if (!(await naming.isVisible())) await page.locator("[data-gallery-bar] summary").click();
+  await naming.check();
+  await page.locator("[data-result-gallery] [data-naming] input").first().fill("tile-{n:2}-{w}x{h}-{name}");
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "tile-01-200x200-stripes.jpg", null, { timeout: 10000 });
+  await page.locator("[data-gallery-zip]").press("Enter");
   await page.waitForFunction(() => window.__saves.length > 2, null, { timeout: 30000 });
   const z3 = await lastZip(page);
   must(z3.names.join() === "tile-01-200x200-stripes.jpg,tile-02-200x200-stripes.jpg,tile-03-200x200-stripes.jpg", `named ZIP: ${z3.names.join(", ")}`);
   await page.locator("[data-gallery-naming]").uncheck();
+  await page.waitForFunction((expected) => {
+    const actual = Array.from(document.querySelectorAll("[data-result-gallery] [data-gallery-item]"), (el) => el.getAttribute("data-gallery-item"));
+    return actual.length === expected.length && actual.every((name, i) => name === expected[i]);
+  }, own, { timeout: 10000 });
   const back = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
   must(back.join() === own.join(), `names after turning the template off: ${back.join(", ")}`);
   return `ZIP ${z.names.join(", ")} · inverted ${z2.names[0]} · named ${z3.names[0]}`;
@@ -156,13 +190,13 @@ async function videoFrames(page) {
   const kf = await run();
   must(kf.length === 10, `keyframes: ${kf.length}`);
   await mode.selectOption("frames");
-  await page.locator("[data-vframes] aside input[type=number]").fill("1");
-  await page.getByLabel(/^Repeats/).fill("5");
+  await page.getByRole("spinbutton", { name: /^Every \(frames\)/ }).fill("1");
+  await page.getByRole("slider", { name: /^Repeats/ }).fill("5");
   const rp = await run();
   must(rp.length > 60 && rp.length < 200 && /repeats skipped/.test(await count(page)), `repeats: ${rp.length} · ${await count(page)}`);
-  await page.getByLabel(/^Repeats/).fill("0");
+  await page.getByRole("slider", { name: /^Repeats/ }).fill("0");
   await mode.selectOption("count");
-  await page.locator("[data-vframes] aside input[type=number]").fill("4");
+  await page.getByRole("spinbutton", { name: "Frames", exact: true }).fill("4");
   await page.locator("[data-naming] input").first().fill("shot-{n:2}-{w}x{h}");
   const ct = await run();
   must(ct.join() === "shot-01-640x360.jpg,shot-02-640x360.jpg,shot-03-640x360.jpg,shot-04-640x360.jpg", `count + names: ${ct.join(", ")}`);
@@ -191,21 +225,34 @@ async function tray(page) {
   await page.waitForFunction(() => document.querySelectorAll("[data-tray-status=done]").length === 2 && document.querySelector("[data-tray-status=failed]"), null, { timeout: 30000 });
   const rows = () => page.locator("[data-tray-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tray-item")));
   must((await rows()).join() === "b-big.png,a-small.png,c-broken.png", `tray: ${(await rows()).join(", ")}`);
-  must(/left out/.test(await page.locator("[data-tray] [role=status]").innerText()), "the .txt in the ZIP wasn't reported");
+  must(await page.locator("[data-tray]").getByRole("status").filter({ hasText: /left out/i }).count() === 1, "the .txt in the ZIP wasn't reported");
   must(await page.locator("[data-tray-retry]").count() === 1, "no Retry on the failed file");
   must(/3 files .* 1 failed/.test(await page.locator("[data-tray-limits]").innerText()), "limits line");
   await page.locator("[data-tray-sort]").selectOption("name");
   must((await rows()).join() === "a-small.png,b-big.png,c-broken.png", `sorted: ${(await rows()).join(", ")}`);
-  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "a-small.jpg", null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item")?.replace(/\.[^.]+$/, "") === "a-small", null, { timeout: 30000 });
   // Keyboard: lift the first, move it one place on, drop it.
   const handle = page.locator("[data-tray-item]").first().getByRole("button", { name: /^Move / });
+  await handle.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await handle.focus();
   await page.keyboard.press("Space");
-  const cols = await page.locator("[data-tray] ul").evaluate((u) => getComputedStyle(u).gridTemplateColumns.split(" ").length);
-  await page.keyboard.press(cols > 1 ? "ArrowRight" : "ArrowDown");
+  await page.waitForSelector("[data-tray-item] [aria-roledescription=sortable][aria-pressed=true]", { timeout: 5000 });
+  // Wait for the document key listener and sortable layout after the lift.
+  const { dir, resting } = await page.locator("[data-tray-item]").evaluateAll(async ([first, second]) => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
+    return { dir: Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? "ArrowRight" : "ArrowDown", resting: second.style.transform };
+  });
+  await page.keyboard.press(dir);
+  // The live announcement can change on pickup alone; require the neighbor to move.
+  await page.waitForFunction((before) => {
+    const neighbor = document.querySelector('[data-tray-item="b-big.png"]');
+    return !!neighbor && !!neighbor.style.transform && neighbor.style.transform !== before;
+  }, resting, { timeout: 5000 }).catch(async (error) => { throw new Error(`keyboard ${dir} did not displace b-big.png; tray ${await rows()}`, { cause: error }); });
   await page.keyboard.press("Space");
-  await page.waitForFunction(() => document.querySelector("[data-tray-item]")?.getAttribute("data-tray-item") === "b-big.png", null, { timeout: 5000 });
-  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "b-big.jpg", null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("[data-tray-item]")?.getAttribute("data-tray-item") === "b-big.png", null, { timeout: 5000 })
+    .catch(async (error) => { throw new Error(`keyboard drop did not reorder tray: ${await rows()}`, { cause: error }); });
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item")?.replace(/\.[^.]+$/, "") === "b-big", null, { timeout: 30000 });
   return `tray ${(await rows()).join(", ")}`;
 }
 
@@ -229,22 +276,26 @@ async function compare(page) {
   must(await dialog.locator("[data-compare]").count() === 0, "result-only still compares");
   await page.keyboard.press("Escape");
   // First-file preview: one result, then all of them.
+  await openKitSettings(page);
   await page.locator("[data-kit-first-toggle]").check();
   await page.waitForSelector("[data-kit-preview-note]", { timeout: 30000 });
   must(/a\.png/.test(await page.locator("[data-kit-preview-note]").innerText()), "preview note names the wrong file");
   await page.locator("[data-kit-run]").click();
+  await closeKitSettings(page);
   await page.waitForFunction(() => document.querySelectorAll("[data-gallery-item]").length === 2 && !document.querySelector("[data-kit-preview-note]"), null, { timeout: 30000 });
-  // A PDF result: all its pages.
-  await page.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
-  await page.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()) });
-  const run = page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first();
+  // Use a second tab for the PDF. Leaving the Compressor open lets its
+  // background encoder warm-up finish, instead of aborting it on navigation.
+  const pdf = await page.context().newPage();
+  await pdf.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
+  await pdf.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()) });
+  const run = pdf.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first();
   await run.waitFor({ timeout: 30000 });
   await run.click();
-  await page.waitForSelector("[data-pdf-pages='3']", { timeout: 60000 });
-  await page.locator("[data-pdf-pages] > button").click();
-  must(await page.locator("[data-pdf-pages] ol li").count() === 3, "not every page shown");
-  await page.locator("[data-pdf-pages] ol li button").nth(2).click();
-  must((await page.getByRole("dialog").innerText()).includes("3 / 3"), "page viewer position");
+  await pdf.waitForSelector("[data-pdf-pages='3']", { timeout: 60000 });
+  await pdf.locator("[data-pdf-pages] > button").click();
+  must(await pdf.locator("[data-pdf-pages] ol li").count() === 3, "not every page shown");
+  await pdf.locator("[data-pdf-pages] ol li button").nth(2).click();
+  must((await pdf.getByRole("dialog").innerText()).includes("3 / 3"), "page viewer position");
   return "slider, side by side, result · first-file preview · 3 PDF pages";
 }
 
@@ -253,7 +304,9 @@ async function compare(page) {
 async function polish(page) {
   await page.goto(`${base}/en/image-compressor`, { waitUntil: "load" });
   await page.waitForSelector("[data-tray]", { timeout: 20000 });
-  const q = page.locator(".kw-panel input[type=range]").first();
+  await openKitSettings(page);
+  const q = page.locator(".kw-panel #opt-q");
+  if (!(await q.isVisible())) await page.locator(".kw-panel details:has(#opt-q) > summary").click();
   const val = () => q.inputValue();
   const start = await val();
   await q.fill("0.4");
@@ -266,15 +319,17 @@ async function polish(page) {
   await page.keyboard.press("ControlOrMeta+z");
   must(await val() === start, `Ctrl+Z gave ${await val()}`);
   await q.fill("0.5");
-  await page.locator("[data-presets] button", { hasText: "Save" }).first().click();
-  await page.locator("[data-presets] input").fill("Half");
+  await page.locator("[data-presets]").getByRole("button", { name: "Save…", exact: true }).click();
+  await page.locator("[data-presets]").getByRole("textbox", { name: "Preset name", exact: true }).fill("Half");
   await page.locator("[data-presets] form button[type=submit]").click();
   await page.locator("[data-opt-reset]").click();
   must(await val() === start, "one setting's Reset didn't go back");
   await page.locator("[data-presets] select").selectOption("Half");
   must(await val() === "0.5", "preset didn't apply");
+  await page.locator("[data-presets]").getByRole("button", { name: "Save…", exact: true }).focus();
   await page.keyboard.press("?");
   must(await page.locator("[data-kit-shortcuts]").count() === 1, "no shortcut list on ?");
+  await closeKitSettings(page);
   // Stop: 30 large pictures, stop after a few.
   const files = [];
   for (let i = 0; i < 30; i++) files.push({ name: `p${String(i).padStart(2, "0")}.png`, mimeType: "image/png", buffer: await stripes(page, 1600, 1200) });
@@ -319,14 +374,14 @@ for (const engine of engines()) {
   for (const [name, fn, viewport] of CASES.filter(([n]) => !only || only.test(n))) {
     await R.test(engine, name, async () => {
       const ctx = await browser.newContext({ viewport, ...(viewport.width < 500 ? { isMobile: engine !== "firefox", hasTouch: true } : {}) });
-      const page = await ctx.newPage();
       const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
+      ctx.on("page", (tab) => tab.on("pageerror", (e) => errors.push(e.message.slice(0, 160))));
+      const page = await ctx.newPage();
       try {
         const detail = await fn(page);
         // No sideways scrolling at phone width.
-        if (viewport.width < 500) {
-          const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (viewport.width < 500) for (const tab of ctx.pages()) {
+          const wide = await tab.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           must(wide <= 1, `page scrolls sideways by ${wide}px at ${viewport.width}px`);
         }
         must(!errors.length, `page errors: ${errors.join(" | ")}`);

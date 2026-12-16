@@ -2,14 +2,21 @@
 // file, and the files a choice of ranges or a page count gives. The
 // workspace shows them under the options; split() names its parts the same way.
 
-import { parseRanges } from "./common";
+import { baseName, parseRanges } from "./common";
 
 // Pages as a label, 1-based: "4", or "2-5" for a run.
 export const rangeLabel = (pages: number[]) =>
   pages.length === 1 ? `${pages[0] + 1}` : `${pages[0] + 1}-${pages[pages.length - 1] + 1}`;
 
+// Convert a reviewed smart plan to the existing editable range format without
+// hiding gaps or silently splitting a proposed output into extra files.
+export function editableSmartRanges(groups: number[][]): string | null {
+  if (!groups.length || groups.some((pages) => !pages.length || pages.some((page, i) => i > 0 && page !== pages[i - 1] + 1))) return null;
+  return groups.map(rangeLabel).join(", ");
+}
+
 // Any pages as runs: "1-3, 5".
-function runs(pages: number[]) {
+export function runs(pages: number[]) {
   const out: string[] = [];
   for (let i = 0; i < pages.length; ) {
     let j = i;
@@ -113,9 +120,87 @@ export { runs as pageRuns };
 // the first signal that splits the file: "Page 1 of N" starting again, an
 // invoice (or order, receipt) number that changes, separator or blank sheets,
 // or a letterhead that changes.
-export type PageSig = { lines: string[] };
+export type PageSig = { lines: string[]; blank?: true };
 export type SmartSignal = "pageof" | "number" | "separator" | "letterhead";
 export type SmartPlan = { signal: SmartSignal; groups: number[][]; names: (string | undefined)[]; separators: number[] };
+export type SmartReview = { cuts: number[]; omit: number[] };
+
+export function proposedReview(plan: SmartPlan): SmartReview {
+  const kept = new Set(plan.groups.flat());
+  return { cuts: plan.groups.slice(1).map((group) => group[0]), omit: plan.separators.filter((p) => !kept.has(p)) };
+}
+
+// One editable description for both the live preview and the actual export.
+// A cut is a page index (start of a part). Only recognized dividers may
+// be omitted here, and each remaining source page lands in exactly one PDF.
+export function reviewedSmartPlan(plan: SmartPlan, review: unknown, total: number): SmartPlan | null {
+  if (!review || typeof review !== "object" || !("cuts" in review) || !("omit" in review)) return null;
+  if (!Array.isArray(review.cuts) || !Array.isArray(review.omit)) return null;
+  const dividers = new Set(plan.separators);
+  if (review.cuts.some((p) => !Number.isInteger(p) || p <= 0 || p >= total)
+    || review.omit.some((p) => !dividers.has(p))) return null;
+  const omit = new Set<number>(review.omit);
+  const cuts = [...new Set<number>(review.cuts)].sort((a, b) => a - b);
+  const knownNames = new Map(plan.groups.map((group, i) => [i === 0 ? 0 : group[0], plan.names[i]]));
+  const groups: number[][] = [], names: SmartPlan["names"] = [];
+  toGroups(cuts, total).forEach((group) => {
+    const kept = group.filter((p) => !omit.has(p));
+    if (kept.length) { groups.push(kept); names.push(knownNames.get(group[0])); }
+  });
+  return groups.length ? { ...plan, groups, names } : null;
+}
+
+// File names from document titles, with filesystem characters removed and
+// repeated titles numbered. An empty title falls back to page numbers.
+export function fileNames(titles: (string | undefined)[]) {
+  const taken = new Set<string>();
+  return titles.map((title) => {
+    const clean = (title ?? "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 120).trim();
+    if (!clean) return undefined;
+    let name = clean;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${clean} (${k})`;
+    taken.add(name.toLowerCase());
+    return `${name}.pdf`;
+  });
+}
+
+// The dry run and actual split must give the same part names.
+export function smartPartNames(file: string, plan: SmartPlan, prefix = false) {
+  const stem = baseName(file);
+  const names = fileNames(plan.names);
+  return uniquePartNames(plan.groups.map((pages, i) => names[i] ? (prefix ? `${stem}-${names[i]}` : names[i]!) : `${stem}-${rangeLabel(pages)}.pdf`));
+}
+
+export function uniquePartNames(names: string[]) {
+  const used = new Set<string>();
+  return names.map((original) => {
+    let name = original;
+    for (let i = 2; used.has(name.normalize("NFC").toLowerCase()); i++) name = original.replace(/\.pdf$/i, ` (${i}).pdf`);
+    used.add(name.normalize("NFC").toLowerCase());
+    return name;
+  });
+}
+
+export function defaultPartNames(file: string, mode: string, groups: number[][], merge = false) {
+  const stem = baseName(file);
+  if (mode === "oddeven") return groups.map((_, i) => `${stem}-${i ? "even" : "odd"}-pages.pdf`);
+  if (mode === "ranges" && merge) return [`${stem}-pages.pdf`];
+  return uniquePartNames(groups.map((pages) => `${stem}-${rangeLabel(pages)}.pdf`));
+}
+
+export const namedSplitMode = (mode: string) => ["smart", "ranges", "every", "parts", "counts", "oddeven"].includes(mode);
+
+// Paste a plain-text list, not a pathname list. Case-equivalent and
+// normalization-equivalent names must not collide in the downloaded ZIP.
+export function reviewPartNames(defaults: string[], input: string): { names: string[]; supplied: number; error?: "count" | "invalid" } {
+  const lines = input.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return { names: defaults, supplied: 0 };
+  if (lines.length !== defaults.length) return { names: defaults, supplied: lines.length, error: "count" };
+  const stems = lines.map((name) => name.replace(/\.pdf$/i, "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "").slice(0, 120).trim().normalize("NFC"));
+  if (stems.some((name) => !name)) return { names: defaults, supplied: lines.length, error: "invalid" };
+  const names = stems.map((name) => /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(name) ? `_${name}.pdf` : `${name}.pdf`);
+  return { names: uniquePartNames(names), supplied: lines.length };
+}
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 
@@ -145,10 +230,10 @@ export function docNumber(lines: string[]): { label: string; num: string } | nul
 }
 
 const SEPARATOR = /^(?:separator(?: sheet| page)?|divider|batch(?: separator| sheet)?|scan separator|next document|end of document|new document|[-=*_#.\s]{3,})$/i;
-// A blank sheet, or one that only says "separator" or draws a line.
-export const isSeparator = (s: PageSig, anyText: boolean) => {
+// No text layer is not proof of a blank page: it may be a scan, vector art or a form.
+export const isSeparator = (s: PageSig) => {
   const lines = s.lines.map(flat).filter(Boolean);
-  if (!lines.length) return anyText;
+  if (!lines.length) return s.blank === true;
   return lines.length <= 3 && lines.every((l) => SEPARATOR.test(l));
 };
 
@@ -165,16 +250,19 @@ const toGroups = (starts: number[], total: number) => {
 export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}): SmartPlan | null {
   const total = sigs.length;
   if (total < 2) return null;
-  const anyText = sigs.some((s) => s.lines.some((l) => l.trim()));
-  if (!anyText) return null;
   const finish = (signal: SmartSignal, starts: number[], names: (string | undefined)[], separators: number[] = []): SmartPlan | null => {
     const sep = new Set(separators);
     const keep: number[][] = [], keepNames: (string | undefined)[] = [];
+    let leading: number[] = [];
     toGroups(starts, total).forEach((g, i) => {
       const pages = g.filter((p) => !sep.has(p));
-      if (!pages.length) return;
-      // With the separators kept, they close the part they follow.
-      keep.push(o.keepSeparators ? g : pages);
+      if (!pages.length) {
+        if (o.keepSeparators) leading.push(...g);
+        return;
+      }
+      // With the separators kept, they close the previous part. Leading ones open the first.
+      keep.push(o.keepSeparators ? [...leading, ...g] : pages);
+      leading = [];
       keepNames.push(names[i]);
     });
     return keep.length > 1 ? { signal, groups: keep, names: keepNames, separators } : null;
@@ -206,7 +294,7 @@ export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}
   }
 
   // 3. Separator or blank sheets.
-  const sep = sigs.map((s) => isSeparator(s, anyText));
+  const sep = sigs.map(isSeparator);
   if (sep.some(Boolean)) {
     const starts: number[] = [], separators: number[] = [];
     sep.forEach((is, i) => {
@@ -235,7 +323,7 @@ export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}
 }
 
 // What each page says, top to bottom, read from the text layer (cached per
-// file). Pages without text give no lines.
+// file). Only pages with no drawing operators or annotations can be dropped as blank.
 const sigCache = new WeakMap<Blob, Promise<PageSig[]>>();
 export function readSignatures(file: File, progress?: (done: number, total: number) => void): Promise<PageSig[]> {
   let p = sigCache.get(file);
@@ -247,8 +335,19 @@ export function readSignatures(file: File, progress?: (done: number, total: numb
       const out: PageSig[] = [];
       for (let i = 1; i <= doc.numPages; i++) {
         const page = await doc.getPage(i);
-        out.push({ lines: (await pageText(page, { upright: true })).lines.map((l) => l.text) });
-        page.cleanup();
+        try {
+          const lines = (await pageText(page, { upright: true })).lines.map((l) => l.text);
+          const signature: PageSig = { lines };
+          if (!lines.some((line) => line.trim())) {
+            try {
+              const ops = await page.getOperatorList();
+              if (!ops.fnArray.length && !(await page.getAnnotations()).length) signature.blank = true;
+            } catch { /* Content could not be ruled out; preserve the page. */ }
+          }
+          out.push(signature);
+        } finally {
+          page.cleanup();
+        }
         progress?.(i, doc.numPages);
       }
       return out;

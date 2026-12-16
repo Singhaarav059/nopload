@@ -14,7 +14,7 @@ import sharp from "sharp";
 import { open, suite } from "./kit.mjs";
 import { FIXTURES, render, diff } from "./shot/fixtures.mjs";
 
-const PATH = "/en/image-editor";
+const PATH = process.env.SHOT_PATH ?? "/en/image-editor";
 const RETYPE_MEAN = 1.0, RETYPE_BAD = 1.0, MOVE_MEAN = 1.0;
 
 async function load(page, shot) {
@@ -46,10 +46,17 @@ async function drag(page, [x0, y0], [x1, y1], steps = 8) {
   await page.mouse.move(a[0], a[1]); await page.mouse.down();
   await page.mouse.move(b[0], b[1], { steps }); await page.mouse.up();
 }
-async function exportAs(page, fmt = "PNG") {
+async function exportAs(page, fmt = "PNG", width) {
   await page.getByRole("button", { name: "Export" }).click();
   const dlg = page.getByRole("dialog", { name: "Export" });
   await dlg.getByRole("button", { name: fmt, exact: true }).click();
+  if (width) {
+    await dlg.getByRole("button", { name: "Custom width" }).click();
+    const target = dlg.getByRole("spinbutton", { name: "Width (px)" });
+    await target.fill("0");
+    if (!(await dlg.getByRole("button", { name: /^Save PNG/ }).isDisabled())) throw new Error("zero-width export was enabled");
+    await target.fill(String(width));
+  }
   await dlg.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
   const dl = page.waitForEvent("download", { timeout: 30000 });
   await dlg.getByRole("button", { name: new RegExp(`^Save ${fmt}`) }).click();
@@ -199,6 +206,45 @@ await suite(async ({ name, browser, test: run }) => {
       const on = await diff(page, shot.buffer, shot.buffer, shot.boxes.on);
       if (on.mean > 1) throw new Error(`the word under it changed: mean ${on.mean}`);
       return `middle ${mid.toFixed(0)} (was ${want.toFixed(0)}), ${o.x.toFixed(0)}…${(o.x + o.anc.w).toFixed(0)} of ${W}; "on" mean ${on.mean}`;
+    } finally { await page.close(); }
+  });
+
+  await test("a centred headline retyped in Hindi stays centred in the exported PNG", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await page.setContent('<body style="margin:0"><div id="sample" style="display:grid;place-items:center;width:800px;height:400px;background:#f9f8f5;color:#1f2b4d;font:bold 55px sans-serif">Studio Sample</div>');
+      const buffer = await page.locator("#sample").screenshot();
+      await load(page, { name: "centred-headline.png", mimeType: "image/png", buffer });
+      await readDone(page);
+      const centre = await at(page, 400, 200);
+      await page.mouse.click(...centre);
+      const edit = page.locator(".shot-type[data-editing]");
+      await edit.waitFor({ state: "attached" });
+      const words = "नई शुरुआत";
+      await edit.fill(words);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => window.__shot.matching() === 0);
+      const line = (await doc(page)).objects.find((o) => o.kind === "text" && o.text === words);
+      if (line?.anc?.k !== "c") throw new Error("the edited line lost its centre anchor");
+      const out = (await exportAs(page)).buf;
+      const bounds = async (input) => {
+        const { data, info } = await sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        let left = info.width, right = -1;
+        for (let i = 0; i < data.length; i += info.channels) {
+          if (data[i] >= 120 || data[i + 1] >= 120 || data[i + 2] >= 120) continue;
+          const x = (i / info.channels) % info.width;
+          left = Math.min(left, x); right = Math.max(right, x);
+        }
+        if (right < left) throw new Error("no dark lettering in the exported image");
+        return { centre: (left + right + 1) / 2, width: right - left + 1, size: [info.width, info.height] };
+      };
+      const source = await bounds(buffer), saved = await bounds(out);
+      if (saved.size.join("×") !== source.size.join("×")) throw new Error("PNG dimensions changed");
+      if (saved.width >= source.width * 0.9) throw new Error("the shorter headline did not replace the old lettering");
+      if (Math.abs(saved.centre - source.centre) > source.size[0] * 0.02) {
+        throw new Error(`exported lettering centred at ${saved.centre}, expected near ${source.centre}`);
+      }
+      return `PNG lettering centred at ${saved.centre}, originally ${source.centre}`;
     } finally { await page.close(); }
   });
 
@@ -1045,23 +1091,41 @@ await suite(async ({ name, browser, test: run }) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(name === "chromium" ? { permissions: ["clipboard-read", "clipboard-write"] } : {}) });
     const page = await ctx.newPage();
     try {
-      await load(page, await render(browser, "receipt", {}, 1));
+      const shot = await render(browser, "receipt", {}, 1);
+      await load(page, shot);
+      // The rendered fixture can gain a line of pixels with different
+      // fonts or browser rounding. Actual size must match the input file.
+      const expected = (await sizeOf(page, shot.buffer)).join();
       await page.keyboard.press("a"); await drag(page, [300, 40], [200, 100]);
       const rows = [];
       for (const [fmt, magic, ext] of [["PNG", "89504e47", "png"], ["JPG", "ffd8ff", "jpg"], ["WEBP", "52494646", "webp"], ["PDF", "25504446", "pdf"]]) {
         const { buf, name } = await exportAs(page, fmt);
         if (!buf.toString("hex", 0, 4).startsWith(magic)) throw new Error(`${fmt} starts ${buf.toString("hex", 0, 4)}`);
         if (!name.endsWith(`.${ext}`)) throw new Error(`${fmt} named ${name}`);
-        if (fmt !== "PDF") { const s = await sizeOf(page, buf); if (s.join() !== "380,265") throw new Error(`${fmt} is ${s}`); }
+        if (fmt !== "PDF") { const s = await sizeOf(page, buf); if (s.join() !== expected) throw new Error(`${fmt} is ${s}; input was ${expected}`); }
         rows.push(`${fmt} ${Math.round(buf.length / 1024)} KB`);
       }
       await page.getByRole("button", { name: "Copy", exact: true }).first().click();
       await page.waitForTimeout(800);
       if (name !== "chromium") return `${rows.join(", ")}; copy pressed (the clipboard is read back in Chromium only)`;
       const clip = await page.evaluate(async () => { const it = await navigator.clipboard.read(); const b = await it[0].getType("image/png"); const bm = await createImageBitmap(b); return [bm.width, bm.height]; });
-      if (clip.join() !== "380,265") throw new Error(`clipboard ${clip}`);
+      if (clip.join() !== expected) throw new Error(`clipboard ${clip}; input was ${expected}`);
       return `${rows.join(", ")}; clipboard PNG ${clip.join("×")}`;
     } finally { await ctx.close(); }
+  });
+
+  await test("custom export width keeps proportions and rejects zero", async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 720 }, acceptDownloads: true });
+    try {
+      const shot = await render(browser, "receipt", {}, 1);
+      await load(page, shot);
+      const [w, h] = await sizeOf(page, shot.buffer);
+      const { buf } = await exportAs(page, "PNG", 233);
+      const actual = await sizeOf(page, buf);
+      const expected = [233, Math.round(h * 233 / w)];
+      if (actual.join() !== expected.join()) throw new Error(`${actual.join("×")} instead of ${expected.join("×")}`);
+      return actual.join("×");
+    } finally { await page.close(); }
   });
 
   if (retypeRows.length) {

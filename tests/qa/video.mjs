@@ -43,6 +43,18 @@ const probe = (buf, name) => {
   } finally { rmSync(p, { force: true }); }
 };
 const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${x}, wanted ${want} ± ${tol}`);
+const audibleAt = (r, at) => {
+  const p = join(FX, "joined-oracle.mp4");
+  writeFileSync(p, Buffer.from(r.files[0].b64, "base64"));
+  try {
+    const pcm = ff("-ss", String(at), "-i", p, "-t", "0.25", "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1");
+    const n = pcm.length / 2;
+    must(n >= 1500, "audio timeline stops early");
+    let power = 0;
+    for (let i = 0; i < n; i++) power += pcm.readInt16LE(i * 2) ** 2;
+    return Math.sqrt(power / n);
+  } finally { rmSync(p, { force: true }); }
+};
 
 // [name, slug, files, options, check(result, probes)]
 const CASES = [
@@ -66,14 +78,29 @@ const CASES = [
   ["rotate metadata", "rotate-video", ["a.mp4"], { r: "90", fmt: "same" }, (r, p) => must(p[0].v.w === 640, "pixels untouched (rotation set in the file)")],
   ["rotate baked", "rotate-video", ["a.mp4"], { r: "90", fmt: "mp4", bake: true }, (r, p) => must(p[0].v.w === 360 && p[0].v.h === 640, `${p[0].v.w}x${p[0].v.h}`)],
   ["joiner 2 clips", "video-joiner", ["a.mp4", "b.mov"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 7, 0.3, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); must(p[0].a, "sound (with silence for the silent clip)"); }],
+  ["joiner keeps silence between audible clips", "video-joiner", ["a.mp4", "b.mov", "a.mp4"], { vfmt: "mp4", silence: false }, (r, p) => {
+    near(p[0].dur, 11, 0.3, "length");
+    must(audibleAt(r, 1) > 300, "first clip has sound");
+    must(audibleAt(r, 5) < 50, "middle clip stays quiet");
+    must(audibleAt(r, 8) > 300, "third clip resumes sound");
+  }],
+  ["joiner leaves silent clips without an audio track", "video-joiner", ["b.mov", "c.webm"], { vfmt: "mp4" }, (_r, p) => must(!p[0].a, "no audio track")],
+  ["joiner mute removes clip sound", "video-joiner", ["a.mp4", "b.mov"], { vfmt: "mp4", sounds: "mute" }, (_r, p) => must(!p[0].a, "no audio track")],
   ["joiner one clip says why", "video-joiner", ["a.mp4"], {}, (r) => must(/two or more/i.test(r.error ?? ""), r.error)],
   ["splitter every 1 s", "video-splitter", ["a.mp4"], { how: "every", every: 1, vfmt: "same" }, (r, p) => { must(r.files.length === 4, `parts ${r.files.length}`); p.forEach((x) => near(x.dur, 1, 0.15, "part")); }],
   ["splitter at times exact", "video-splitter", ["a.mp4"], { how: "at", at: "0:01.5, 3", vmode: "exact", vfmt: "mkv" }, (r, p) => { must(r.files.length === 3, `parts ${r.files.length}`); near(p[0].dur, 1.5, 0.1, "part 1"); }],
   ["add audio replace", "add-audio-to-video", ["a.mp4", "song.mp3"], { mix: "replace", vfmt: "same" }, (r, p) => { must(p[0].a, "sound"); near(p[0].dur, 4, 0.25, "length"); must(p[0].v.codec === "h264", "picture copied"); }],
   ["add audio mix to silent mov", "add-audio-to-video", ["b.mov", "song.mp3"], { mix: "mix", vfmt: "mov" }, (r, p) => { must(p[0].a, "sound"); must(/mov/.test(p[0].fmt), p[0].fmt); }],
+  ["add audio rejects a malformed offset", "add-audio-to-video", ["a.mp4", "song.mp3"], { off: "1xyz" }, (r) => must(/valid start time/.test(r.error ?? ""), r.error ?? "invalid offset was accepted")],
+  ["add audio rejects an offset after the video ends", "add-audio-to-video", ["a.mp4", "song.mp3"], { off: "0:05" }, (r) => must(/before the video ends/.test(r.error ?? ""), r.error ?? "late offset was accepted")],
   ["reverse", "reverse-video", ["a.mp4"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 4, 0.2, "length"); near(p[0].v.frames, 120, 3, "frames"); must(p[0].a, "sound reversed"); }],
   ["loop 3 times", "loop-video", ["a.mp4"], { by: "times", times: 3, vfmt: "same" }, (r, p) => { near(p[0].dur, 12, 0.4, "length"); near(p[0].v.frames, 360, 4, "frames"); must(p[0].a, "sound looped"); }],
-  ["loop to 10 s webm source", "loop-video", ["c.webm"], { by: "len", len: "0:10", vfmt: "same" }, (r, p) => { near(p[0].dur, 12, 0.4, "length (3 passes cover 10 s)"); must(/webm|matroska/.test(p[0].fmt), p[0].fmt); }],
+  ["loop trims last repeat to 10 s", "loop-video", ["c.webm"], { by: "len", len: "0:10", vfmt: "same" }, (r, p) => { near(p[0].dur, 10, 0.08, "target"); must(/exported 10 s/.test(r.note), r.note); }],
+  ["loop keeps the final repeat when requested", "loop-video", ["c.webm"], { by: "len", len: "0:10", ending: "whole", vfmt: "same" }, (r, p) => { near(p[0].dur, 12, 0.08, "whole repeats"); must(/copied/.test(r.note), r.note); }],
+  ["loop shortens a single clip and keeps audio", "loop-video", ["a.mp4"], { by: "len", len: "2.5", vfmt: "same" }, (r, p) => { near(p[0].dur, 2.5, 0.08, "target"); must(audibleAt(r, 1.5) > 300, "original sound"); }],
+  ["loop keeps sound after a fractional final repeat", "loop-video", ["a.mp4"], { by: "len", len: "6.5", vfmt: "same" }, (r, p) => { near(p[0].dur, 6.5, 0.08, "target"); must(audibleAt(r, 5.7) > 300, "sound in final repeat"); }],
+  ["loop rejects unfinished times", "loop-video", ["a.mp4"], { by: "len", len: "1oops", vfmt: "same" }, (r) => must(/positive length/.test(r.error ?? ""), r.error)],
+  ["loop can export a silent whole repeat", "loop-video", ["a.mp4"], { by: "times", times: 1, vsound: "drop", vfmt: "same" }, (r, p) => { must(!p[0].a, "sound removed"); near(p[0].dur, 4, 0.08, "one pass"); }],
   ["loop h264 into webm says why", "loop-video", ["a.mp4"], { vfmt: "webm" }, (r) => must(/can't hold/.test(r.error ?? ""), r.error)],
   ["flip", "flip-video", ["a.mp4"], { dir: "h", vfmt: "same" }, (r, p) => must(p[0].v.w === 640, `${p[0].v.w}`)],
   ["flip upside down", "flip-video", ["a.mp4"], { dir: "v", vfmt: "mp4" }, (r, p) => must(p[0].v.w === 640, `${p[0].v.w}`)],

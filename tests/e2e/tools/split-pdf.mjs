@@ -53,6 +53,18 @@ const spec = {
         must(r.entries.map((e) => e.pages).join() === "2,1", `pages per file ${r.entries.map((e) => e.pages)}`);
       },
     },
+    "custom ranges and output names": {
+      set: async (h) => {
+        await h.fill("ranges", "3, 1-2");
+        const names = h.page.locator("main [data-split-names]");
+        await names.locator("summary").click();
+        await names.locator("textarea").fill("Last page\nFirst two");
+      },
+      check: (r) => {
+        const got = r.entries?.map((e) => `${e.name}:${e.pages}`).join();
+        must(r.type === "zip" && got === "Last page.pdf:1,First two.pdf:2", `${r.type}: ${got}`);
+      },
+    },
     "every page": {
       set: async (h) => {
         await h.select("splitMode", "every");

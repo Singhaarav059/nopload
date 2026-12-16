@@ -3,6 +3,8 @@ export function defaultFiles(t) {
   // Tools that take one file of each kind.
   if (t.slug === "add-audio-to-video") return ["clip.mp4", "tone.mp3"];
   if (t.slug === "burn-subtitles") return ["clip.mp4", "subs.srt"];
+  // The Word pair needs a real DOCX; the generic text fallback is not a valid Word input.
+  if (t.slug === "word-to-markdown") return ["brief.docx"];
   const a = (t.accept ?? "").toLowerCase();
   const many = t.input === "files";
   const pickImg = () => {

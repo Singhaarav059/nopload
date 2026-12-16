@@ -32,10 +32,12 @@ export type PdfaCheckReport = { kind: "pdfa"; level: string; checked: number; is
 export type Report = RedactReport | PdfaCheckReport | import("./wordfidelity").WordReport;
 export type Progress = (done: number, total: number) => void;
 
-let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
+let pdfjsPromise: Promise<typeof import("pdfjs-dist/legacy/build/pdf.mjs")> | null = null;
 
 export function pdfjs() {
-  pdfjsPromise ??= import("pdfjs-dist").then((lib) => {
+  // PDF.js uses new Map/WeakMap methods during rendering. Its upstream
+  // compatibility build supplies them in older browsers and in the worker.
+  pdfjsPromise ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib) => {
     // Copied to /vendor by scripts/vendor.mjs so the worker version always matches.
     lib.GlobalWorkerOptions.workerSrc = `${VENDOR}pdf.worker.min.mjs`;
     return lib;

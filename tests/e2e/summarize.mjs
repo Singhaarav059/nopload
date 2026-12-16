@@ -34,9 +34,9 @@ await suite(async ({ name, browser, test }) => {
     await pick(page, ["report.pdf"]);
     await page.getByRole("radio", { name: new RegExp(`^${label(`choice.summaryLength.${length}`)}`) }).click();
     await page.getByRole("button", { name: t["tool.summarize.action"], exact: true }).click();
-    const box = page.locator("[data-summary]");
+    const box = page.locator('[data-summary][aria-busy="false"]');
     await box.waitFor({ timeout: 60000 });
-    await page.waitForFunction(() => document.querySelector("[data-summary]")?.textContent?.trim(), null, { timeout: 10000 });
+    if (await box.getByRole("alert").count()) throw new Error(await box.innerText());
     return (await box.innerText()).trim();
   };
 

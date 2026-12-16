@@ -121,6 +121,110 @@ await suite(async ({ browser, test }) => {
     return `${done.length} formats${hasFfmpeg ? ", decoded back by ffmpeg where it reads them" : " (no ffmpeg: bytes only)"}`;
   });
 
+  await test("PNG to ICNS previews one icon and a batch without changing download bytes", async () => {
+    await open(page, "/en/png-to-icns");
+    const picker = page.locator('[data-kit-tool="png-to-icns"] input[type=file]:not([webkitdirectory])').first();
+    const icons = await page.evaluate(() => ["#244879", "#973969"].map((color, i) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = color; g.fillRect(0, 0, 128, 128);
+      g.clearRect(0, 0, 16 * (i + 1), 16);
+      return c.toDataURL("image/png").split(",")[1];
+    }));
+    const files = icons.map((b64, i) => ({ name: `icon-${i + 1}.png`, mimeType: "image/png", buffer: Buffer.from(b64, "base64") }));
+    const decoded = async (loc, count) => until(page, async () => await loc.evaluateAll((imgs, n) =>
+      imgs.length === n && imgs.every((i) => i.complete && i.naturalWidth === 128 && i.naturalHeight === 128), count),
+      `${count} decoded ICNS preview(s) at 128 × 128 px`, 15000);
+    const checkIcns = (bytes, name) => {
+      if (!name.endsWith(".icns") || !ascii(bytes, 0, "icns") || bytes.readUInt32BE(4) !== bytes.length) throw new Error(`not an intact ICNS: ${name}, ${hex(bytes)}`);
+      let found = false;
+      for (let p = 8; p + 8 <= bytes.length;) {
+        const n = bytes.readUInt32BE(p + 4);
+        if (n < 8 || p + n > bytes.length) throw new Error("invalid ICNS block length");
+        if (ascii(bytes, p, "ic07")) {
+          const png = bytes.subarray(p + 8, p + n);
+          found = png.length >= 24 && ascii(png, 1, "PNG") && png.readUInt32BE(16) === 128 && png.readUInt32BE(20) === 128;
+        }
+        p += n;
+      }
+      if (!found) throw new Error("download lacks the 128 × 128 PNG icon");
+    };
+
+    await picker.setInputFiles(files[0]);
+    await run(page);
+    await decoded(out(page).locator('img[alt="Result"]'), 1);
+    const single = await saved(page);
+    checkIcns(single.bytes, single.name);
+
+    await open(page, "/en/png-to-icns");
+    await picker.setInputFiles(files);
+    await run(page);
+    const thumbnails = out(page).locator("[data-gallery-item] img");
+    await out(page).locator("[data-gallery-item]").first().scrollIntoViewIfNeeded();
+    await decoded(thumbnails, 2);
+    await out(page).getByRole("button", { name: "Open icon-2.icns", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "icon-2.icns" });
+    await decoded(dialog.locator('img[alt="icon-2.icns"]'), 1);
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 10000 }),
+      dialog.getByRole("button", { name: "Download", exact: true }).click(),
+    ]);
+    const parts = [];
+    for await (const chunk of await download.createReadStream()) parts.push(chunk);
+    checkIcns(Buffer.concat(parts), download.suggestedFilename());
+    await page.keyboard.press("Escape");
+    return "single, two batch thumbnails and lightbox render; both downloads keep the ICNS container";
+  });
+
+  await test("PNG to TGA batch previews preserve colours, alpha and TGA exports", async () => {
+    await open(page, "/en/png-to-tga");
+    const workspace = page.locator('[data-kit-tool="png-to-tga"]');
+    const png = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 6; c.height = 4;
+      const g = c.getContext("2d");
+      g.fillStyle = "#224488"; g.fillRect(0, 0, 6, 2);
+      g.fillStyle = "#ee7722"; g.fillRect(0, 2, 6, 2);
+      g.clearRect(0, 0, 1, 1);
+      return c.toDataURL("image/png").split(",")[1];
+    });
+    await workspace.locator("input[type=file]:not([webkitdirectory])").first().setInputFiles(
+      ["top", "bottom"].map((name) => ({ name: `${name}.png`, mimeType: "image/png", buffer: Buffer.from(png, "base64") })),
+    );
+    await run(page);
+    const cards = workspace.locator("[data-gallery-item]");
+    await cards.first().scrollIntoViewIfNeeded();
+    await until(page, async () => cards.locator("img").evaluateAll((imgs) =>
+      imgs.length === 2 && imgs.every((i) => i.complete && i.naturalWidth === 6 && i.naturalHeight === 4)),
+    "two decoded TGA thumbnails", 15000);
+    await workspace.getByRole("button", { name: "Open top.tga", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "top.tga" });
+    const spinner = dialog.locator('img[alt="top.tga"]');
+    const pixels = await spinner.evaluate(async (img) => {
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = 6; c.height = 4;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      return [[0, 0], [2, 0], [2, 3]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data]);
+    });
+    const expected = [[0, 0, 0, 0], [34, 68, 136, 255], [238, 119, 34, 255]];
+    if (JSON.stringify(pixels) !== JSON.stringify(expected)) throw new Error(`TGA preview changed orientation, color or transparency: ${JSON.stringify(pixels)}`);
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 10000 }),
+      dialog.getByRole("button", { name: "Download", exact: true }).click(),
+    ]);
+    const parts = [];
+    for await (const chunk of await download.createReadStream()) parts.push(chunk);
+    const bytes = Buffer.concat(parts);
+    if (download.suggestedFilename() !== "top.tga" || bytes.length < 18 || bytes[2] !== 10 || bytes.readUInt16LE(12) !== 6 || bytes.readUInt16LE(14) !== 4 || bytes[16] !== 32) {
+      throw new Error(`download is not the original 6 × 4 RLE TGA: ${download.suggestedFilename()} ${hex(bytes, 18)}`);
+    }
+    await page.keyboard.press("Escape");
+    return "two thumbnails; transparent, blue and orange pixels verified; real 32-bit TGA download";
+  });
+
   await test("Convert Images reads its own raw formats back (QOI, TGA, PPM, PCX, ICNS)", async () => {
     // Each written above is made again and fed back in, to PNG.
     const made = {};

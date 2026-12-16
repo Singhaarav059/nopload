@@ -23,13 +23,17 @@ const INLINE = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "IN
 const STYLES = new Set(["font-weight", "font-style", "text-decoration", "text-decoration-line", "color", "background-color", "font-size", "font-family", "text-align", "line-height", "margin-left", "padding-left", "text-indent", "vertical-align", "width", "border", "border-collapse", "list-style-type", "page-break-before", "break-before", "direction", "unicode-bidi", "float", "display", "margin-right", "margin-top", "margin-bottom"]);
 
 // Only plain document markup survives: no scripts, handlers, frames, forms or remote pictures.
-export function clean(html: string): string {
+export function clean(html: string, keepTaskMarkers = false): string {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   const walk = (el: Element) => {
     for (const c of [...el.children]) {
       // SVG and MathML elements keep lower-case names (svg, script inside it): compared in upper case,
       // so they go whole rather than leave their script's code behind as words.
       const tag = c.tagName.toUpperCase();
+      if (keepTaskMarkers && tag === "INPUT" && c.getAttribute("type")?.toLowerCase() === "checkbox" && c.closest("li")) {
+        c.replaceWith(doc.createTextNode(c.hasAttribute("checked") ? "☑ " : "☐ "));
+        continue;
+      }
       if (!BLOCKS.has(tag) && !INLINE.has(tag)) {
         // Unknown wrappers (article, section…) keep their words; dangerous ones go whole.
         if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|NOSCRIPT|TEMPLATE|SVG|MATH|FORM|INPUT|BUTTON|SELECT|TEXTAREA|LINK|META|TITLE|HEAD|VIDEO|AUDIO|CANVAS)$/.test(tag)) c.remove();
@@ -208,9 +212,10 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string, pag
       if (tag === "UL" || tag === "OL") { out.push(...(await blocks(el, list ? level + 1 : 0, { ordered: tag === "OL", inst: tag === "OL" ? ++lists : 0 }))); continue; }
       if (tag === "LI") {
         const nested = [...el.children].filter((c) => c.tagName === "UL" || c.tagName === "OL");
-        nested.forEach((c) => c.remove());
+        // inline() ignores nested lists already. Do not detach and reattach
+        // their nodes: each mutation invalidates styles while Word is reading them.
         out.push(new Paragraph({ children: await inline(el), ...paraOpts(el), ...(list?.ordered ? { numbering: { reference: "num", level: Math.min(level, 8), instance: list.inst } } : { bullet: { level: Math.min(level, 8) } }) }));
-        for (const c of nested) { el.appendChild(c); out.push(...(await blocks(c, level + 1, { ordered: c.tagName === "OL", inst: c.tagName === "OL" ? ++lists : 0 }))); }
+        for (const c of nested) out.push(...(await blocks(c, level + 1, { ordered: c.tagName === "OL", inst: c.tagName === "OL" ? ++lists : 0 })));
         continue;
       }
       if (tag === "TABLE") {
@@ -218,7 +223,11 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string, pag
         for (const tr of el.querySelectorAll(":scope > tr, :scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr")) {
           const cells: InstanceType<typeof TableCell>[] = [];
           for (const td of tr.querySelectorAll(":scope > td, :scope > th")) {
-            const kids = await blocks(td);
+            const flat = ![...td.children].some((node) => BLOCKS.has(node.tagName));
+            // A plain table cell is one paragraph. Creating a temporary <p>
+            // per cell invalidates layout on every style read in a long table.
+            const opts = flat ? paraOpts(td) : null;
+            const kids = opts ? [new Paragraph({ ...opts, children: await inline(td), spacing: { ...opts.spacing, before: 0, after: 0 } })] : await blocks(td);
             const bg = hex(getComputedStyle(td).backgroundColor);
             cells.push(new TableCell({ children: kids.length ? kids : [new Paragraph("")], columnSpan: +(td.getAttribute("colspan") ?? 1) || 1, rowSpan: +(td.getAttribute("rowspan") ?? 1) || 1, shading: bg ? { type: ShadingType.CLEAR, color: "auto", fill: bg } : undefined }));
           }

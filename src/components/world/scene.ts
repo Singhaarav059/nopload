@@ -400,7 +400,8 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
   const cA = new THREE.Vector3(), cB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const colA = new THREE.Color(), colB = new THREE.Color(), tmpC = new THREE.Color();
   const proj = new THREE.Vector3();
-  let raf = 0, last = performance.now(), t0 = last, alive = true, smoothP = getState().p;
+  const t0 = performance.now();
+  let raf = 0, last = t0, alive = true, smoothP = getState().p;
 
   const frame = (now: number) => {
     if (!alive) return;

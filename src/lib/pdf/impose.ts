@@ -37,6 +37,8 @@ export type Shown = { form: PDFEmbeddedPage; w: number; h: number; rot: number }
 export async function shownPages(src: PDFDocument, out: PDFDocument, only?: number[]): Promise<Shown[]> {
   const all = src.getPages();
   const pages = only ? only.map((i) => all[i]) : all;
+  // A valid blank page may not have a content stream yet. Embedding needs one.
+  for (const page of pages) if (!page.node.Contents()) page.pushOperators();
   const boxes = pages.map((p) => {
     const b = viewBox(p);
     return { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height };
@@ -163,7 +165,9 @@ export async function booklet(file: File, o: { paper: string; binding: string; s
   const pages = await shownPages(src, out);
   if (!pages.length) throw new PdfError("damaged", file.name);
   const n = Math.ceil(pages.length / 4) * 4;
-  const { sw, sh } = sheetFor(2, pages[0].w, pages[0].h, o.paper);
+  // Booklets always fold along a vertical center line, unlike ordinary 2-up.
+  const [w, h] = paperSize(o.paper) ?? [pages[0].w, pages[0].h];
+  const [sw, sh] = [Math.max(w, h), Math.min(w, h)];
   const half = sw / 2;
   const m = Math.min(sw, sh) * MARGIN;
   const per = o.sheets && o.sheets > 0 ? Math.floor(o.sheets) * 4 : n;
@@ -276,7 +280,9 @@ export async function mix(files: File[], o: { reverse: boolean; reverseFirst?: b
 // other annotations move with it.
 export async function resize(file: File, o: { paper: string; orientation?: string; margin?: number; noUp?: boolean }): Promise<Output[]> {
   const doc = await loadPdf(file, file.name);
-  const [pw, ph] = paperSize(o.paper) ?? PAPER.a4;
+  const size = paperSize(o.paper);
+  const exact = size !== undefined && !Object.hasOwn(PAPER, o.paper);
+  const [pw, ph] = size ?? PAPER.a4;
   // A margin in mm on every side, never more than leaves an inch of room.
   const margin = Math.max(0, Math.min((o.margin ?? 0) * (72 / 25.4), (Math.min(pw, ph) - 72) / 2));
   for (const page of doc.getPages()) {
@@ -284,8 +290,8 @@ export async function resize(file: File, o: { paper: string; orientation?: strin
     const { vw, vh, rot } = visualFrame(page);
     // Target in the page's own (unrotated) axes.
     const landscape = o.orientation === "landscape" ? true : o.orientation === "portrait" ? false : vw > vh;
-    const [short, long] = pw < ph ? [pw, ph] : [ph, pw];
-    let [tw, th] = o.orientation && o.orientation !== "auto" ? (landscape ? [long, short] : [short, long]) : landscape ? [ph, pw] : [pw, ph];
+    // Custom width × height is exact. The orientation setting only applies to named paper.
+    let [tw, th] = exact || !landscape ? [pw, ph] : [ph, pw];
     if (rot === 90 || rot === 270) [tw, th] = [th, tw];
     const fit = Math.min((tw - 2 * margin) / box.width, (th - 2 * margin) / box.height);
     const s = o.noUp ? Math.min(1, fit) : fit;
@@ -293,11 +299,12 @@ export async function resize(file: File, o: { paper: string; orientation?: strin
     const dy = (th - box.height * s) / 2 - box.y * s;
     isolate(page);
     const ctx = doc.context;
-    const pre = ctx.register(ctx.stream(`q ${s} 0 0 ${s} ${dx} ${dy} cm`));
+    const pre = ctx.register(ctx.stream(`q ${s} 0 0 ${s} ${dx} ${dy} cm ${box.x} ${box.y} ${box.width} ${box.height} re W n`));
     const post = ctx.register(ctx.stream("Q"));
     page.node.wrapContentStreams(pre, post);
     for (const k of ["CropBox", "BleedBox", "TrimBox", "ArtBox"]) page.node.delete(PDFName.of(k));
     page.node.set(PDFName.of("MediaBox"), ctx.obj([0, 0, tw, th]));
+    page.setCropBox(0, 0, tw, th);
     const map = (x: number, y: number) => [x * s + dx, y * s + dy];
     for (const a of page.node.Annots()?.asArray() ?? []) {
       const d = ctx.lookup(a);

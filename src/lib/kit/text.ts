@@ -1,7 +1,8 @@
-import { diffChars, diffLines, diffWordsWithSpace } from "diff";
+import { diffChars, diffLines, diffWords, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
-import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
+import { markdownToHtml, markdownToc, markdownWithToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
+import { smsResult } from "./sms-result";
 import { PDF_EXTRA_TOOLS } from "./pdf";
 import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
@@ -288,10 +289,12 @@ export const TEXT_TOOLS: KitTool[] = [
       return parts.length === 1 ? base : { parts };
     } }),
   t({ slug: "character-counter", name: "Character Counter", desc: "Characters with and without spaces, letters, digits and bytes, checked against the limits of posts, SMS and search results", featured: true,
-    opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS · 160"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
+    opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS segments"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
     run: ({ text, o }) => {
       const all = [...text].length, noSp = [...text.replace(/\s/g, "")].length;
       const stats: [string, string | number][] = [[km("Characters"), fmt(all)], [km("Without spaces"), fmt(noSp)], [km("Letters"), fmt((text.match(/\p{L}/gu) ?? []).length)], [km("Digits"), fmt((text.match(/\p{N}/gu) ?? []).length)], [km("Spaces"), fmt((text.match(/ /g) ?? []).length)], [km("Punctuation"), fmt((text.match(/\p{P}/gu) ?? []).length)], [km("Emoji"), fmt((text.match(/\p{Extended_Pictographic}/gu) ?? []).length)], [km("UTF-8 bytes"), fmt(new TextEncoder().encode(text).length)]];
+      // Keep the original preset key so existing saved settings still select SMS.
+      if (o.limit === "160") return { parts: [smsResult(text), { stats }] };
       const lim = parseInt(String(o.limit));
       if (!lim) return { stats };
       const used = o.spaces ? all : noSp;
@@ -567,7 +570,7 @@ export const TEXT_TOOLS: KitTool[] = [
       return { parts: [{ stats: [[km("Replaced"), fmt(total)]] }, { text: s, name: "replaced.txt" }] };
     } }),
   t({ slug: "markdown-preview", name: "Markdown Preview", desc: "Render Markdown full-width, as it will look, and save it as HTML", sample: MD_SAMPLE, opts: [sel("theme", "Look", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"]]), tog("toc", "Add a table of contents at the top")],
-    run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownToHtml(markdownToc(text, 3)) + "<hr>" : ""}${markdownToHtml(text)}`, name: "preview.html" }) }),
+    run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownWithToc(text, "<hr>") : markdownToHtml(text)}`, name: "preview.html" }) }),
   t({ slug: "document-editor", name: "Document Editor", desc: "Write and format documents like Word: styles, fonts, tables, pictures, lists, find and replace; open and save Word files, or save as PDF", featured: true, keywords: "word processor docx word online office write letter resume edit word document", input: "none", live: false, custom: "docs" }),
   t({ slug: "slides-editor", name: "Slides Editor", desc: "Make presentations like PowerPoint: themes, layouts, text, shapes, pictures and tables; present full screen; open and save PowerPoint files, or save as PDF", featured: true, keywords: "powerpoint pptx presentation slides slideshow deck keynote google slides online make presentation", input: "none", live: false, custom: "slideseditor" }),
   t({ slug: "markdown-editor", name: "Markdown Editor", desc: "Write Markdown with a live, safe preview; save it as Markdown or HTML", featured: true, sample: MD_SAMPLE, inputLabel: "Markdown",
@@ -579,12 +582,12 @@ export const TEXT_TOOLS: KitTool[] = [
       return view;
     } }),
   t({ slug: "markdown-to-html", name: "Markdown to HTML", desc: "Convert Markdown into clean HTML code, a fragment or a full styled page", sample: MD_SAMPLE, opts: [tog("full", "Full HTML page"), { ...tx("title", "Page title", "Document"), when: { key: "full", is: [true] } }, { ...sel("theme", "Page style", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"], ["none", "No styles"]]), when: { key: "full", is: [true] } }, tog("toc", "Add a table of contents")],
-    run: ({ text, o }) => { const body = (o.toc ? markdownToHtml(markdownToc(text, 3)) + "\n" : "") + markdownToHtml(text); return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${String(o.title).replace(/</g, "&lt;")}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" }; } }),
+    run: ({ text, o }) => { const body = o.toc ? markdownWithToc(text, "\n") : markdownToHtml(text); return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${String(o.title).replace(/</g, "&lt;")}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" }; } }),
   t({ slug: "html-to-markdown", name: "HTML to Markdown", desc: "Turn HTML into readable Markdown", sample: "<h1>Hello</h1><p>Some <strong>bold</strong> and <a href=\"https://example.com\">a link</a>.</p><ul><li>One</li><li>Two</li></ul>", opts: [tog("strip", "Drop scripts, styles and comments first", true), tog("tidy", "Tidy the result (blank lines, bullets)", true)],
     run: ({ text, o }) => { let h = text; if (o.strip) h = h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ""); const md = htmlToMarkdown(h); return { text: o.tidy ? formatMarkdown(md) : md, lang: "markdown", name: "document.md" }; } }),
   t({ slug: "markdown-toc", name: "Markdown Table of Contents", desc: "A linked contents list from your headings, at the depth and style you choose", sample: MD_SAMPLE, opts: [nm("min", "Highest heading level", 1, 1, 6), nm("depth", "Deepest heading level", 3, 1, 6), sel("style", "List", [["-", "Bullets (-)"], ["*", "Bullets (*)"], ["1.", "Numbered"]]), tog("links", "Link each entry to its heading", true)],
     run: ({ text, o }) => {
-      const toc = markdownToc(text, +o.depth).split("\n").filter((l) => { const lvl = (l.match(/^ */)?.[0].length ?? 0) / 2 + 1; return lvl >= +o.min; });
+      const toc = markdownToc(text, +o.depth, +o.min).split("\n");
       const shift = (+o.min - 1) * 2;
       return toc.map((l) => { let x = l.slice(Math.min(shift, l.match(/^ */)?.[0].length ?? 0)); if (!o.links) x = x.replace(/\[([^\]]*)\]\([^)]*\)/, "$1"); if (o.style !== "-") x = x.replace(/^(\s*)- /, o.style === "1." ? "$11. " : "$1* "); return x; }).join("\n");
     } }),
@@ -704,10 +707,33 @@ export const TEXT_TOOLS: KitTool[] = [
 ];
 
 export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean } = {}): Out {
-  const opts = { ignoreCase: !!o.ci, ignoreWhitespace: !!o.ws };
-  // Word and character diffs grow with the square of the text: big texts are compared by line.
+  const originalMode = by;
+  const changes = (mode: string) => {
+    const budget = { timeout: 200, maxEditLength: 1_000, ignoreCase: !!o.ci };
+    return mode === "lines" ? diffLines(a, b, { ...budget, ignoreWhitespace: !!o.ws })
+      : mode === "chars" ? diffChars(a, b, budget)
+      : o.ws ? diffWords(a, b, budget) : diffWordsWithSpace(a, b, budget);
+  };
   if (by !== "lines" && a.length + b.length > 200_000) by = "lines";
-  const parts = by === "lines" ? diffLines(a, b, opts) : by === "chars" ? diffChars(a, b, { ignoreCase: !!o.ci }) : diffWordsWithSpace(a, b, { ignoreCase: !!o.ci });
+  let parts = changes(by);
+  if (!parts && by !== "lines") { by = "lines"; parts = changes(by); }
+  const blocks = !parts;
+  if (!parts) {
+    // Keep common start and end lines visible. Changes inside the remaining block
+    // are not aligned; a timeout must not look like an exact edit count.
+    const lines = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const left = lines(a), right = lines(b);
+    const comparable = (s: string) => { const t = o.ws ? s.trim() : s; return o.ci ? t.toLowerCase() : t; };
+    const eq = (a: string, b: string) => comparable(a) === comparable(b);
+    let from = 0, end = 0;
+    const shortest = Math.min(left.length, right.length);
+    while (from < shortest && eq(left[from], right[from])) from++;
+    while (from + end < shortest && eq(left[left.length - 1 - end], right[right.length - 1 - end])) end++;
+    const part = (list: string[], added = false, removed = false) => ({ value: list.join(""), count: list.length, added, removed });
+    parts = [part(right.slice(0, from)), part(left.slice(from, left.length - end), false, true), part(right.slice(from, right.length - end), true), part(right.slice(right.length - end))].filter((item) => item.count > 0);
+  }
+  const notice = blocks ? km("This comparison is too large to align precisely. Unchanged lines at the start and end are shown normally; the middle is one changed block. Compare smaller sections for exact counts.")
+    : by !== originalMode ? km("Used a line comparison because the selected comparison was too large.") : "";
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let add = 0, del = 0;
   // Words are counted as words: the diff's own count includes the spaces between them.
@@ -718,9 +744,9 @@ export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws
     : parts.map((p) => (p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("");
   const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
   const same = parts.every((p) => !p.added && !p.removed);
-  return { parts: [
-    { stats: [[added, add], [removed, del], [km("Identical"), same ? km("Yes") : km("No")]] },
-    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;padding:12px;margin:0;color:#1d1d1b}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${body}`, name: "diff.html" },
+  return { ...(notice ? { note: notice } : {}), parts: [
+    { stats: [...(blocks ? [[km("Compared as"), km("Changed block")]] as [string, string][] : [[added, add], [removed, del]] as [string, number][]), [km("Identical"), same ? km("Yes") : km("No")]] },
+    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;color:#1d1d1b}.diff-notice{font-family:system-ui;margin:0 0 .75rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.35rem}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${notice ? `<p class="diff-notice">${esc(notice)}</p>` : ""}${body}`, name: "diff.html" },
   ] };
 }
 
@@ -832,7 +858,9 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         text = typeof r === "object" && "parts" in r ? r.parts.map((p) => (typeof p === "object" && "text" in p ? p.text : "")).join("") : typeof r === "string" ? r : "";
         from = "text";
       } else {
-        const mammoth = await import("mammoth");
+        // The packaged browser bundle avoids Next’s Node util/assert shims.
+        // Their generator feature probe attempts string evaluation in WebKit.
+        const { default: mammoth } = await import("mammoth/mammoth.browser.min.js");
         text = (await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() })).value;
         from = "html";
       }
@@ -855,7 +883,7 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
   // A batch of PDFs or Word files: each through the converter alone, saved as a file named after it.
   const EXT: Record<string, string> = { text: "txt", md: "md", html: "html" };
   const each = async (c: Parameters<NonNullable<KitTool["run"]>>[0]): Promise<Out> => {
-    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; error: string }[] = [], to = String(c.o.to);
+    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; original: File; error: string }[] = [], to = String(c.o.to);
     for (const [i, f] of c.files.entries()) {
       if (c.signal?.aborted) break;
       c.onFile?.(f, { state: "working" });
@@ -874,7 +902,7 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         files.push({ name, blob, original: f });
         c.onFile?.(f, { state: "done", outputs: 1 });
       } catch (e) {
-        failed.push({ name: f.name, error: (e as Error).message || String(e) });
+        failed.push({ name: f.name, original: f, error: (e as Error).message || String(e) });
         c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
       }
       c.progress((i + 1) / c.files.length);

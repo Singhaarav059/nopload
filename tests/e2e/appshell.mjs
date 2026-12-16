@@ -178,10 +178,15 @@ await suite(async ({ name, browser, test }) => {
         await bar.waitFor({ timeout: 500 }).catch(() => {});
       }
       await bar.waitFor();
+      const catalogReady = page.waitForResponse((r) => r.url().includes("/kit-index/en.json") && r.ok(), { timeout: 8000 }).catch(() => {});
       await bar.getByRole("combobox").fill("make it smaller");
       const first = bar.getByRole("option").first();
       if (!(await first.textContent()).includes(t["tool.compress.name"])) throw new Error(`first: ${await first.textContent()}`);
-      await page.keyboard.press("Enter");
+      // Test after the catalog arrives as well as when only the built-in
+      // PDF options have loaded. The first option must not shift before Enter.
+      await catalogReady;
+      if (!(await first.textContent()).includes(t["tool.compress.name"])) throw new Error(`first after search index: ${await first.textContent()}`);
+      await bar.getByRole("combobox").press("Enter");
       await page.waitForURL(/\/en\/compress-pdf/);
       // Opened again, the tool just used is first under Recent.
       // The search field in view (the header's, or the sidebar's on a tool page), a button named by its words.

@@ -12,16 +12,16 @@ type Values = Record<string, unknown>;
 // nothing in it does; undefined while the pages are being read (or when the
 // mode is another one). Read once per file.
 export function useSmartPlan(file: File | undefined, on: boolean, keepSeparators = false): SmartPlan | null | undefined {
-  const [read, setRead] = useState<{ file: File; plan: SmartPlan | null } | null>(null);
+  const [read, setRead] = useState<{ file: File; keepSeparators: boolean; plan: SmartPlan | null } | null>(null);
   useEffect(() => {
     if (!on || !file) return;
     let live = true;
-    readSignatures(file).then((sigs) => live && setRead({ file, plan: smartSplit(sigs, { keepSeparators }) })).catch(() => live && setRead({ file, plan: null }));
+    readSignatures(file).then((sigs) => live && setRead({ file, keepSeparators, plan: smartSplit(sigs, { keepSeparators }) })).catch(() => live && setRead({ file, keepSeparators, plan: null }));
     return () => {
       live = false;
     };
   }, [on, file, keepSeparators]);
-  return on && file && read?.file === file ? read.plan : undefined;
+  return on && file && read?.file === file && read.keepSeparators === keepSeparators ? read.plan : undefined;
 }
 
 // Split PDF: once the file's page count is known, ranges the user hasn't

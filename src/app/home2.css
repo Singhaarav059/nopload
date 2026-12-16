@@ -464,7 +464,6 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(-
 .kw-tskel pre { height: 204px; margin: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
 /* Full editors are as tall as the window (ed/fit.ts): so is what stands in for them. */
 /* On a phone the result lands above the settings: they show once it has, instead of jumping down. */
-@media (max-width: 859px) { .kw-panel[data-wait] { visibility: hidden; } }
 .kw-shell { gap: 14px; align-content: center; }
 .kw-shell-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F2B4D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2'/%3E%3C/svg%3E") center / 26px no-repeat; }
 :root[data-theme="dark"] .kw-shell-ico { background-color: #161618; filter: invert(1) hue-rotate(180deg); }

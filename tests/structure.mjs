@@ -92,6 +92,22 @@ await test("metadata: creator, producer, created date and language are written; 
   }
 });
 
+await test("bookmarks: no headings keeps existing navigation; only Remove clears it", async () => {
+  const src = await PDFDocument.create();
+  src.addPage();
+  const [typed] = await st.bookmarks(asFile(await src.save()), { mode: "list", list: "Original navigation 1", depth: 2 });
+  const seeded = await PDFDocument.load(await bytesOf(typed.blob));
+  seeded.catalog.set(PDFName.of("PageMode"), PDFName.of("UseOutlines"));
+  const input = asFile(await seeded.save());
+  const [out] = await st.bookmarks(input, { mode: "auto", depth: 2 });
+  eq(out.note, "bookmarks:0", "uses the no-headings result");
+  ok(Buffer.from(await bytesOf(out.blob)).equals(Buffer.from(await bytesOf(input))), "original bytes and bookmarks unchanged");
+  const [removed] = await st.bookmarks(input, { mode: "remove", depth: 2 });
+  const stripped = await PDFDocument.load(await bytesOf(removed.blob));
+  eq(stripped.catalog.has(PDFName.of("Outlines")), false, "explicit removal still works");
+  ok(stripped.catalog.get(PDFName.of("PageMode"))?.toString() !== "/UseOutlines", "explicit removal clears pane mode");
+});
+
 await test("bookmarks typed in: nested by indent, each on its page; a line past the last page is refused", async () => {
   const [out] = await st.bookmarks(asFile(await report()), { mode: "list", depth: 3, list: "Cover 1\n  Why we did it ..... 1\n  - Chapter 2 notes, p. 2\nResults · 2\n\n" });
   const pdf = await openPdf(await bytesOf(out.blob));
@@ -160,6 +176,19 @@ await test("attachments: add, extract and remove", async () => {
   let err = null;
   await st.attachments([asFile(await report(), "plain.pdf")], { attachMode: "extract" }).catch((e) => (err = e));
   eq(err?.code, "no_attachments", "nothing to extract says so");
+});
+
+await test("attachment extraction keeps useful files when another input fails or has no attachments", async () => {
+  const source = await PDFDocument.load(await report());
+  await source.attach(new TextEncoder().encode("readable body"), "notes.txt");
+  const valid = asFile(await source.save(), "valid.pdf");
+  const empty = asFile(await report(), "empty.pdf");
+  const broken = new File(["unreadable export"], "broken.pdf", { type: "application/pdf" });
+  const out = await runTool("attachments", [broken, valid, empty], { attachMode: "extract" });
+  eq(out.length, 1, "one useful attachment");
+  eq(out[0].name, "valid-notes.txt", "preserve multi-PDF name prefix");
+  eq(await out[0].blob.text(), "readable body", "attachment contents");
+  eq(out[0].skipped?.map(({ file, code }) => `${file}:${code}`).join(), "broken.pdf:not_pdf,empty.pdf:no_attachments", "named failures in upload order");
 });
 
 await test("sanitize: scripts, links, attachments and metadata are gone; the text stays", async () => {

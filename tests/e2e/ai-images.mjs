@@ -3,7 +3,7 @@
 // come from this site only, and a second run uses the copy kept on the device.
 //
 //   node tests/e2e/ai-images.mjs [chromium] [firefox] [webkit]   (see kit.mjs)
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
@@ -26,6 +26,8 @@ const scene = join(dir, "scene.png"), small = join(dir, "small.png");
 // Sets controls by their visible label: sliders by name, selects and switches by the label around them.
 async function set(page, values) {
   for (const [label, v] of values) {
+    const box = page.getByRole("combobox", { name: label, exact: true });
+    if (await box.count()) { await box.first().selectOption(String(v)); continue; }
     const slider = page.getByRole("slider", { name: new RegExp(`^${label}`) });
     if (await slider.count()) { await slider.first().fill(String(v)); continue; }
     const el = page.locator("[data-kit-tool] label").filter({ hasText: new RegExp(`^${label}`) }).first().locator("select, input").first();
@@ -39,7 +41,28 @@ async function set(page, values) {
 async function run(page, slug, file, values = []) {
   await open(page, `/en/${slug}`);
   await page.locator("[data-kit-tool] input[type=file]").first().setInputFiles(file);
+  if (slug === "ai-background-remover") await page.getByRole("button", { name: /^Remove background$/ }).waitFor();
   await set(page, values);
+  if (slug === "ai-background-remover") {
+    await page.getByRole("button", { name: /^Remove background$/ }).click();
+    const save = page.getByRole("button", { name: "Save PNG", exact: true });
+    const problem = page.locator("[data-kit-tool] section[aria-live] [role=alert]");
+    await save.or(problem).first().waitFor({ timeout: 240000 });
+    if (await problem.count()) throw new Error(await problem.first().innerText());
+    await save.click();
+    const downloadButton = page.locator("[data-kit-tool] section[aria-live]").getByRole("button", { name: "Download", exact: true });
+    await downloadButton.or(problem).first().waitFor({ timeout: 30000 });
+    if (await problem.count()) throw new Error(await problem.first().innerText());
+    const [download] = await Promise.all([page.waitForEvent("download"), downloadButton.click()]);
+    const data = readFileSync(await download.path(), "base64");
+    return page.evaluate(async (b64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const c = new OffscreenCanvas(bitmap.width, bitmap.height), g = c.getContext("2d");
+      g.drawImage(bitmap, 0, 0);
+      const at = (x, y) => [...g.getImageData(Math.floor(x * c.width), Math.floor(y * c.height), 1, 1).data];
+      return { w: c.width, h: c.height, subject: at(0.6, 0.5), corner: at(0.02, 0.02) };
+    }, data);
+  }
   await page.locator("[data-kit-run]").click();
   await page.waitForFunction(() => { const s = document.querySelector("[data-kit-tool] section[aria-live]"); return s && s.getAttribute("aria-busy") !== "true" && s.querySelector("img,[role=alert]"); }, null, { timeout: 240000 });
   return page.evaluate(async () => {

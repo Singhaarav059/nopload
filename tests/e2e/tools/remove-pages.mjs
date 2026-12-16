@@ -7,7 +7,11 @@ const spec = {
   prepare: (h) => h.waitPages(3),
   variants: {
     defaults: {
-      set: (h) => h.thumb(1).click({ force: true }),
+      set: async (h) => {
+        const target = h.thumb(1);
+        await target.click();
+        await target.and(h.page.locator('[aria-pressed="true"]')).waitFor();
+      },
       check: (r) => {
         must(r.type === "pdf" && r.pages === 2, `${r.type} ${r.pages}p, expected 2 pages`);
         must(/part 1/.test(r.text) && !/part 2/.test(r.text), "page 2 still there");

@@ -8,11 +8,13 @@
 // are made only when they scroll into view, so hundreds of frames or pages stay
 // light; there is no cap on how many are shown.
 
+import { sourceFolder } from "@/lib/kit/source-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FileArchive, FileText, Film, Grid2x2, List, Music, Pencil, Share2, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "./I18n";
 import { PdfThumb, useFitWidth } from "./PdfThumb";
+import { displayBlob, rasterPreviewFormat, useDisplayUrl } from "./useDisplayUrl";
 import { NameTemplate, useNaming } from "./NameTemplate";
 import { DEFAULT_NAMING, makeName, unique, type Naming } from "@/lib/naming";
 
@@ -44,7 +46,7 @@ function size(n: number, locale: string) {
 
 const kindOf = (it: GalleryItem) => {
   const t = it.blob.type, n = it.name.toLowerCase();
-  if (t.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp|ico|svg)$/.test(n)) return "image";
+  if (t.startsWith("image/") || rasterPreviewFormat(it.blob, it.name) || /\.(png|jpe?g|webp|avif|gif|bmp|ico|svg)$/.test(n)) return "image";
   if (t === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (t.startsWith("video/") || /\.(mp4|webm|mov|mkv)$/.test(n)) return "video";
   if (t.startsWith("audio/") || /\.(wav|mp3|m4a|ogg|opus|flac|aiff?)$/.test(n)) return "audio";
@@ -59,7 +61,7 @@ async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
   const sized = /\{[wh]\}/.test(nm.template);
   const dims = await Promise.all(items.map(async (it) => {
     if (!sized || kindOf(it) !== "image") return null;
-    try { const b = await createImageBitmap(it.blob); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
+    try { const picture = await displayBlob(it.blob, it.name); if (!picture) return null; const b = await createImageBitmap(picture); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
   }));
   return unique(items.map((it, i) => {
     const from = it.original instanceof File ? it.original.name : it.from ?? it.name;
@@ -67,40 +69,10 @@ async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
   }));
 }
 
-// An object URL for a blob, made only once the element is near the viewport.
-function useLazyUrl(blob: Blob, ref: React.RefObject<Element | null>) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let made: string | null = null;
-    const io = new IntersectionObserver((es) => {
-      if (!es.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      made = URL.createObjectURL(blob);
-      setUrl(made);
-    }, { rootMargin: "600px" });
-    io.observe(el);
-    return () => { io.disconnect(); if (made) URL.revokeObjectURL(made); };
-  }, [blob, ref]);
-  return url;
-}
-
-function useUrl(blob: Blob | null | undefined) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) return;
-    const u = URL.createObjectURL(blob);
-    queueMicrotask(() => setUrl(u));
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  return blob ? url : null;
-}
-
 function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const kind = kindOf(item);
-  const url = useLazyUrl(item.blob, ref);
+  const { url } = useDisplayUrl(item.blob, item.name, ref);
   const icon = kind === "video" ? <Film size={big ? 28 : 22} /> : kind === "audio" ? <Music size={big ? 28 : 22} /> : <FileText size={big ? 28 : 22} />;
   return (
     <div ref={ref} className={`checker grid h-full w-full place-items-center overflow-hidden ${big ? "" : "rounded-lg"}`}>
@@ -169,7 +141,8 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   const chosen = useMemo(() => list.filter((i) => sel.has(i.id)), [list, sel]);
   const chosenBytes = chosen.reduce((a, i) => a + i.blob.size, 0);
   const tooBig = chosen.length > ZIP_FILES || chosenBytes > ZIP_BYTES;
-  const hasFolders = list.some((i) => i.folder);
+  const folderOf = (item: GalleryItem) => item.folder ?? sourceFolder(item.original);
+  const hasFolders = list.some((i) => folderOf(i));
   const images = chosen.filter((i) => kindOf(i) === "image");
   const canShare = typeof navigator !== "undefined" && !!navigator.canShare && chosen.length > 0 && (() => { try { return navigator.canShare({ files: chosen.map((i) => new File([i.blob], i.name, { type: i.blob.type })) }); } catch { return false; } })();
 
@@ -192,7 +165,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
     try {
       const { zipBlob } = await import("@/lib/zipstream");
       const text = /\.(md|txt|csv|tsv|html?|json|xml|svg|css|js|srt|vtt)$/i;
-      save(await zipBlob(chosen.map((i) => ({ name: folders && i.folder ? `${i.folder}/${i.name}` : i.name, blob: i.blob, level: squeeze || text.test(i.name) ? 6 : 0 })), (f) => setZipping(f)), `${name.trim() || "files"}.zip`);
+      save(await zipBlob(chosen.map((i) => ({ name: folders && folderOf(i) ? `${folderOf(i)}/${i.name}` : i.name, blob: i.blob, level: squeeze || text.test(i.name) ? 6 : 0 })), (f) => setZipping(f)), `${name.trim() || "files"}.zip`);
     } finally {
       setZipping(null);
     }
@@ -205,11 +178,13 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   }
   async function copyImage(it: GalleryItem) {
     try {
-      let png = it.blob;
-      if (it.blob.type !== "image/png") {
-        const bmp = await createImageBitmap(it.blob);
+      let png = await displayBlob(it.blob, it.name);
+      if (!png) return;
+      if (png.type !== "image/png") {
+        const bmp = await createImageBitmap(png);
         const c = new OffscreenCanvas(bmp.width, bmp.height);
         c.getContext("2d")!.drawImage(bmp, 0, 0);
+        bmp.close();
         png = await c.convertToBlob({ type: "image/png" });
       }
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
@@ -339,6 +314,7 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
       ) : (
         <span className={`min-w-0 flex-1 ${compact ? "basis-full px-0.5" : ""}`} title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
           <span className="block truncate font-mono">{item.name}</span>
+          {(item.folder ?? sourceFolder(item.original)) && <span className="block truncate text-[11px] text-muted" data-result-folder title={item.folder ?? sourceFolder(item.original)}>{item.folder ?? sourceFolder(item.original)}</span>}
           {item.detail && <span className={`block text-muted ${compact ? "truncate text-[12px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
         </span>
       )}
@@ -353,8 +329,8 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
 function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, t }: { items: Item[]; index: number; onIndex: (k: number) => void; onClose: () => void; selected: boolean; onSelect: () => void; locale: string; t: T }) {
   const it = items[index];
   const kind = kindOf(it);
-  const url = useUrl(it.blob);
-  const before = useUrl(it.original);
+  const { url, unavailable } = useDisplayUrl(it.blob, it.name);
+  const { url: before } = useDisplayUrl(kind === "image" ? it.original : null);
   const [zoom, setZoom] = useState(0); // 0 = fit
   const pdfFit = useFitWidth(900);
   const [dim, setDim] = useState<[number, number] | null>(null);
@@ -437,25 +413,25 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
         {kind === "video" && url && <video src={url} controls className="max-h-[78dvh] max-w-full" />}
         {kind === "audio" && url && <audio src={url} controls className="w-[min(560px,90vw)]" />}
         {kind === "text" && <pre className="max-h-[78dvh] w-[min(900px,92vw)] overflow-auto whitespace-pre-wrap rounded-lg bg-white/5 p-4 text-[13px]">{text ?? ""}</pre>}
-        {kind === "file" && <p className="text-white/70">{extOf(it.name).slice(1).toUpperCase() || "File"} · {size(it.blob.size, locale)}</p>}
+        {(kind === "file" || unavailable) && <p className="text-white/70">{extOf(it.name).slice(1).toUpperCase() || "File"} · {size(it.blob.size, locale)}</p>}
         <button type="button" className="absolute start-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30" aria-label={t("gal.prev")} disabled={index === 0} onClick={() => go(-1)}><ChevronLeft className="rtl:rotate-180" /></button>
         <button type="button" className="absolute end-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30" aria-label={t("gal.next")} disabled={index === items.length - 1} onClick={() => go(1)}><ChevronRight className="rtl:rotate-180" /></button>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-2 text-[13px]">
         <span className="tabular text-white/70">{dim ? `${dim[0]} × ${dim[1]} px · ` : ""}{size(it.blob.size, locale)}{before && it.original ? ` (${t("gal.before").toLowerCase()} ${size(it.original.size, locale)})` : ""}</span>
-        {kind === "image" && before && it.original && (
+        {kind === "image" && url && before && it.original && (
           <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-sky-500/20 text-sky-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
             {it.blob.size <= it.original.size ? t("gal.smaller", { pct: Math.floor((1 - it.blob.size / it.original.size) * 100) }) : t("gal.larger", { pct: Math.ceil((it.blob.size / it.original.size - 1) * 100) })}
           </span>
         )}
-        {kind === "image" && before && (
+        {kind === "image" && url && before && (
           <span className="flex items-center rounded-lg bg-white/10 p-0.5" role="group" aria-label={t("gal.compare")}>
             {([["slider", t("gal.modeSlider")], ["side", t("gal.modeSide")], ["result", t("gal.modeResult")]] as const).map(([m, label]) => (
               <button key={m} type="button" aria-pressed={mode === m} className={`h-9 rounded-md px-2.5 ${mode === m ? "bg-white text-black" : "hover:bg-white/10"}`} onClick={() => setMode(m)} data-compare-mode={m}>{label}</button>
             ))}
           </span>
         )}
-        {kind === "image" && (
+        {kind === "image" && url && (
           <>
             <button type="button" className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10" aria-label={t("gal.zoomOut")} onClick={() => setZoom((z) => (z <= 1 ? 0 : z / 1.5))}><ZoomOut size={18} /></button>
             <button type="button" className="h-10 rounded-lg px-2 tabular hover:bg-white/10" onClick={() => setZoom((z) => (z ? 0 : 1))}>{zoom ? `${Math.round(zoom * 100)}%` : t("gal.fit")}</button>

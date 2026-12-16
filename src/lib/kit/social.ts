@@ -6,6 +6,7 @@ import { qrSvg } from "./lib/qr";
 import { feedPreviewHtml } from "./lib/feedcut";
 import { FANCY } from "./text";
 import { km } from "./msg";
+import { smsResult } from "./sms-result";
 
 const so = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "social", input: "text", ...x });
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -85,12 +86,12 @@ function xLength(s: string) {
 }
 const graphemes = (s: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length; } catch { return [...s].length; } };
 // The counter's table, under mock feed cards that show where "…more" cuts the post.
-const withFeed = (text: string, table: Out): Out => (text.trim() ? { parts: [{ html: feedPreviewHtml(text, xLength) }, table] } : table);
+const withFeed = (text: string, table: Out): Out => ({ parts: [...(text.trim() ? [{ html: feedPreviewHtml(text, xLength) }] : []), table, smsResult(text)] });
 const LIMITS = (): [string, number, string, (s: string) => number][] => [
   [km("X post"), 280, km("X counts links as 23 and emoji as 2"), xLength], [km("X Premium post"), 25000, "", xLength], ["Threads", 500, "", graphemes], ["Bluesky", 300, km("graphemes"), graphemes], ["Mastodon", 500, "", graphemes],
   [km("Instagram caption"), 2200, km("first 125 show before “more”"), graphemes], [km("Instagram bio"), 150, "", graphemes], [km("LinkedIn post"), 3000, km("first ~210 show before “see more”"), graphemes], [km("LinkedIn headline"), 220, "", graphemes],
   [km("Facebook post"), 63206, km("first ~80 show best"), graphemes], [km("YouTube title"), 100, km("about 60 show in search"), graphemes], [km("YouTube description"), 5000, "", graphemes], [km("TikTok caption"), 4000, "", graphemes], [km("Pinterest description"), 500, "", graphemes],
-  ["SMS (GSM)", 160, km("70 if it has emoji or non-Latin letters"), (s) => [...s].length], [km("Meta description (SEO)"), 160, "", (s) => [...s].length], [km("Page title (SEO)"), 60, "", (s) => [...s].length],
+  [km("Meta description (SEO)"), 160, "", (s) => [...s].length], [km("Page title (SEO)"), 60, "", (s) => [...s].length],
 ];
 
 function splitThread(text: string, limit: number, number: boolean, style: string) {

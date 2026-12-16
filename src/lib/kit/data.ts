@@ -1,4 +1,4 @@
-import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, tx, own, jsonProblem, batchSome, pairOf } from "./types";
+import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, num, rg, tx, own, jsonProblem, batchSome, pairOf } from "./types";
 import { km } from "./msg";
 import { table, toCsv, parseCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
@@ -33,10 +33,27 @@ function joinFiles(files: File[], ts: Table[], o: Vals): Out {
   if (k1 < 0 || k1 >= ts[0].head.length) return { error: km("No column “{name}” in {file}. Columns: {cols}", { name: String(o.key), file: files[0].name, cols: ts[0].head.join(", ") }) };
   let acc = ts[0], unmatched = 0, fuzzy = 0, unused = 0;
   const report: string[][] = [], pairs: (string | number)[][] = [];
+  const match = String(o.keyMatch ?? (o.fuzzy ? "fuzzy" : "exact")), duplicates = String(o.duplicates ?? (o.all ? "all" : "review"));
   for (let i = 1; i < ts.length; i++) {
     const spec = String(o.key2).trim(), k2 = spec ? colAt(ts[i], spec) : colAt(ts[i], acc.head[k1]);
     if (k2 < 0) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
-    const j = joinTables(acc, ts[i], { key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full", fuzzy: !!o.fuzzy, all: !!o.all });
+    const j = joinTables(acc, ts[i], {
+      key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full",
+      exact: match === "exact", fuzzy: match === "fuzzy", threshold: Math.min(1, Math.max(0.5, num(o.confidence, 84) / 100)),
+      all: duplicates === "all", reviewDuplicates: duplicates === "review", maxRows: 200_000,
+    });
+    if (j.rowLimitExceeded) return { error: km("Joining {file} would produce more than {n} rows. Use unique keys, first match only, or smaller batches.", { file: files[i].name, n: "200,000" }) };
+    if (j.conflicts.length) {
+      const head = [km("File"), km("Key"), km("Problem"), km("Matches"), km("Candidate keys")];
+      const rows = j.conflicts.map(({ key, matches, reason, candidates }) => [
+        files[i].name, key, reason === "tie" ? km("Equal similarity scores") : km("Duplicate matching key"), String(matches), candidates.join(" · "),
+      ]);
+      return { parts: [
+        { stats: [[km("Join paused"), km("Resolve conflicting keys before exporting joined rows.")], [km("Conflicts"), rows.length]] },
+        { table: { head, rows: rows.slice(0, 500) } },
+        { text: toCsv([head, ...rows], String(o.delim)), name: "join-conflicts.csv" },
+      ] };
+    }
     unmatched += j.unmatched.length; unused += j.unused.length; fuzzy += j.fuzzyPairs.length;
     for (const r of j.unmatched) report.push([files[i].name, km("In the first file only"), r[k1] ?? ""]);
     for (const r of j.unused) report.push([files[i].name, km("In this file only"), r[k2] ?? ""]);
@@ -351,7 +368,7 @@ export const DATA_TOOLS: KitTool[] = [
   } }),
   c({ slug: "csv-transpose", name: "CSV Transpose", desc: "Swap rows and columns", opts: [delimOpt], run: ({ text, o }) => { const r = parseCsv(text, String(o.delim) || undefined); const w = r.reduce((m, x) => Math.max(m, x.length), 0); return { text: toCsv(Array.from({ length: w }, (_, i) => r.map((x) => x[i] ?? ""))), name: "transposed.csv" }; } }),
   c({ slug: "csv-column-extractor", name: "CSV Column Extractor", desc: "Keep only the columns you name, in your order", opts: [delimOpt, tx("cols", "Columns", "name,city")], run: ({ text, o }) => { const t = T(text, { ...o, header: true }); const idx = String(o.cols).split(",").map((s) => colIndex(t, s)); return tableOut({ head: idx.map((i) => t.head[i]), rows: t.rows.map((r) => idx.map((i) => r[i])) }, "columns.csv"); } }),
-  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("mode", "Combine", [["stack", "Stack the rows"], ["join", "Join on a key column"]]), { ...sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), when: { key: "mode", is: ["stack"] } }, { ...tog("src", "Add a column with the file name"), when: { key: "mode", is: ["stack"] } }, { ...tog("dupes", "Drop duplicate rows"), when: { key: "mode", is: ["stack"] } }, { ...tx("key", "Key column in the first file", ""), when: { key: "mode", is: ["join"] }, help: "Its name, or its number counting from 1. The first file is kept; the others add their columns." }, { ...tx("key2", "Key column in the other files", ""), when: { key: "mode", is: ["join"] }, help: "Leave blank if it has the same name as the first." }, { ...sel("kind", "Keep", [["left", "Every row of the first file"], ["inner", "Only rows that match"], ["full", "Rows of every file"]]), when: { key: "mode", is: ["join"] } }, { ...tog("fuzzy", "Fuzzy match (Ltd = Limited, small typos)", true), when: { key: "mode", is: ["join"] } }, { ...tog("all", "Repeat the row for each match (not just the first)"), when: { key: "mode", is: ["join"] } }, sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
+  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("mode", "Combine", [["stack", "Stack the rows"], ["join", "Join on a key column"]]), { ...sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), when: { key: "mode", is: ["stack"] } }, { ...tog("src", "Add a column with the file name"), when: { key: "mode", is: ["stack"] } }, { ...tog("dupes", "Drop duplicate rows"), when: { key: "mode", is: ["stack"] } }, { ...tx("key", "Key column in the first file", ""), when: { key: "mode", is: ["join"] }, help: "Its name, or its number counting from 1. The first file is kept; the others add their columns." }, { ...tx("key2", "Key column in the other files", ""), when: { key: "mode", is: ["join"] }, help: "Leave blank if it has the same name as the first." }, { ...sel("kind", "Keep", [["left", "Every row of the first file"], ["inner", "Only rows that match"], ["full", "Rows of every file"]]), when: { key: "mode", is: ["join"] } }, { ...sel("keyMatch", "Key matching", [["exact", "Exact keys"], ["normalized", "Ignore case, accents and punctuation"], ["fuzzy", "Match by similarity"]]), when: { key: "mode", is: ["join"] } }, { ...rg("confidence", "Minimum similarity", 84, 50, 100, 1, "%"), when: { key: "keyMatch", is: ["fuzzy"] } }, { ...sel("duplicates", "When several rows match", [["review", "Pause and show conflicts"], ["first", "Use the first match"], ["all", "Keep all matches"]]), when: { key: "mode", is: ["join"] } }, sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
     if (files.length < 2) return { error: km("Add two or more CSV files.") };
     const ts = await Promise.all(files.map(async (f) => table(await f.text())));
     if (o.mode === "join") return joinFiles(files, ts, o);
@@ -461,7 +478,7 @@ const TSV_SAMPLE = "name\tcity\nAda\tLondon\nLin\tOslo, Norway";
 export function sniff(text: string): string {
   const t = text.trim(), first = t.split(/\r?\n/, 1)[0] ?? "";
   // One JSON value a line (JSON Lines), when the whole isn't JSON.
-  if (t.startsWith("{") && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
+  if (/^[{[]/.test(t) && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
   if (/^[[{]/.test(t)) return "json";
   if (/^<(!doctype html|html|table|body|div)\b/i.test(t) || (t.startsWith("<") && /<table[\s>]/i.test(t))) return "html";
   if (t.startsWith("<")) return "xml";
@@ -580,6 +597,7 @@ const convData: KitTool = c({
     { ...tx("sheetName", "Sheet name", "Sheet1"), ...on("to", ["xlsx"]) } as Opt,
     { ...tog("bold", "Bold header and freeze it", true), ...on("to", ["xlsx"]) } as Opt,
     { ...tx("root", "Root element", "root"), ...on("to", ["xml"]) } as Opt,
+    { ...tx("jsonlPath", "Array path (optional)", "", "For example: /data/rows"), ...on("to", ["ndjson"]), help: "Leave blank to write each item in a top-level array as a line, or a whole object as one line. To export a nested array instead, enter its path." } as Opt,
     { ...tx("table", "Table", "people"), ...on("to", ["sql"]) } as Opt,
     { ...tog("create", "Add CREATE TABLE", true), ...on("to", ["sql"]) } as Opt,
     { ...tog("batch", "One multi-row INSERT", true), ...on("to", ["sql"]) } as Opt,
@@ -602,7 +620,7 @@ const convData: KitTool = c({
     }
     if (from === "ndjson") {
       const items: unknown[] = [];
-      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: String((e as Error).message) }) }; } }
+      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: jsonProblem(e, l) ?? String((e as Error).message) }) }; } }
       text = JSON.stringify(items); from = "json";
     }
     // Rows straight to a Markdown or HTML table.
@@ -638,8 +656,17 @@ const convData: KitTool = c({
     if (to === "toml" || to === "ndjson") {
       let v: unknown; try { v = JSON.parse(text); } catch (e) { return { error: jsonProblem(e, text) ?? String(e) }; }
       if (to === "toml") return { text: toToml(v), lang: "toml", name: "data.toml" };
-      const list = listIn(v);
-      return { text: `${(Array.isArray(list) ? list : [list]).map((x) => JSON.stringify(x)).join("\n")}\n`, lang: "json", name: "data.jsonl" };
+      const path = String(o.jsonlPath ?? "").trim();
+      if (path) {
+        if (!path.startsWith("/") || /~(?![01])/.test(path)) return { error: km("Use an array path starting with /, for example /data/rows.") };
+        for (const segment of path.slice(1).split("/")) {
+          const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+          v = v && typeof v === "object" && Object.hasOwn(v, key) ? (v as Record<string, unknown>)[key] : undefined;
+        }
+        if (!Array.isArray(v)) return { error: km("No array was found at {path}. Check the path or leave it blank to keep the whole object.", { path }) };
+      }
+      const rows = Array.isArray(v) ? v : [v];
+      return { text: rows.length ? `${rows.map((x) => JSON.stringify(x)).join("\n")}\n` : "", lang: "ndjson", name: "data.jsonl" };
     }
     const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
     if (to === "md" || to === "html") {
@@ -677,5 +704,6 @@ DATA_TOOLS.push(
   { ...pairOf(convData, "csv-to-markdown-table", "CSV to Markdown Table", "Turn CSV, TSV or spreadsheet rows into a Markdown table for READMEs, docs and chats", { from: "csv", to: "md" }, "csv to markdown table convert") },
   { ...pairOf(convData, "csv-to-html-table", "CSV to HTML Table", "Turn CSV rows into a clean HTML <table> with a header row", { from: "csv", to: "html" }, "csv to html table convert") },
   { ...pairOf(convData, "html-table-to-csv", "HTML Table to CSV", "Paste a web page or an HTML <table> and get its rows as CSV, JSON or Excel", { from: "html", to: "csv" }, "html table to csv scrape convert"), sample: "<table>\n  <tr><th>name</th><th>city</th></tr>\n  <tr><td>Ada</td><td>London</td></tr>\n  <tr><td>Lin</td><td>Oslo</td></tr>\n</table>" },
+  { ...pairOf(convData, "json-to-ndjson", "JSON to JSON Lines", "Write JSON values one per line, from a top-level array or a nested array you select", { from: "json", to: "ndjson" }, "json to ndjson jsonl json lines convert"), sample: '[{"name":"Ada","city":"London"},{"name":"Lin","city":"Oslo"}]' },
   { ...pairOf(convData, "ndjson-to-json", "JSON Lines to JSON", "Turn JSON Lines (NDJSON, .jsonl: one JSON value a line) into one JSON list, CSV or Excel", { from: "ndjson", to: "json" }, "ndjson jsonl json lines to json convert"), sample: '{"name":"Ada","city":"London"}\n{"name":"Lin","city":"Oslo"}' },
 );

@@ -1,6 +1,7 @@
 // Turns pdf.js text items into lines and paragraphs with sizes and positions.
 // Word, Excel, Markdown, compare, redact and translate all build on this.
 
+import { pdfjs } from "./common";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { TextItem } from "pdfjs-dist/types/src/display/api";
 
@@ -110,7 +111,7 @@ type Placed = {
 type View = ReturnType<PDFPageProxy["getViewport"]>;
 
 async function placedGlyphs(page: PDFPageProxy): Promise<Placed[]> {
-  const { OPS } = await import("pdfjs-dist");
+  const { OPS } = await pdfjs();
   const list = await page.getOperatorList();
   // A font can reach commonObjs after the operator list does (WebKit, loading
   // a standard font such as Helvetica-Bold): wait for each one the page sets,

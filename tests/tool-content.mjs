@@ -47,6 +47,7 @@ const context = await browser.newContext();
 await context.route("**/*", (r) => r.abort());
 const tab = await context.newPage();
 const visible = {};
+const editorial = {};
 for (const lang of LANGS) {
   for (const slug of tools) {
     const page = html(lang, slug).replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<noscript\b[\s\S]*?<\/noscript>/g, "");
@@ -56,7 +57,17 @@ for (const lang of LANGS) {
     // never): neither is the page's own words, for the count or the overlap.
     // The questions are closed until tapped (their answers are still on the page, as search
     // engines read accordions): opened here, or innerText leaves the answers out.
-    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side, aside[data-sidebar], [aria-hidden=true]").forEach((a) => a.remove()); document.querySelectorAll("details").forEach((d) => { d.open = true; }); return document.body.innerText; });
+    const text = await tab.evaluate(() => {
+      document.querySelectorAll("aside.tp-side, aside[data-sidebar], [aria-hidden=true]").forEach((a) => a.remove());
+      document.querySelectorAll("details").forEach((d) => { d.open = true; });
+      // Compare the instructions, privacy guidance, and FAQ, together with
+      // this tool's heading. Recommendations and the workspace belong in
+      // the visible page checks, but aren't the page's explanatory copy.
+      const parts = [...document.querySelectorAll(".tk-tool .tp-title, .tk-tool .tk-lede, .tk-tool .tk-below")];
+      return { page: document.body.innerText, editorial: parts.map((part) => part.innerText.trim()).join("\n") };
+    });
+    visible[`${lang}/${slug}`] = text.page;
+    editorial[`${lang}/${slug}`] = text.editorial;
   }
 }
 await browser.close();
@@ -162,8 +173,10 @@ const shingles = (text) => {
   for (let i = 0; i + 5 <= w.length; i++) set.add(w.slice(i, i + 5).join(" "));
   return set;
 };
-await test("no two English tool pages share half their text", () => {
-  const sets = tools.map((s) => [s, shingles(visible[`en/${s}`])]);
+await test("no two English tool guides share half their editorial text", () => {
+  const thin = tools.filter((s) => words(editorial[`en/${s}`]).length < 150);
+  ok(!thin.length, `missing or incomplete tool guide: ${thin.join(", ")}`);
+  const sets = tools.map((s) => [s, shingles(editorial[`en/${s}`])]);
   let worst = { score: 0 };
   const over = [];
   for (let i = 0; i < sets.length; i++)

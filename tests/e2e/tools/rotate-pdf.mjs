@@ -18,6 +18,7 @@ const spec = {
       },
     },
     "180°": { set: (h) => h.select("angle", "180"), check: turned(180) },
+    "270°": { set: (h) => h.select("angle", "270"), check: turned(270) },
     // No overall turn; the odd pages turned twice (upside-down duplex scans), the even ones once.
     "odd and even buttons": {
       set: async (h) => {

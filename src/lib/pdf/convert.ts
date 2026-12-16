@@ -47,80 +47,114 @@ export async function imagesToPdf(
   // `perPage`: pictures on each page, in a grid inside the margins, the margin also between them (not with "fit").
   o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean; fit?: string; perPage?: number },
   progress?: Progress,
+  batch: { filter?: string; signal?: AbortSignal; track?: (index: number, state: "work" | "done" | "fail") => void } = {},
 ): Promise<Output[]> {
+  const { filter, signal, track } = batch;
+  const skipped: Skipped[] = [];
+  let firstError: PdfError | undefined;
   const perPage = o.pageSize === "fit" ? 1 : Math.max(1, Math.min(9, Math.round(o.perPage || 1)));
   const make = async (subset: number[]) => {
     const doc = await PDFDocument.create();
     // The page being filled, and the next free cell on it.
     let sheet: { page: PDFPage; cells: { x: number; y: number; w: number; h: number }[]; next: number } | null = null;
+    const used: number[] = [];
     for (const i of subset) {
-      await forFile(files[i], async () => {
-        for await (const img of pdfImages(files[i])) {
-          const embedded = img.kind === "png" ? await doc.embedPng(img.bytes) : await doc.embedJpg(img.bytes);
-          if (!sheet || sheet.next >= sheet.cells.length) {
-            let pw: number, ph: number;
-            if (o.pageSize === "fit") {
-              [pw, ph] = img.points;
-              // A tiny image (an icon, a 1-pixel line) is scaled up to a page readers accept.
-              const small = Math.min(pw, ph) / MIN_PAGE;
-              if (small < 1) [pw, ph] = [pw / small, ph / small];
-            } else if (o.pageSize === "custom") {
-              // Exactly as entered: the orientation choice doesn't apply.
-              [pw, ph] = [o.width || SIZES.a4[0], o.height || SIZES.a4[1]].map((v) => Math.min(Math.max(v, 10), MAX_PAGE / MM) * MM);
-            } else {
-              const [w, h] = (SIZES[o.pageSize as keyof typeof SIZES] ?? SIZES.a4).map((v) => v * MM);
-              // Several to a page: "auto" keeps the page upright.
-              const landscape = o.orientation === "landscape" || (o.orientation === "auto" && perPage === 1 && img.width > img.height);
-              [pw, ph] = landscape ? [h, w] : [w, h];
+      signal?.throwIfAborted();
+      const file = files[i] as Blob & { name?: string };
+      const name = file.name || names[i];
+      track?.(i, "work");
+      let drew = false;
+      try {
+        await forFile(file, async () => {
+          const source = filter === undefined || filter === "color" ? file : await scanFilter(file, filter);
+          signal?.throwIfAborted();
+          for await (const img of pdfImages(source)) {
+            signal?.throwIfAborted();
+            const embedded = img.kind === "png" ? await doc.embedPng(img.bytes) : await doc.embedJpg(img.bytes);
+            signal?.throwIfAborted();
+            if (!sheet || sheet.next >= sheet.cells.length) {
+              let pw: number, ph: number;
+              if (o.pageSize === "fit") {
+                [pw, ph] = img.points;
+                // A tiny image (an icon, a 1-pixel line) is scaled up to a page readers accept.
+                const small = Math.min(pw, ph) / MIN_PAGE;
+                if (small < 1) [pw, ph] = [pw / small, ph / small];
+              } else if (o.pageSize === "custom") {
+                // Exactly as entered: the orientation choice doesn't apply.
+                [pw, ph] = [o.width || SIZES.a4[0], o.height || SIZES.a4[1]].map((v) => Math.min(Math.max(v, 10), MAX_PAGE / MM) * MM);
+              } else {
+                const [w, h] = (SIZES[o.pageSize as keyof typeof SIZES] ?? SIZES.a4).map((v) => v * MM);
+                // Several to a page: "auto" keeps the page upright.
+                const landscape = o.orientation === "landscape" || (o.orientation === "auto" && perPage === 1 && img.width > img.height);
+                [pw, ph] = landscape ? [h, w] : [w, h];
+              }
+              const margin = o.pageSize === "fit" ? 0 : Math.max(0, Math.min((o.margin || 0) * MM, Math.min(pw, ph) / 2 - 1));
+              // A huge image at 96 DPI would make a page readers refuse.
+              const big = Math.max(pw, ph) / MAX_PAGE;
+              if (big > 1) [pw, ph] = [pw / big, ph / big];
+              // Only an image over 4800 times longer than wide gets here: its page
+              // is widened, and the image keeps its shape in the middle.
+              [pw, ph] = [Math.max(pw, MIN_PAGE), Math.max(ph, MIN_PAGE)];
+              const page = doc.addPage([pw, ph]);
+              const [cols, rows] = cellsFor(perPage, pw > ph);
+              const cw = (pw - margin * (cols + 1)) / cols;
+              const chh = (ph - margin * (rows + 1)) / rows;
+              // Left to right, top to bottom.
+              const cells = Array.from({ length: cols * rows }, (_, k) => ({ x: margin + (k % cols) * (cw + margin), y: ph - margin - (Math.floor(k / cols) + 1) * chh - Math.floor(k / cols) * margin, w: cw, h: chh }));
+              sheet = { page, cells, next: 0 };
             }
-            const margin = o.pageSize === "fit" ? 0 : Math.max(0, Math.min((o.margin || 0) * MM, Math.min(pw, ph) / 2 - 1));
-            // A huge image at 96 DPI would make a page readers refuse.
-            const big = Math.max(pw, ph) / MAX_PAGE;
-            if (big > 1) [pw, ph] = [pw / big, ph / big];
-            // Only an image over 4800 times longer than wide gets here: its page
-            // is widened, and the image keeps its shape in the middle.
-            [pw, ph] = [Math.max(pw, MIN_PAGE), Math.max(ph, MIN_PAGE)];
-            const page = doc.addPage([pw, ph]);
-            const [cols, rows] = cellsFor(perPage, pw > ph);
-            const cw = (pw - margin * (cols + 1)) / cols;
-            const chh = (ph - margin * (rows + 1)) / rows;
-            // Left to right, top to bottom.
-            const cells = Array.from({ length: cols * rows }, (_, k) => ({ x: margin + (k % cols) * (cw + margin), y: ph - margin - (Math.floor(k / cols) + 1) * chh - Math.floor(k / cols) * margin, w: cw, h: chh }));
-            sheet = { page, cells, next: 0 };
+            const { page } = sheet;
+            const cell = sheet.cells[sheet.next++];
+            // A page sized to the image ("fit") is filled either way.
+            const fit = o.pageSize === "fit" ? "contain" : o.fit === "cover" || o.fit === "stretch" ? o.fit : "contain";
+            const scale = (fit === "cover" ? Math.max : Math.min)(cell.w / img.width, cell.h / img.height);
+            const w = fit === "stretch" ? cell.w : img.width * scale;
+            const h = fit === "stretch" ? cell.h : img.height * scale;
+            const x = cell.x + (cell.w - w) / 2;
+            const y = cell.y + (cell.h - h) / 2;
+            // What spills past the margins when filling is cut off there.
+            if (fit === "cover") page.pushOperators(pushGraphicsState(), rectangle(cell.x, cell.y, cell.w, cell.h), clip(), endPath());
+            if (img.orientation === 1) {
+              page.drawImage(embedded, { x, y, width: w, height: h });
+            } else {
+              // Turned in the PDF, so the JPEG is kept byte for byte.
+              const [sw, sh] = img.orientation >= 5 ? [img.height, img.width] : [img.width, img.height];
+              const name = page.node.newXObject("Image", embedded.ref);
+              page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...pdfImageMatrix(img.orientation, sw, sh, x, y, w, h)), drawObject(name), popGraphicsState());
+            }
+            if (fit === "cover") page.pushOperators(popGraphicsState());
+            drew = true;
           }
-          const { page } = sheet;
-          const cell = sheet.cells[sheet.next++];
-          // A page sized to the image ("fit") is filled either way.
-          const fit = o.pageSize === "fit" ? "contain" : o.fit === "cover" || o.fit === "stretch" ? o.fit : "contain";
-          const scale = (fit === "cover" ? Math.max : Math.min)(cell.w / img.width, cell.h / img.height);
-          const w = fit === "stretch" ? cell.w : img.width * scale;
-          const h = fit === "stretch" ? cell.h : img.height * scale;
-          const x = cell.x + (cell.w - w) / 2;
-          const y = cell.y + (cell.h - h) / 2;
-          // What spills past the margins when filling is cut off there.
-          if (fit === "cover") page.pushOperators(pushGraphicsState(), rectangle(cell.x, cell.y, cell.w, cell.h), clip(), endPath());
-          if (img.orientation === 1) {
-            page.drawImage(embedded, { x, y, width: w, height: h });
-          } else {
-            // Turned in the PDF, so the JPEG is kept byte for byte.
-            const [sw, sh] = img.orientation >= 5 ? [img.height, img.width] : [img.width, img.height];
-            const name = page.node.newXObject("Image", embedded.ref);
-            page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...pdfImageMatrix(img.orientation, sw, sh, x, y, w, h)), drawObject(name), popGraphicsState());
-          }
-          if (fit === "cover") page.pushOperators(popGraphicsState());
-        }
-      });
+          if (!drew) throw new PdfError("no_images", name);
+        });
+        signal?.throwIfAborted();
+        track?.(i, "done");
+      } catch (error) {
+        signal?.throwIfAborted();
+        const typed = toPdfError(error, name);
+        firstError ??= typed;
+        skipped.push({ file: name, code: typed.code });
+        track?.(i, "fail");
+      }
+      // A late frame failure does not displace any successfully drawn frames.
+      if (drew) used.push(i);
       progress?.(i + 1, files.length);
     }
-    return pdfBlob(await doc.save({ useObjectStreams: true }));
+    signal?.throwIfAborted();
+    if (!used.length) return undefined;
+    const blob = pdfBlob(await doc.save({ useObjectStreams: true }));
+    signal?.throwIfAborted();
+    return { name: `${baseName(names[used[0]])}${used.length > 1 ? "-and-more" : ""}.pdf`, blob };
   };
   const all = files.map((_, i) => i);
-  if (o.separate) {
-    const out: Output[] = [];
-    for (const i of all) out.push({ name: `${baseName(names[i])}.pdf`, blob: await make([i]) });
-    return out;
+  const out: Output[] = [];
+  for (const subset of (o.separate ? all.map((i) => [i]) : [all])) {
+    const result = await make(subset);
+    if (result) out.push(result);
   }
-  return [{ name: `${baseName(names[0])}${files.length > 1 ? "-and-more" : ""}.pdf`, blob: await make(all) }];
+  if (!out.length) throw firstError ?? new PdfError("no_images");
+  if (skipped.length) out[0] = { ...out[0], skipped };
+  return out;
 }
 
 // ── Scan filters (document / greyscale / colour)
@@ -342,7 +376,16 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
   }
   const seen = new Set<string>();
   const out: Output[] = [];
-  let n = 0;
+  // Raw image bytes do not include the soft mask or decode parameters.
+  // Compare the exported asset after decoding, so distinct alpha is preserved.
+  async function emit(bytes: Uint8Array, ext: "jpg" | "png") {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+    const key = `${ext}:${digest.join(",")}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const type = ext === "jpg" ? "image/jpeg" : "image/png";
+    out.push({ name: `${baseName(file.name)}-image-${out.length + 1}.${ext}`, blob: new Blob([bytes as BlobPart], { type }) });
+  }
   for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
     signal?.throwIfAborted();
     if (!(obj instanceof PDFRawStream) || masks.has(ref.toString())) continue;
@@ -350,14 +393,10 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
     if (d.get(PDFName.of("Subtype")) !== PDFName.of("Image") || d.lookup(PDFName.of("ImageMask"))) continue;
     const w = num(d, "Width"), h = num(d, "Height");
     if (!w || !h || w * h < minSide * minSide) continue; // icons and spacer pixels
-    // The same picture stored twice (pasted on several pages) comes out once.
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", obj.contents as BufferSource))).join(",");
-    if (seen.has(hash)) continue;
-    seen.add(hash);
     const smask = d.lookup(PDFName.of("SMask"));
     const filters = filterNames(d);
     if (filters.length === 1 && filters[0] === "/DCTDecode" && !(smask instanceof PDFRawStream)) {
-      out.push({ name: `${baseName(file.name)}-image-${++n}.jpg`, blob: new Blob([obj.contents as BlobPart], { type: "image/jpeg" }) });
+      await emit(obj.contents, "jpg");
       continue;
     }
     const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace")));
@@ -377,7 +416,7 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
     }
     if (px.ch === 4) px = cmykToRgb(px);
     const png = encodePng(px as Pixels & { ch: 1 | 3 }, alpha);
-    out.push({ name: `${baseName(file.name)}-image-${++n}.png`, blob: new Blob([png as BlobPart], { type: "image/png" }) });
+    await emit(png, "png");
   }
   if (!out.length) throw new PdfError("no_images", file.name);
   return out;

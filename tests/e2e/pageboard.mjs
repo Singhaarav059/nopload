@@ -121,12 +121,26 @@ await suite(async ({ browser, test }) => {
 
   // A page swiped sideways: in Rotate it turns that way; in Remove pages it's thrown out.
   const swipeCard = async (n, by) => {
-    const b = await cards.nth(n).getByRole("button").first().boundingBox();
+    const thumb = cards.nth(n).locator("button.page-swipe");
+    // A bounding box alone is not enough: the thumbnail may be mid-layout
+    // or under the app header. Use Playwright's actionable hover as the
+    // gesture's starting point, then send the real pointer move and release.
+    await thumb.hover();
+    const b = await thumb.boundingBox();
+    if (!b) throw new Error(`Swipe thumbnail ${n + 1} is not visible`);
     const y = b.y + b.height / 2, x = b.x + b.width / 2;
     await page.mouse.move(x, y);
+    if (!(await thumb.evaluate((el, pos) => el.contains(document.elementFromPoint(pos.x, pos.y)), { x, y }))) {
+      throw new Error(`Swipe point for thumbnail ${n + 1} is covered`);
+    }
     await page.mouse.down();
-    await page.mouse.move(x + by, y + 4, { steps: 8 });
-    await page.mouse.up();
+    try {
+      // Intermediate motion can be coalesced by the browser. The cases below
+      // check the actual turn/selection and the exported PDF after release.
+      await page.mouse.move(x + by, y + 4, { steps: 8 });
+    } finally {
+      await page.mouse.up();
+    }
     // Let it spring back into place before the next swipe measures it.
     await page.waitForTimeout(600);
   };
@@ -136,6 +150,10 @@ await suite(async ({ browser, test }) => {
     await page.getByLabel(t["opt.angle"], { exact: true }).selectOption("0");
     await swipeCard(0, 120);
     await swipeCard(2, -120);
+    await page.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll("main button.page-swipe img")];
+      return imgs[0]?.style.transform.includes("rotate(90deg)") && imgs[2]?.style.transform.includes("rotate(270deg)");
+    }, null, { timeout: 5000 });
     const got = await angles(await download(t["tool.rotate.action"]));
     expect("angles", got, [90, 0, 270, 0]);
     return JSON.stringify(got);
@@ -143,10 +161,15 @@ await suite(async ({ browser, test }) => {
 
   await test("Remove pages: pages swiped sideways are thrown out; swiped again, one comes back", async () => {
     await ready("remove-pages", [seven], 7);
+    const pressed = (n, yes) => cards.nth(n).locator(`button.page-swipe[aria-pressed="${yes}"]`).waitFor();
     await swipeCard(1, 140);
+    await pressed(1, true);
     await swipeCard(3, -140);
+    await pressed(3, true);
     await swipeCard(5, 140);
+    await pressed(5, true);
     await swipeCard(5, 140);
+    await pressed(5, false);
     await page.getByText(t["ws.selected"].replace("{n}", "2"), { exact: true }).waitFor({ timeout: 5000 });
     expect("pages", await widths(await download(t["tool.remove.action"])), [400, 402, 404, 405, 406]);
     return "2 removed";

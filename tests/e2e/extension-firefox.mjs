@@ -10,7 +10,7 @@
 // installs the add-on as a temporary one. Browser menus can't be clicked from
 // a test, so it calls the menu's handler in the add-on's background page,
 // reached from the add-on's own open.html. Firefox runs with
-// --remote-allow-system-access only so the test can open that page.
+// system access only so the test can install the temporary add-on and open that page.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,7 +40,13 @@ writeFileSync(join(profile, "user.js"), Object.entries(prefs).map(([k, v]) => `u
 // keeps it in the temporary folder.
 for (const d of ["data", "local"]) mkdirSync(join(temp, d));
 const proc = spawn(firefox, ["-headless", "-no-remote", "-profile", profile, "--remote-debugging-port=0", "--remote-allow-system-access"], {
-  env: { ...process.env, MOZ_APP_DATA: join(temp, "data"), MOZ_LOCAL_APP_DATA: join(temp, "local") },
+  env: {
+    ...process.env,
+    // Recent release builds require an explicit opt-in on the isolated test process.
+    MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1",
+    MOZ_APP_DATA: join(temp, "data"),
+    MOZ_LOCAL_APP_DATA: join(temp, "local"),
+  },
   stdio: ["ignore", "ignore", "pipe"],
 });
 onCleanup(() => proc.kill());

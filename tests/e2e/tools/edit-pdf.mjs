@@ -7,8 +7,8 @@ import { inspect, must } from "./lib.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "tools-edit-pdf-"));
 // the editor open on its first page, its text boxes in place and the page settled under the header
-async function ready(h) {
-  await h.page.locator(".pe2-page[data-ready] [data-content=text]").first().waitFor({ timeout: 30000 });
+async function ready(h, drawing = false) {
+  await h.page.locator(drawing ? ".pe2-page[data-ready]" : ".pe2-page[data-ready] [data-content=text]").first().waitFor({ timeout: 30000 });
   await h.page.waitForFunction(() => { const t = Math.round(document.querySelector(".pe2").getBoundingClientRect().top) + ":" + scrollY; const s = window.__pe2Top === t; window.__pe2Top = t; return s; }, null, { polling: 250, timeout: 10000 });
   const page = await h.page.locator(".pe2-page").first().boundingBox();
   const view = await h.page.locator(".pe2-scroll").boundingBox();
@@ -29,8 +29,13 @@ const spec = {
   variants: {
     rectangle: {
       run: async (h) => {
-        const at = await ready(h);
-        await h.page.locator(".pe2-tool[data-tool=rect]").click();
+        const more = h.page.locator(".pe2-more");
+        await more.waitFor();
+        if (await more.getAttribute("aria-expanded") === "false") await more.click();
+        const rect = h.page.locator(".pe2-tool[data-tool=rect]");
+        await rect.click();
+        await rect.and(h.page.locator('[aria-pressed="true"]')).waitFor();
+        const at = await ready(h, true);
         const [x0, y0] = at(0.2, 0.2), [x1, y1] = at(0.6, 0.35);
         await h.page.mouse.move(x0, y0);
         await h.page.mouse.down();

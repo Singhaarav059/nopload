@@ -46,7 +46,9 @@ function finish(fill = () => {}) {
 await test("writes _headers and .nojekyll, and leaves Next's 404.html alone", () => {
   const { out, status, log } = finish();
   eq(status, 0, `exit status (${log.trim()})`);
-  eq(/Cross-Origin-Embedder-Policy: require-corp/.test(readFileSync(join(out, "_headers"), "utf8")), true, "COEP in _headers");
+  const headers = readFileSync(join(out, "_headers"), "utf8");
+  eq(/Cross-Origin-Embedder-Policy: require-corp/.test(headers), true, "COEP in _headers");
+  eq(/^\/sw\.js\n[ \t]+Cache-Control: no-cache$/m.test(headers), true, "service worker must revalidate");
   // Untouched but for the policy's <meta> copy (tested below).
   eq(readFileSync(join(out, "404.html"), "utf8").replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ""), "<!doctype html><title>Not found</title>", "404.html untouched");
   eq(existsSync(join(out, ".nojekyll")), true, ".nojekyll");
@@ -79,7 +81,7 @@ await test("fails on a file over 24 MiB", () => {
   eq(/vendor\/model\.bin is 26\.0 MiB/.test(log), true, `names the file (${log.trim().split("\n").at(-1)})`);
 });
 
-await test("fails on more than 18,000 files", () => {
+await test("fails on more than 18,600 files", () => {
   const { status, log } = finish((out) => {
     for (let d = 0; d < 19; d++) {
       mkdirSync(join(out, `p${d}`));
@@ -87,7 +89,7 @@ await test("fails on more than 18,000 files", () => {
     }
   });
   eq(status, 1, "exit status");
-  eq(/1900\d files; keep it under 18000/.test(log), true, `says why (${log.trim().split("\n").at(-1)})`);
+  eq(/1900\d files; keep it under 18600/.test(log), true, `says why (${log.trim().split("\n").at(-1)})`);
 });
 
 await test("sends the Content-Security-Policy, and puts a <meta> copy first in every page's <head>", () => {

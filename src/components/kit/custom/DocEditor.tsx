@@ -491,6 +491,9 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
       </div>
       <EdBar label={t("Formatting")}>
         {btn(false, <Undo2 size={15} />, t("Undo"), () => history(-1), "Ctrl+Z")}{btn(false, <Redo2 size={15} />, t("Redo"), () => history(1), "Ctrl+Y")}{sep("s0")}
+        <button type="button" className="pill h-8 shrink-0 gap-1.5 px-2 text-[13px]" onClick={() => toggle("page")} aria-pressed={pop === "page"} aria-label={paper.land ? t("Page setup: {paper}, landscape", { paper: paperName }) : t("Page setup: {paper}", { paper: paperName })} title={t("Paper, margins, header, footer and page numbers")}>
+          <PanelTop size={14} /><span>{t("Page setup")}</span><span aria-hidden="true" className="hidden text-muted lg:inline">{paperName}{paper.land ? " ⟷" : ""}</span>
+        </button>{sep("s-page")}
         {sel(t("Style"), state.block, STYLES, style)}
         {sel(t("Font"), state.font, FONTS, (v) => exec("fontName", v), "w-36")}
         {sel(t("Size"), String(state.size), SIZES.map((s) => [String(s), String(s)]), (v) => fontSize(+v), "w-16")}{sep("s1")}
@@ -512,7 +515,6 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         {btn(false, <Minus size={15} />, t("Horizontal line"), () => exec("insertHorizontalRule"))}
         {btn(false, <Scissors size={15} />, t("Page break"), () => insertHtml('<hr class="page-break"><p><br></p>'))}{sep("s5")}
         {btn(pop === "find", <Search size={15} />, t("Find and replace"), () => toggle("find"), "Ctrl+F")}
-        <button type="button" className="pill h-8 shrink-0 gap-1 px-2 text-[13px]" onClick={() => toggle("page")} aria-pressed={pop === "page"} aria-label={paper.land ? t("Page setup: {paper}, landscape", { paper: paperName }) : t("Page setup: {paper}", { paper: paperName })} title={t("Paper, margins, header, footer and page numbers")}><PanelTop size={14} />{paperName}{paper.land ? " ⟷" : ""}</button>
       </EdBar>
       <div className="ed-main">
         <div ref={scroller} className="ed-work ed-scroll doc-desk rounded-[16px] p-3" onScroll={() => { if (img) placeImg(); }}

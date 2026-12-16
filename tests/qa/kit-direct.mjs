@@ -1,6 +1,6 @@
 // Every kit tool's run() in real browsers, with realistic input and edge cases.
 //
-//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--quick | --oracles]
+//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--case <variant regex>] [--shard <index>/<count>] [--recycle <tools per browser context>] [--quick | --oracles]
 //
 // The kit (src/lib/kit) is bundled with tests/qa/lib/inpage.ts and loaded into
 // a blank page on the static server's origin (so /vendor files load as on the
@@ -13,7 +13,7 @@
 // NaN/undefined/[object …] text. Specific known answers live in kit-oracles.mjs.
 //
 // Results: tests/qa/.results/kit-direct-<browser>.json, and a triage summary
-// printed at the end. Exit code is non-zero when a default run fails or hangs.
+// printed at the end. Defaults, oracles, egress and any crash/hang are failures.
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, save, root } from "./lib/common.mjs";
@@ -29,9 +29,16 @@ const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json
 // WebKit on Linux (Playwright) has no video MediaRecorder; the tools say so.
 const NO_RECORDER = /can't record video \(MediaRecorder\)/;
 const only = arg("only") ? new RegExp(arg("only")) : null;
+const caseFilter = arg("case") ? new RegExp(arg("case"), "i") : null;
+const shard = arg("shard", "1/1");
+const [part, total] = shard.split("/").map(Number);
+if (!/^\d+\/\d+$/.test(shard) || part < 1 || total < 1 || part > total || total > 128) throw new Error("Use --shard <index>/<count>, starting at 1.");
+
 // A targeted run (--only) writes its own file, so it never replaces a full run's.
-const suffix = only ? "-only" : arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "";
+const suffix = (only ? "-only" : arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "") + (total > 1 ? `-${part}-of-${total}` : "") + (caseFilter ? "-case" : "");
 const family = arg("family") ? new RegExp(`^(${arg("family")})$`) : null; // e.g. --family media|images
+const recycle = Number(arg("recycle", "25"));
+if (!Number.isSafeInteger(recycle) || recycle < 1) throw new Error("Use a positive --recycle count.");
 const quick = process.argv.includes("--quick");
 const oraclesOnly = process.argv.includes("--oracles"); // defaults + known answers only
 const made = await makeFixtures();
@@ -142,7 +149,7 @@ async function main() {
   const summary = {};
   let fatal = 0;
   for (const engine of engines()) {
-    const browser = await launch(engine);
+    let browser = await launch(engine);
     let ctx, page;
     const fresh = async () => {
       if (ctx) await ctx.close().catch(() => {});
@@ -164,29 +171,41 @@ async function main() {
       await page.addScriptTag({ content: code });
       await page.waitForFunction(() => !!window.QA);
     };
-    await fresh();
-    const meta = (await page.evaluate(() => window.QA.meta)).filter((t) => (!only || only.test(t.slug)) && (!family || family.test(t.family)));
+    const reset = async () => {
+      try { await fresh(); }
+      catch {
+        await browser.close().catch(() => {});
+        browser = await launch(engine);
+        ctx = null;
+        await fresh();
+      }
+    };
+    await reset();
+    const meta = (await page.evaluate(() => window.QA.meta))
+      .filter((t) => (!only || only.test(t.slug)) && (!family || family.test(t.family)))
+      .filter((_, index) => index % total === part - 1);
     const runs = [];
+    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : "") + suffix;
+    const checkpoint = () => save(`kit-direct-${engine}${tag}-partial.json`, runs);
     let i = 0;
     for (const t of meta) {
       i++;
       if (t.custom) { runs.push({ slug: t.slug, family: t.family, variant: "-", status: "custom", detail: `custom screen "${t.custom}" (kit-custom.mjs)` }); continue; }
-      const vs = variants(t);
+      const vs = variants(t).filter((v) => !caseFilter || caseFilter.test(v.name));
       for (const v of vs) {
         const media = /audio|video|gif|frames|sprite/.test(t.accept ?? "") || /video|audio|gif/.test(t.slug);
         const limit = v.perf ? 60000 : media ? 45000 : 15000;
         ctx.foreign = [];
         const t0 = Date.now();
-        let r;
+        let r, timer;
         try {
           r = await Promise.race([
             page.evaluate(([s, spec]) => window.QA.run(s, spec), [t.slug, v.spec]),
-            new Promise((_, rej) => setTimeout(() => rej(new Error("HANG")), limit)),
+            new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("HANG")), limit); }),
           ]);
         } catch (e) {
           r = { status: /HANG/.test(e.message) ? "hang" : "crash", error: e.message.split("\n")[0].slice(0, 200), ms: Date.now() - t0 };
-          await fresh();
-        }
+        } finally { clearTimeout(timer); }
         const rec = { slug: t.slug, family: t.family, input: t.input, variant: v.name, kind: v.kind, ...r };
         if (ctx.foreign.length) rec.foreign = [...new Set(ctx.foreign)].slice(0, 5);
         if (v.oracle) {
@@ -209,11 +228,15 @@ async function main() {
         else rec.verdict = r.flags?.length ? "warn" : "pass";
         if (v.perf && r.ms > 10000) rec.slow = true;
         runs.push(rec);
+        if (r.status === "crash" || r.status === "hang") { checkpoint(); await reset(); }
       }
-      if (i % 25 === 0) { process.stdout.write(`${engine}: ${i}/${meta.length} tools, ${runs.length} runs\r`); save(`kit-direct-${engine}${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}-partial.json`, runs); }
+      if (i % recycle === 0) {
+        process.stdout.write(`${engine}: ${i}/${meta.length} tools, ${runs.length} runs\r`);
+        checkpoint();
+        if (i < meta.length) await reset();
+      }
     }
     await browser.close();
-    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : "") + suffix;
     save(`kit-direct-${engine}${tag}.json`, runs);
     // Triage summary.
     const by = (f) => runs.filter(f);
@@ -234,7 +257,7 @@ async function main() {
     for (const r of by((r) => r.kind === "oracle" && r.verdict !== "pass")) console.log(`ORACLE FAIL  ${r.slug} ${r.variant}: ${r.oracle}`.slice(0, 300));
     for (const r of by((r) => r.status === "hang" || r.status === "crash")) console.log(`HANG/CRASH  ${r.slug} [${r.variant}] ${r.error}`);
     for (const r of by((r) => r.foreign)) console.log(`EGRESS  ${r.slug} [${r.variant}] ${r.foreign.join(" ")}`);
-    fatal += by((r) => (r.kind === "default" || r.kind === "oracle") && r.verdict === "fail").length;
+    fatal += by((r) => r.verdict === "fail").length + (runs.some((r) => r.status !== "custom") ? 0 : 1);
     save(`kit-direct-${engine}${tag}-tools.json`, toolVerdict);
   }
   save(`kit-direct-summary${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}.json`, summary);

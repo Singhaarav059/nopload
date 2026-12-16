@@ -3,7 +3,9 @@ import { km } from "./msg";
 import { qrSvg, qrArtSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
+import { addCalendar, calendarAge, calendarDate, civilDays, isoWeekOf, isWorkingDay, workingDays } from "./lib/add-calendar";
 import { chart } from "./lib/chart";
+import { resolveWallTime } from "./lib/wall-time";
 
 const u = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
   ({ family: "utilities", input: "none", live: true, ...x });
@@ -59,10 +61,6 @@ function schedule(p: number, annual: number, months: number, monthly = false) {
 // ---- dates ----------------------------------------------------------------
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dt = (key: string, label: string, def = today()): Opt => ({ key, label, type: "date", default: def });
-const parseDate = (s: unknown) => { const d = new Date(`${s}T00:00:00`); return isNaN(+d) ? new Date() : d; };
-const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const days = (a: Date, b: Date) => Math.round((+b - +a) / 864e5);
-const isoWeek = (d: Date) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return [t.getUTCFullYear(), Math.ceil(((+t - +y0) / 864e5 + 1) / 7)]; };
 const ZONES = ["UTC", "Asia/Kolkata", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"];
 // "Now" as a datetime-local value on the wall clock of `tz` (this device's zone if none), not UTC.
 const wallNow = (tz?: string) => new Date().toLocaleString("sv-SE", { timeZone: tz, hour12: false }).replace(" ", "T").slice(0, 16);
@@ -349,9 +347,42 @@ export const UTILITY_TOOLS: KitTool[] = [
     const label = o.what === "npr" ? `${n}P${r}` : o.what === "ncr" ? `${n}C${r}` : o.what === "dbl" ? `${n}!!` : `${n}!`;
     return { parts: [{ stats: [[label, f.length > 24 ? sci : f], [km("Digits"), fmt(f.length)], [km("Trailing zeros"), f.length - f.replace(/0+$/, "").length]] }, { text: o.show === "sci" ? sci : f, name: `${label.replace(/!/g, "f")}.txt` }] };
   } }),
-  u({ slug: "exponent-calculator", name: "Exponent Calculator", desc: "Powers and roots, exactly where possible", opts: [nm("b", "Base", 2), nm("e", "Exponent", 10)], run: ({ o }) => { const b = num(o.b), e = num(o.e);
-    // Exact for whole numbers up to about a million digits; the full number follows the figures when it is long.
-    const exact = Number.isInteger(b) && Number.isInteger(e) && e >= 0 && e * Math.log10(Math.max(2, Math.abs(b))) < 1e6 ? (BigInt(b) ** BigInt(e)).toString() : Number.isFinite(b ** e) ? String(b ** e) : km("Too large to write out (about 10^{e})", { e: fmt(e * Math.log10(Math.abs(b)), 0) }); const stats: Out = { stats: [[km("Result"), exact.length > 40 ? km("{start}… ({n} digits)", { start: exact.slice(0, 40), n: exact.length.toLocaleString() }) : exact], [km("{nth} root of {b}", { nth: ord(e), b }), fmt(b ** (1 / e), 10)], [km("Scientific"), Number.isFinite(b ** e) ? (b ** e).toExponential(6) : b > 0 || Number.isInteger(e) ? km("about 10^{e}", { e: fmt(e * Math.log10(Math.abs(b)), 0) }) : km("Not a real number")]] }; return exact.length > 40 ? { parts: [stats, { text: exact, name: "power.txt" }] } : stats; } }),
+  u({
+    slug: "exponent-calculator", name: "Exponent Calculator", desc: "Powers and roots, exactly where possible",
+    opts: [nm("b", "Base", 2), nm("e", "Exponent", 10)],
+    run: ({ o }) => {
+      const b = num(o.b), e = num(o.e), abs = Math.abs(b);
+      const odd = (n: number) => Number.isInteger(n) && Math.abs(n % 2) === 1;
+      const nonreal = km("Not a real number"), div0 = km("Undefined (÷ 0)");
+      const notation = (x: number) => x !== 0 && (Math.abs(x) < 1e-10 || Math.abs(x) >= 1e21) ? x.toExponential(6) : fmt(x, 10);
+      const signedScale = (magnitude: number, neg: boolean) => {
+        if (!Number.isFinite(magnitude)) return km("Outside the range of scientific notation on this device.");
+        const exponent = Math.floor(magnitude);
+        const label = Math.abs(exponent) >= 1e12 ? `10^(${exponent})` :
+          `${Number((10 ** (magnitude - exponent)).toPrecision(7))} × 10^${exponent}`;
+        return `≈ ${neg ? "−" : ""}${label}`;
+      };
+      const rootPower = e === 0 ? NaN : abs ** (1 / e);
+      const root = !e || (!b && e < 0) ? div0 : b < 0 && !odd(e) ? nonreal :
+        (!Number.isFinite(rootPower) || (rootPower === 0 && b !== 0)) ? signedScale(Math.log10(abs) / e, b < 0) :
+        notation(b < 0 ? -rootPower : rootPower);
+      let exact: string | undefined;
+      if (e === 0) exact = "1";
+      else if (b === 0 && e > 0) exact = "0";
+      else if (abs === 1 && (b > 0 || Number.isInteger(e))) exact = b < 0 && odd(e) ? "-1" : "1";
+      else if (Number.isSafeInteger(b) && Number.isSafeInteger(e) && e > 0 && e * Math.log10(abs) < 1e6 && abs > 1) exact = (BigInt(b) ** BigInt(e)).toString();
+      const value = b ** e;
+      const approx = b === 0 && e < 0 ? div0 : b < 0 && !Number.isInteger(e) ? nonreal :
+        !Number.isFinite(value) || (value === 0 && b !== 0) ? signedScale(e * Math.log10(abs), b < 0 && odd(e)) : notation(value);
+      const scientific = Number.isFinite(value) && (value !== 0 || b === 0) ? value.toExponential(6) : approx;
+      const digits = exact?.replace(/^-/, "").length ?? 0;
+      const stats: Out = { stats: [
+        [km("Result"), exact !== undefined ? digits > 40 ? km("{start}… ({n} digits)", { start: exact.slice(0, 40 + (b < 0 && odd(e) ? 1 : 0)), n: digits.toLocaleString() }) : exact : approx],
+        [km("{nth} root of {b}", { nth: ord(e), b }), root], [km("Scientific"), scientific],
+      ] };
+      return exact !== undefined && digits > 40 ? { parts: [stats, { text: exact, name: "power.txt" }] } : stats;
+    },
+  }),
   u({ slug: "logarithm-calculator", name: "Logarithm Calculator", desc: "log base 10, natural log, log base 2 and any base", opts: [nm("x", "x", 1000), nm("b", "Base", 10)], run: ({ o }) => ({ stats: [[`log${o.b}(x)`, fmt(Math.log(num(o.x)) / Math.log(num(o.b)), 10)], ["log10", fmt(Math.log10(num(o.x)), 10)], ["ln", fmt(Math.log(num(o.x)), 10)], ["log2", fmt(Math.log2(num(o.x)), 10)]] }) }),
   u({ slug: "modulo-calculator", name: "Modulo Calculator", desc: "Remainder and quotient (with true mathematical modulo)", opts: [nm("a", "Dividend", 17), nm("b", "Divisor", 5)], run: ({ o }) => { const a = num(o.a), b = num(o.b); if (!b) return { error: km("The divisor can't be 0.") }; const p = 10 ** Math.max(dp(a), dp(b)), A = Math.round(a * p), B = Math.round(b * p); if (!B || !Number.isSafeInteger(A)) return { stats: [["a mod b", ((a % b) + b) % b], [km("Remainder (JS %)"), a % b], [km("Quotient"), Math.trunc(a / b)], [km("Floor division"), Math.floor(a / b)]] }; return { stats: [["a mod b", (((A % B) + B) % B) / p], [km("Remainder (JS %)"), (A % B) / p], [km("Quotient"), Math.trunc(A / B)], [km("Floor division"), Math.floor(A / B)]] }; } }),
   u({ slug: "quadratic-solver", name: "Quadratic Equation Solver", desc: "Roots of ax² + bx + c = 0, real or complex", opts: [nm("a", "a", 1), nm("b", "b", -3), nm("c", "c", 2)], run: ({ o }) => { const a = num(o.a), b = num(o.b), c = num(o.c); if (!a) return { error: km("a can't be 0.") }; const d = b * b - 4 * a * c; const re = -b / (2 * a), im = Math.sqrt(Math.abs(d)) / (2 * a); return { stats: [[km("Discriminant"), fmt(d, 8)], ["x₁", d >= 0 ? fmt(re + im, 8) : `${fmt(re, 6)} + ${fmt(Math.abs(im), 6)}i`], ["x₂", d >= 0 ? fmt(re - im, 8) : `${fmt(re, 6)} − ${fmt(Math.abs(im), 6)}i`], [km("Vertex"), `(${fmt(re, 6)}, ${fmt(c - (b * b) / (4 * a), 6)})`]] }; } }),
@@ -416,46 +447,110 @@ export const UTILITY_TOOLS: KitTool[] = [
     const result = o.as === "dhms" ? `${sg}${dhms}` : o.as === "clock" ? `${hms(wrap).padStart(8, "0")}${dayShift ? ` (${dayShift > 0 ? km("{n|one:+# day|other:+# days}", { n: dayShift }) : km("{n|one:−# day|other:−# days}", { n: -dayShift })})` : ""}` : `${sg}${hms(a)}`;
     return { stats: [[km("Result"), result], [km("In hours"), fmt(total / 3600, 4)], [km("In minutes"), fmt(total / 60, 2)], [km("In seconds"), fmt(total)]] };
   } }),
-  u({ slug: "date-difference", name: "Date Difference", desc: "Days, weeks, months and years between two dates", opts: [dt("a", "From", "2026-01-01"), dt("b", "To"), tog("incl", "Include the end day")], run: ({ o }) => { const a = parseDate(o.a), b = parseDate(o.b); const d0 = days(a, b) + (o.incl ? 1 : 0); const [lo, hi] = b < a ? [b, a] : [a, b]; let mo = (hi.getFullYear() - lo.getFullYear()) * 12 + hi.getMonth() - lo.getMonth(); if (hi.getDate() < lo.getDate()) mo--; const sign = b < a ? "−" : ""; return { stats: [[km("Days"), fmt(d0)], [km("Weeks"), `${sign}${km("{w|one:# week|other:# weeks} {d|one:# day|other:# days}", { w: Math.floor(Math.abs(d0) / 7), d: Math.abs(d0) % 7 })}`], [km("Months"), `${sign}${Math.floor(mo / 12) ? `${Math.floor(mo / 12)} y ` : ""}${mo % 12} m`], [km("Hours"), fmt(d0 * 24)], [km("Weekdays"), fmt(workdays(a, b) - (!o.incl && b.getDay() % 6 ? 1 : 0))] /* the To day counts only when included */] }; } }),
-  u({ slug: "age-calculator", name: "Age Calculator", desc: "Exact age in years, months and days, and the next birthday", opts: [dt("dob", "Date of birth", "2000-06-15"), dt("on", "Age on")], run: ({ o }) => { const a = parseDate(o.dob), b = parseDate(o.on); let y = b.getFullYear() - a.getFullYear(), mo = b.getMonth() - a.getMonth(), d0 = b.getDate() - a.getDate(); if (d0 < 0) { mo--; d0 += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); } if (mo < 0) { y--; mo += 12; } const next = new Date(b.getFullYear(), a.getMonth(), a.getDate()); if (next < b) next.setFullYear(b.getFullYear() + 1); return { stats: [[km("Age"), km("{y|one:# year|other:# years}, {m|one:# month|other:# months}, {d|one:# day|other:# days}", { y, m: mo, d: d0 })], [km("Total days"), fmt(days(a, b))], [km("Total weeks"), fmt(Math.floor(days(a, b) / 7))], [km("Next birthday"), km("{n|one:# day|other:# days} ({date})", { n: days(b, next), date: next.toDateString() })], [km("Born on a"), a.toLocaleDateString("en", { weekday: "long" })]] }; } }),
-  u({ slug: "add-days", name: "Add Days to a Date", desc: "A date plus or minus days, weeks, months or business days", opts: [dt("d", "Start date"), nm("n", "Amount", 30), sel("unit", "Unit", [["d", "Days"], ["bd", "Business days"], ["w", "Weeks"], ["m", "Months"], ["y", "Years"]])], run: ({ o }) => { const d0 = parseDate(o.d); const n = Math.trunc(num(o.n)); if (o.unit === "d") d0.setDate(d0.getDate() + n); else if (o.unit === "w") d0.setDate(d0.getDate() + n * 7); else if (o.unit === "m" || o.unit === "y") { const day = d0.getDate(); d0.setDate(1); d0.setMonth(d0.getMonth() + (o.unit === "y" ? 12 * n : n)); d0.setDate(Math.min(day, new Date(d0.getFullYear(), d0.getMonth() + 1, 0).getDate())); /* Jan 31 + 1 month is Feb 28/29, not Mar 3 */ } else { let k = Math.abs(n); while (k) { d0.setDate(d0.getDate() + Math.sign(n)); if (d0.getDay() % 6) k--; } } if (isNaN(+d0)) return { error: km("That lands outside the dates a calendar can show. Try a smaller amount.") }; return { stats: [[km("Result"), d0.toDateString()], ["ISO", localIso(d0)], [km("Weekday"), d0.toLocaleDateString("en", { weekday: "long" })]] }; } }),
-  u({ slug: "working-days", name: "Working Days Calculator", desc: "Business days between dates, minus holidays you list", opts: [dt("a", "From", `${new Date().getFullYear()}-01-01`), dt("b", "To"), { key: "hol", label: "Holidays (YYYY-MM-DD, one per line)", type: "textarea", default: "", rows: 3 }, tog("sat", "Saturday is a working day")], run: ({ o }) => { const hol = new Set(String(o.hol).match(/\d{4}-\d{2}-\d{2}/g) ?? []); const n = workdays(parseDate(o.a), parseDate(o.b), !!o.sat, hol); return { stats: [[km("Working days"), n], [km("Calendar days"), days(parseDate(o.a), parseDate(o.b)) + 1], [km("Holidays skipped"), workdays(parseDate(o.a), parseDate(o.b), !!o.sat) - n /* only those on a working day in range */]] }; } }),
+  u({ slug: "date-difference", name: "Date Difference", desc: "Days, weeks, months and years between two dates", opts: [dt("a", "From", "2026-01-01"), dt("b", "To"), tog("incl", "Include the end day")], run: ({ o }) => {
+    const a = calendarDate(String(o.a)), b = calendarDate(String(o.b));
+    if (!a || !b) return { error: km("Enter two valid dates.") };
+    const reverse = b < a, direction = reverse ? -1 : 1;
+    const dt = Math.abs(civilDays(a, b)) + (o.incl ? 1 : 0);
+    const [lo, hi] = reverse ? [b, a] : [a, b];
+    let mo = (hi.getUTCFullYear() - lo.getUTCFullYear()) * 12 + hi.getUTCMonth() - lo.getUTCMonth();
+    if (hi.getUTCDate() < lo.getUTCDate()) mo--;
+    const sign = reverse ? "−" : "";
+    const weekdays = workingDays(a, b).work - (!o.incl && isWorkingDay(b.getUTCDay()) ? 1 : 0);
+    return { stats: [[km("Days"), fmt(direction * dt)], [km("Weeks"), `${sign}${km("{w|one:# week|other:# weeks} {d|one:# day|other:# days}", { w: Math.floor(dt / 7), d: dt % 7 })}`], [km("Months"), `${sign}${Math.floor(mo / 12) ? `${Math.floor(mo / 12)} y ` : ""}${mo % 12} m`], [km("Hours"), fmt(direction * dt * 24)], [km("Weekdays"), fmt(direction * weekdays || 0)]] };
+  } }),
+  u({ slug: "age-calculator", name: "Age Calculator", desc: "Exact age in years, months and days, and the next birthday", opts: [
+    dt("dob", "Date of birth", "2000-06-15"), dt("on", "Age on"),
+    sel("leapBirthday", "29 February in non-leap years", [["mar", "1 March"], ["feb", "28 February"]], "mar"),
+  ], run: ({ o }) => {
+    const a = calendarDate(String(o.dob)), b = calendarDate(String(o.on));
+    if (!a || !b) return { error: km("Enter two valid dates.") };
+    const age = calendarAge(a, b, o.leapBirthday === "feb" ? "feb" : "mar");
+    if (!age) return { error: km("The age date must not be before the date of birth.") };
+    const next = age.next ? km("{n|one:# day|other:# days} ({date})", {
+      n: civilDays(b, age.next), date: age.next.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+    }) : km("Outside the supported calendar range");
+    return { stats: [[km("Age"), km("{y|one:# year|other:# years}, {m|one:# month|other:# months}, {d|one:# day|other:# days}", { y: age.years, m: age.months, d: age.days })], [km("Total days"), fmt(age.totalDays)], [km("Total weeks"), fmt(Math.floor(age.totalDays / 7))], [km("Next birthday"), next], [km("Born on a"), a.toLocaleDateString("en", { weekday: "long", timeZone: "UTC" })]] };
+  } }),
+  u({ slug: "add-days", name: "Add Days to a Date", desc: "A date plus or minus days, weeks, months or business days", opts: [dt("d", "Start date"), nm("n", "Amount", 30), sel("unit", "Unit", [["d", "Days"], ["bd", "Business days"], ["w", "Weeks"], ["m", "Months"], ["y", "Years"]])], run: ({ o }) => {
+    const start = String(o.d ?? ""), raw = String(o.n ?? "").trim(), amount = Number(raw);
+    if (!calendarDate(start)) return { error: km("Enter a valid start date.") };
+    if (!raw || !Number.isFinite(amount)) return { error: km("Enter an amount to add or subtract.") };
+    const result = addCalendar(start, Math.trunc(amount), String(o.unit));
+    if (!result) return { error: km("That lands outside the dates a calendar can show. Try a smaller amount.") };
+    return { stats: [[km("Result"), result.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" })], ["ISO", result.toISOString().slice(0, 10)], [km("Weekday"), result.toLocaleDateString("en", { timeZone: "UTC", weekday: "long" })]] };
+  } }),
+  u({ slug: "working-days", name: "Working Days Calculator", desc: "Business days between dates, minus holidays you list", opts: [dt("a", "From", `${new Date().getFullYear()}-01-01`), dt("b", "To"), { key: "hol", label: "Holidays (YYYY-MM-DD, one per line)", type: "textarea", default: "", rows: 3 }, tog("sat", "Saturday is a working day")], run: ({ o }) => {
+    const a = calendarDate(String(o.a)), b = calendarDate(String(o.b));
+    if (!a || !b) return { error: km("Enter two valid dates.") };
+    const holidays = String(o.hol ?? "").split(/[\s,]+/).filter(Boolean);
+    const invalid = holidays.find((value) => !calendarDate(value));
+    if (invalid) return { error: km("The holiday {date} is not a valid YYYY-MM-DD date.", { date: invalid }) };
+    const { work, days, skipped } = workingDays(a, b, !!o.sat, holidays);
+    return { stats: [[km("Working days"), work], [km("Calendar days"), days], [km("Holidays skipped"), skipped]] };
+  } }),
   u({ slug: "week-number", name: "Week Number", desc: "Week number of any date, ISO or US style, with that week's dates", opts: [dt("d", "Date"), sel("sys", "Numbering", [["iso", "ISO 8601 (weeks start Monday)"], ["us", "US (weeks start Sunday; week 1 holds 1 January)"]])], run: ({ o }) => {
-    const d0 = parseDate(o.d), jan1 = new Date(d0.getFullYear(), 0, 1), doy = days(jan1, d0) + 1, [y, w] = isoWeek(d0), us = o.sys === "us";
-    const wk = us ? Math.floor((doy - 1 + jan1.getDay()) / 7) + 1 : w;
-    const start = new Date(d0); start.setDate(d0.getDate() - (us ? d0.getDay() : (d0.getDay() + 6) % 7)); const end = new Date(start); end.setDate(start.getDate() + 6);
-    const weeks = us ? Math.floor((days(jan1, new Date(d0.getFullYear(), 11, 31)) + jan1.getDay()) / 7) + 1 : isoWeek(new Date(y, 11, 28))[1];
-    const f = (x: Date) => x.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    return { stats: [[us ? km("US week") : km("ISO week"), `W${String(wk).padStart(2, "0")}`], ...(us ? [] : [[km("ISO year"), y] as [string, number]]), [km("The week runs"), `${f(start)} – ${f(end)}`], [km("Weeks in {year}", { year: us ? d0.getFullYear() : y }), weeks], [km("Day of year"), doy], [km("Quarter"), `Q${Math.floor(d0.getMonth() / 3) + 1}`], ...(us ? [] : [[km("ISO week date"), `${y}-W${String(w).padStart(2, "0")}-${d0.getDay() || 7}`] as [string, string]])] };
+    const d0 = calendarDate(String(o.d));
+    if (!d0) return { error: km("Enter a valid date.") };
+    const year = d0.getUTCFullYear(), jan1 = new Date(d0), dec31 = new Date(d0);
+    jan1.setUTCMonth(0, 1); dec31.setUTCMonth(11, 31);
+    const doy = civilDays(jan1, d0) + 1, iso = isoWeekOf(d0), us = o.sys === "us";
+    const wk = us ? Math.floor((doy - 1 + jan1.getUTCDay()) / 7) + 1 : iso.week;
+    const start = new Date(d0); start.setUTCDate(d0.getUTCDate() - (us ? d0.getUTCDay() : iso.weekday - 1));
+    const end = new Date(start); end.setUTCDate(start.getUTCDate() + 6);
+    const isoDec = new Date(dec31); isoDec.setUTCFullYear(iso.year, 11, 28);
+    const weeks = us ? Math.floor((civilDays(jan1, dec31) + jan1.getUTCDay()) / 7) + 1 : isoWeekOf(isoDec).week;
+    const f = (x: Date) => x.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    const label = `W${String(wk).padStart(2, "0")}`;
+    return { stats: [[us ? km("US week") : km("ISO week"), label], ...(us ? [] : [[km("ISO year"), iso.year] as [string, number]]), [km("The week runs"), `${f(start)} – ${f(end)}`], [km("Weeks in {year}", { year: us ? year : iso.year }), weeks], [km("Day of year"), doy], [km("Quarter"), `Q${Math.floor(d0.getUTCMonth() / 3) + 1}`], ...(us ? [] : [[km("ISO week date"), `${String(iso.year).padStart(4, "0")}-${label}-${iso.weekday}`] as [string, string]])] };
   } }),
-  u({ slug: "iso-8601-formatter", name: "Date Formatter", desc: "One date in ISO 8601, RFC 2822, Unix, SQL and local formats, in any time zone", opts: [{ key: "at", label: "Date and time (your time)", type: "datetime", default: wallNow() }, sel("tz", "Show it in", [["local", "My time zone"], ["UTC", "UTC"], ["Asia/Kolkata", "India (IST)"], ["Europe/London", "London"], ["Europe/Berlin", "Berlin, Paris"], ["America/New_York", "New York"], ["America/Chicago", "Chicago"], ["America/Los_Angeles", "Los Angeles"], ["Asia/Dubai", "Dubai"], ["Asia/Singapore", "Singapore"], ["Asia/Tokyo", "Tokyo"], ["Australia/Sydney", "Sydney"]]), sel("loc", "Local style", [["en-GB", "Day first (31/12/2026)"], ["en-US", "Month first (12/31/2026)"], ["de-DE", "Dotted (31.12.2026)"], ["ja-JP", "Year first (2026/12/31)"]])], run: ({ o }) => {
-    const d0 = new Date(String(o.at)); if (isNaN(+d0)) return { error: km("Pick a date and time.") };
+  u({ slug: "iso-8601-formatter", name: "Date Formatter", desc: "One date in ISO 8601, RFC 2822, Unix, SQL and local formats, in any time zone", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow(); } }, sel("sourceZone", "Read the date and time as", [["local", "My time zone"], ["UTC", "UTC"]], "local"), sel("tz", "Show it in", [["local", "My time zone"], ["UTC", "UTC"], ["Asia/Kolkata", "India (IST)"], ["Europe/London", "London"], ["Europe/Berlin", "Berlin, Paris"], ["America/New_York", "New York"], ["America/Chicago", "Chicago"], ["America/Los_Angeles", "Los Angeles"], ["Asia/Dubai", "Dubai"], ["Asia/Singapore", "Singapore"], ["Asia/Tokyo", "Tokyo"], ["Australia/Sydney", "Sydney"]]), sel("loc", "Local style", [["en-GB", "Day first (31/12/2026)"], ["en-US", "Month first (12/31/2026)"], ["de-DE", "Dotted (31.12.2026)"], ["ja-JP", "Year first (2026/12/31)"]])], run: ({ o }) => {
+    const source = o.sourceZone === "UTC" ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const instants = resolveWallTime(String(o.at), source);
+    if (!instants) return { error: km("Pick a date and time.") };
+    if (!instants.length) return { error: km("That time was skipped in this zone when the clocks changed. Choose a different time.") };
     const tz = o.tz === "local" ? undefined : String(o.tz), loc = String(o.loc);
-    const P = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d0).map((x) => [x.type, x.value]));
-    const mon = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short" }).format(d0);
-    const off = Math.round((Date.UTC(+P.year, +P.month - 1, +P.day, +P.hour, +P.minute, +P.second) - Math.floor(+d0 / 1000) * 1000) / 60000);
-    const hhmm = (sep: string) => `${off < 0 ? "-" : "+"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}${sep}${String(Math.abs(off) % 60).padStart(2, "0")}`;
-    const date = `${P.year}-${P.month}-${P.day}`, time = `${P.hour}:${P.minute}:${P.second}`, [wy, ww] = isoWeek(new Date(+P.year, +P.month - 1, +P.day));
-    return { table: { head: [km("Format"), km("Value")], rows: [["ISO 8601", `${date}T${time}${off ? hhmm(":") : "Z"}`], [km("ISO 8601 in UTC"), d0.toISOString()], [km("ISO date"), date], [km("ISO week"), `${wy}-W${String(ww).padStart(2, "0")}`], [km("RFC 2822 (email)"), `${P.weekday}, ${P.day} ${mon} ${P.year} ${time} ${hhmm("")}`], [km("Unix seconds"), Math.floor(+d0 / 1000)], [km("Unix milliseconds"), +d0], [km("Local short"), d0.toLocaleString(loc, { timeZone: tz, dateStyle: "short", timeStyle: "medium" })], [km("Long"), d0.toLocaleString(loc, { timeZone: tz, dateStyle: "full", timeStyle: "short" })], ["SQL", `${date} ${time}`], [km("Time zone offset"), off ? `UTC${hhmm(":")}` : "UTC"]] } };
+    const rowsFor = (d0: Date): [string, string | number][] => {
+      const P = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d0).map((x) => [x.type, x.value]));
+      const mon = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short" }).format(d0);
+      const date = `${P.year.padStart(4, "0")}-${P.month}-${P.day}`, time = `${P.hour}:${P.minute}:${P.second}`;
+      const off = Math.round((Date.parse(`${date}T${time}Z`) - Math.floor(+d0 / 1000) * 1000) / 60000);
+      const hhmm = (sep: string) => `${off < 0 ? "-" : "+"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}${sep}${String(Math.abs(off) % 60).padStart(2, "0")}`;
+      const iso = isoWeekOf(calendarDate(date)!);
+      return [["ISO 8601", `${date}T${time}${off ? hhmm(":") : "Z"}`], [km("ISO 8601 in UTC"), d0.toISOString()], [km("ISO date"), date], [km("ISO week"), `${String(iso.year).padStart(4, "0")}-W${String(iso.week).padStart(2, "0")}`], [km("RFC 2822 (email)"), `${P.weekday}, ${P.day} ${mon} ${P.year} ${time} ${hhmm("")}`], [km("Unix seconds"), Math.floor(+d0 / 1000)], [km("Unix milliseconds"), +d0], [km("Local short"), d0.toLocaleString(loc, { timeZone: tz, dateStyle: "short", timeStyle: "medium" })], [km("Long"), d0.toLocaleString(loc, { timeZone: tz, dateStyle: "full", timeStyle: "short" })], ["SQL", `${date} ${time}`], [km("Time zone offset"), off ? `UTC${hhmm(":")}` : "UTC"]];
+    };
+    try {
+      const [first, second] = instants.map(rowsFor);
+      return second ? { note: km("That time occurred twice in this zone when the clocks changed. Both results are shown."), table: {
+        head: [km("Format"), km("First occurrence"), km("Second occurrence")], rows: first.map(([name, value], i) => [name, value, second[i][1]]),
+      } } : { table: { head: [km("Format"), km("Value")], rows: first } };
+    } catch { return { error: km("Pick a date and time.") }; }
   } }),
-  u({ slug: "relative-time", name: "Relative Time", desc: "\"3 days ago\" or \"in 2 months\" for any date, in many languages", opts: [{ key: "at", label: "Date and time", type: "datetime", default: "2026-01-01T09:00" }, tog("now", "Compare with right now", true), { key: "from", label: "Compare with", type: "datetime", default: wallNow(), when: { key: "now", is: [false] } }, sel("loc", "Language", [["en", "English"], ["hi", "Hindi"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["pt", "Portuguese"], ["ar", "Arabic"], ["ja", "Japanese"], ["zh", "Chinese"]]), sel("style", "Length", [["long", "Long (3 months ago)"], ["short", "Short (3 mo. ago)"], ["narrow", "Narrow"]]), tog("auto", "Use words like “yesterday” and “next week”", true)], run: ({ o }) => {
+  u({ slug: "relative-time", name: "Relative Time", desc: "\"3 days ago\" or \"in 2 months\" for any date, in many languages", opts: [{ key: "at", label: "Date and time", type: "datetime", default: "2026-01-01T09:00" }, tog("now", "Compare with right now", true), { key: "from", label: "Compare with", type: "datetime", get default() { return wallNow(); }, when: { key: "now", is: [false] } }, sel("loc", "Language", [["en", "English"], ["hi", "Hindi"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["pt", "Portuguese"], ["ar", "Arabic"], ["ja", "Japanese"], ["zh", "Chinese"]]), sel("style", "Length", [["long", "Long (3 months ago)"], ["short", "Short (3 mo. ago)"], ["narrow", "Narrow"]]), tog("auto", "Use words like “yesterday” and “next week”", true)], run: ({ o }) => {
     const at = new Date(String(o.at)), from = o.now ? new Date() : new Date(String(o.from)); if (isNaN(+at) || isNaN(+from)) return { error: km("Pick a date and time.") };
     const diff = (+at - +from) / 1000, rtf = new Intl.RelativeTimeFormat(String(o.loc), { numeric: o.auto ? "auto" : "always", style: o.style as Intl.RelativeTimeFormatStyle });
     const units: [number, Intl.RelativeTimeFormatUnit][] = [[31536000, "year"], [2592000, "month"], [604800, "week"], [86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]];
     const [sz, un] = units.find(([sec]) => Math.abs(diff) >= sec) ?? [1, "second"];
-    const a = Math.abs(Math.round(diff)), exact = [km("{n|one:# day|other:# days}", { n: fmt(Math.floor(a / 86400)) }), km("{n|one:# hour|other:# hours}", { n: fmt(Math.floor((a % 86400) / 3600)) }), km("{n|one:# minute|other:# minutes}", { n: fmt(Math.floor((a % 3600) / 60)) })].filter((_, i) => [Math.floor(a / 86400), Math.floor((a % 86400) / 3600), Math.floor((a % 3600) / 60)][i]).join(", ") || km("{n|one:# second|other:# seconds}", { n: a });
+    const a = Math.abs(Math.round(diff)), d = Math.floor(a / 86400), h = Math.floor((a % 86400) / 3600), m = Math.floor((a % 3600) / 60), sec = a % 60;
+    const exact = [d ? km("{n|one:# day|other:# days}", { n: fmt(d) }) : "", h ? km("{n|one:# hour|other:# hours}", { n: fmt(h) }) : "", m ? km("{n|one:# minute|other:# minutes}", { n: fmt(m) }) : "", sec || !a ? km("{n|one:# second|other:# seconds}", { n: fmt(sec) }) : ""].filter(Boolean).join(", ");
     return { stats: [[km("Relative"), rtf.format(Math.round(diff / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
   } }),
-  u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", default: wallNow("Asia/Kolkata") }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), "Asia/Kolkata"), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
-    const [d0, t] = String(o.at).split("T");
-    const [Y, M, D] = d0.split("-").map(Number), [h, mi] = (t ?? "00:00").split(":").map(Number);
-    const guess = Date.UTC(Y, M - 1, D, h, mi);
-    const off = (ms: number) => { const p = new Intl.DateTimeFormat("en-US", { timeZone: String(o.tz), hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)); const g = (k: string) => +p.find((x) => x.type === k)!.value; return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - ms; };
-    const at = new Date(guess - off(guess));
-    // The chosen zone and any typed ones join the usual list; a name the browser doesn't know is said so.
+  u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow("Asia/Kolkata"); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), "Asia/Kolkata"), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
+    let instants: Date[] | null;
+    try { instants = resolveWallTime(String(o.at), String(o.tz)); }
+    catch { return { error: km("Not a time zone this browser knows") }; }
+    if (!instants) return { error: km("Enter a valid date and time.") };
+    if (!instants.length) return { error: km("That time was skipped in this zone when the clocks changed. Choose a different time.") };
     const extra = String(o.also ?? "").split(",").map((z) => z.trim().replace(/ /g, "_")).filter(Boolean);
     const shown = [...new Set([String(o.tz), ...extra, ...ZONES])];
-    return { table: { head: [km("Zone"), km("Time")], rows: shown.map((z) => { let t: string; try { t = zoneTime(at, z); } catch { t = km("Not a time zone this browser knows"); } return [z.replace(/_/g, " "), t]; }) } };
+    const head = instants.length === 1 ? [km("Zone"), km("Time")] : [km("Zone"), km("First occurrence"), km("Second occurrence")];
+    return {
+      ...(instants.length > 1 ? { note: km("That time occurred twice in this zone when the clocks changed. Both results are shown.") } : {}),
+      table: { head, rows: shown.map((z) => [z.replace(/_/g, " "), ...instants.map((at) => {
+        try { return zoneTime(at, z) + (instants.length > 1 ? " (" + new Intl.DateTimeFormat("en-GB", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(at).find((part) => part.type === "timeZoneName")?.value + ")" : ""); }
+        catch { return km("Not a time zone this browser knows"); }
+      })]) },
+    };
   } }),
   u({ slug: "world-clock", name: "World Clock", desc: "Live time in cities you choose", custom: "worldclock" }),
   u({ slug: "countdown-timer", name: "Countdown Timer", desc: "Count down to a date, or run a kitchen timer", custom: "timer" }),
@@ -535,12 +630,6 @@ export const UTILITY_TOOLS: KitTool[] = [
   } }),
 ];
 
-function workdays(a: Date, b: Date, sat = false, hol = new Set<string>()) {
-  let n = 0;
-  const d0 = new Date(Math.min(+a, +b)), end = new Date(Math.max(+a, +b));
-  while (d0 <= end) { const w = d0.getDay(); if (w !== 0 && (sat || w !== 6) && !hol.has(localIso(d0))) n++; d0.setDate(d0.getDate() + 1); }
-  return n;
-}
 export function hslHex(h: number, s: number, l: number) {
   s /= 100; l /= 100;
   const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);

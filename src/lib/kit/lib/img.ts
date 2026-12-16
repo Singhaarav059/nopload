@@ -189,7 +189,7 @@ async function encodeOnly(c: Cv, fmt: Fmt, quality: number, mozjpeg: boolean, x:
 // The best quality that fits in `maxBytes` (any lossy format), shrinking the picture only when even the lowest quality is too big.
 // The lowest setting is tried first at each size: when even that is too big, the picture shrinks at once by about
 // as much as the bytes have to (bytes go roughly with the pixel count) instead of searching qualities that can't fit.
-export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts = {}): Promise<{ blob: Blob; quality: number; scale: number; colors?: number }> {
+export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts = {}, keepDimensions = false): Promise<{ blob: Blob; quality: number; scale: number; colors?: number }> {
   const y = { ...x, lossless: false };
   let cur = c, scale = 1;
   const shrink = (size: number) => { scale *= Math.max(0.05, Math.min(0.8, Math.sqrt(maxBytes / size) * 0.95)); cur = resample(c, Math.max(1, c.width * scale), Math.max(1, c.height * scale)); };
@@ -197,7 +197,7 @@ export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts 
   if (fmt === "png") {
     for (let round = 0; round < 10; round++) {
       const floor = await encode(cur, "png", 1, true, { ...y, colors: 16, level: y.level ?? 3 });
-      if (floor.size > maxBytes) { if (cur.width <= 1 && cur.height <= 1) return { blob: floor, quality: 1, scale, colors: 16 }; shrink(floor.size); continue; }
+      if (floor.size > maxBytes) { if (keepDimensions || (cur.width <= 1 && cur.height <= 1)) return { blob: floor, quality: 1, scale, colors: 16 }; shrink(floor.size); continue; }
       for (const colors of [0, 256, 128, 64, 32]) {
         const b = await encode(cur, "png", 1, true, { ...y, colors: colors || undefined, level: y.level ?? 3 });
         if (b.size <= maxBytes) return { blob: b, quality: 1, scale, colors };
@@ -208,7 +208,7 @@ export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts 
   }
   for (let round = 0; round < 10; round++) {
     const low = await encode(cur, fmt, 0.05, true, y);
-    if (low.size > maxBytes) { if (cur.width <= 1 && cur.height <= 1) break; shrink(low.size); continue; }
+    if (low.size > maxBytes) { if (keepDimensions || (cur.width <= 1 && cur.height <= 1)) return { blob: low, quality: 0.05, scale }; shrink(low.size); continue; }
     let lo = 0.05, hi = 0.95, best: Blob = low, bq = 0.05;
     for (let i = 0; i < 6; i++) { const q = (lo + hi) / 2, b = await encode(cur, fmt, q, true, y); if (b.size <= maxBytes) { best = b; bq = q; lo = q; } else hi = q; }
     return { blob: best, quality: bq, scale };

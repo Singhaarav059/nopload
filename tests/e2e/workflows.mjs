@@ -39,7 +39,7 @@ export default async function workflows({ name, browser, base, test, fixtures, p
       await p.locator("main p[role=status]").waitFor({ timeout: 10000 });
       const steps = await p.locator("main ol > li").allInnerTexts();
       if (steps.length !== 2 || !/Compress/.test(steps[0]) || !/page numbers/i.test(steps[1])) throw new Error(`steps: ${steps.join(" | ")}`);
-      await p.locator("input[type=file]").first().setInputFiles(`${fixtures}/report.pdf`);
+      await p.locator(".wf-builder input[type=file]:not([webkitdirectory])").setInputFiles(`${fixtures}/report.pdf`);
       const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.getByRole("button", { name: "Run", exact: true }).click()]);
       const path = `${await dl.path()}`;
       const { pages } = await pdfInfo(path);
@@ -47,6 +47,34 @@ export default async function workflows({ name, browser, base, test, fixtures, p
       return "2 steps, 3-page result";
     } finally {
       await b.close();
+    }
+  });
+
+  await test("workflow: reorder on a phone without moving Merge out of first place", async () => {
+    const context = await browser.newContext({ locale: "en-US", viewport: { width: 360, height: 700 }, hasTouch: true, ...(name === "firefox" ? {} : { isMobile: true }) });
+    try {
+      const p = await context.newPage();
+      await p.goto(`${base}/en/workflows`);
+      await hydrated(p);
+      const builder = p.locator(".wf-builder");
+      const list = builder.locator("ol > li");
+      for (const add of [/^Merge PDF$/, /^Compress PDF$/, /^Add page numbers$/i]) await builder.getByRole("button", { name: add }).first().click();
+      if (!(await list.nth(0).getByRole("button", { name: "Move down" }).isDisabled())) throw new Error("Merge can move away from the first slot");
+      if (!(await list.nth(1).getByRole("button", { name: "Move up" }).isDisabled())) throw new Error("A step can jump ahead of Merge");
+      const up = list.nth(2).getByRole("button", { name: "Move up" });
+      await up.focus();
+      await p.keyboard.press("Enter");
+      const labels = await list.locator("summary").allInnerTexts();
+      if (!/Merge/.test(labels[0]) || !/page numbers/i.test(labels[1]) || !/Compress/.test(labels[2])) throw new Error(labels.join(" → "));
+      await p.waitForFunction(() => document.activeElement === document.querySelector(".wf-builder ol > li:nth-child(2) [data-move=down]"));
+      if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error("workflow overflows the phone viewport");
+      await builder.getByRole("button", { name: "Copy recipe link" }).click();
+      await p.waitForURL(/#recipe=/);
+      const saved = JSON.parse(Buffer.from(new URL(p.url()).hash.slice(8), "base64url").toString("utf8"));
+      if (saved.steps.map((s) => s.tool).join() !== "merge,pageNumbers,compress" || saved.steps.some((s) => "rowId" in s)) throw new Error("Reordered link does not match the builder");
+      return "360px, keyboard reorder, Merge stays first, new order appears in recipe";
+    } finally {
+      await context.close();
     }
   });
 

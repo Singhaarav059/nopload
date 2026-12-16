@@ -40,7 +40,7 @@ const hashOf = (dir) => {
 };
 
 const files = [
-  [join(pkgDir("pdfjs-dist"), "build", "pdf.worker.min.mjs"), "pdf.worker.min.mjs"],
+  [join(pkgDir("pdfjs-dist"), "legacy", "build", "pdf.worker.min.mjs"), "pdf.worker.min.mjs"],
   [join(pkgDir("@neslinesli93/qpdf-wasm"), "dist", "qpdf.wasm"), "qpdf.wasm"],
   // MozJPEG for Compress (src/lib/pdf/jpeg.ts).
   [join(pkgDir("@jsquash/jpeg"), "codec", "enc", "mozjpeg_enc.wasm"), "mozjpeg_enc.wasm"],

@@ -9,6 +9,7 @@ import { addTransitionType, startTransition, useCallback, useEffect, useEffectEv
 // change sets goes inside fn, so the page never shows a half-changed step.
 const morph = (fn: () => void) => startTransition(() => { addTransitionType("ws-step"); fn(); });
 import { trackRun } from "@/lib/stats";
+import { rememberRecent } from "@/lib/kit/tool-history";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, RotateCcw, X } from "lucide-react";
 import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
@@ -25,6 +26,7 @@ import { ToolFacts } from "./ToolFacts";
 import { PdfConvertBar, PDF_CONVERTERS } from "./PdfConvertBar";
 import { useSplitHints } from "./splitHints";
 import { MergeRepeats, SplitPreview } from "./SplitPreview";
+import type { SmartReview } from "@/lib/pdf/split-plan";
 import { ImagePicker } from "./ImagePicker";
 import type { ImageChoice } from "@/lib/pdf/optimize";
 import type { PageItem } from "./PageBoard";
@@ -115,6 +117,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const handed = () => (peekHandoff() ?? []).filter((f) => tool.accept.includes(fileExt(f.name)));
   const [items, setItems] = useState<Item[]>(() => handed().map((file) => ({ id: uid(), file })));
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
+  useEffect(() => { rememberRecent(tool.slug); }, [tool.slug]);
+  const [savedReview, setSavedReview] = useState<{ file: File; keep: boolean; value: SmartReview } | null>(null);
+  const [savedNames, setSavedNames] = useState<{ file: File; mode: string; value: string } | null>(null);
   // The settings this tool was last used with on this device (src/lib/settings.ts), once the
   // page is up (storage isn't there while the server renders). A landing page's preset wins.
   const [fromSaved, setFromSaved] = useState(false);
@@ -134,7 +139,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     saveSettings(tool.id, tool.options, options);
   }, [tool, options]);
   const setOpt = (k: string, v: unknown) => { remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
-  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setOptions({ ...defaultOptions(tool), ...preset }); };
+  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
   const changedOpts = tool.options.some((d) => "default" in d && d.key in options && String(options[d.key]) !== String(d.default));
   const savedLine = (fromSaved || changedOpts) && (
     <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -194,6 +199,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     return () => clearTimeout(id);
   }, [stage]);
   const files = useMemo(() => items.map((i) => i.file), [items]);
+  const keepDividers = options.dropBlank === false;
+  const smartReview = tool.id === "split" && files.length === 1 && savedReview && savedReview.file === files[0] && savedReview.keep === keepDividers ? savedReview.value : undefined;
+  const splitMode = String(options.splitMode ?? "ranges");
+  const splitOutputNames = tool.id === "split" && files.length === 1 && savedNames?.file === files[0] && savedNames.mode === splitMode ? savedNames.value : "";
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
   // Office → PDF in the static build, which has a fidelity choice.
@@ -225,6 +234,42 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     fetch("/api/capabilities").then((r) => r.json()).then(setCaps).catch(() => setCaps(null));
   }, [tool.runtime]);
 
+  // Open a file for Sign as soon as it is picked, while the editor code and
+  // step transition load in parallel. Password exceptions need neither the
+  // editor nor a thumbnail. pageCount and the editor share the same pdf.js
+  // document through docFor; never guess from an /Encrypt marker.
+  const signOpening = useRef<{ file: File; result: Promise<PdfError | null> } | null>(null);
+  const [signReady, setSignReady] = useState<string | null>(null);
+  const openForSign = useCallback((file: File) => {
+    if (signOpening.current?.file === file) return signOpening.current.result;
+    const result = pageCount(file).then((count) => {
+      if (!count) throw new PdfError("no_pages", file.name);
+      return null;
+    }).catch((e: unknown) => fileError(e, file));
+    signOpening.current = { file, result };
+    void load.Editor().catch(() => {});
+    return result;
+  }, []);
+  const signInput = tool.id === "sign" ? items[0] : undefined;
+  useEffect(() => {
+    if (!signInput) {
+      signOpening.current = null;
+      return;
+    }
+    const { id, file } = signInput;
+    let live = true;
+    void openForSign(file).then((failure) => {
+      if (!live || signOpening.current?.file !== file) return;
+      if (failure) {
+        setError(problem(failure));
+        setItems((list) => list.filter((item) => item.id !== id));
+      } else {
+        setSignReady(id);
+      }
+    });
+    return () => { live = false; };
+  }, [signInput, openForSign, problem]);
+
   const addFiles = useCallback(async (incoming: File[], base?: Item[]) => {
     setError(null);
     const ok: File[] = [];
@@ -249,10 +294,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       setError({ text: t("ws.tooMany", { n: maxFiles }) });
       next.length = maxFiles;
     }
+    if (tool.id === "sign") void openForSign(next[0].file);
     // Files arriving on the drop step: the step morphs into the list (one commit, see morph).
     if (stage === "work") setItems(next);
     else morph(() => { setItems(next); setStage("work"); });
-  }, [items, t, tool, stage]);
+  }, [items, t, tool, stage, openForSign]);
 
   // Files handed over before a full page load (from /{lang}/open, offline)
   // come from storage once the page is up.
@@ -371,6 +417,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     void forgetSession();
     setResumedEdits(null);
     setItems([]);
+    setSavedReview(null);
+    setSavedNames(null);
     setPages([]);
     setSelected(new Set());
     setOutputs([]);
@@ -565,7 +613,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     }
     void execute(async (progress, signal, track) => {
       const { runTool } = await import("@/lib/pdf/run");
-      return runTool(tool.id, files, { ...options, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
+      return runTool(tool.id, files, { ...options, smartReview, splitOutputNames, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
         page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}"),
         index: { title: tOr("pn.indexTitle", "Exhibit index"), file: tOr("pn.indexFile", "File"), numbers: tOr("pn.indexNumbers", "Numbers"), pages: tOr("pn.indexPages", "Pages") },
         say: t, locale,
@@ -833,7 +881,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           </ul>
         )}
         {heavyNote}
-        {tool.id === "edit" ? (
+        {signInput && signInput.id !== signReady ? <EditorShell /> : tool.id === "edit" ? (
           <PdfEditor key={items[0].id} file={files[0]} actionLabel={t("tool.edit.action")} onRun={execute} resume={keptEdits}
             onCancel={() => {
               if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
@@ -882,7 +930,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <div className="min-w-0">
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
-          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} />}
+          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
+            onReview={(value) => setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
+            namesInput={splitOutputNames} onNames={(value) => setSavedNames({ value, file: files[0], mode: splitMode })} />}
           {tool.id === "merge" && files.length > 1 && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />

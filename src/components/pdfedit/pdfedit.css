@@ -35,9 +35,11 @@
 .pe2-thumb-acts button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--b-line); background: var(--b-glass-raised); color: var(--b-ink-2); cursor: pointer; }
 .pe2-thumb-acts button:disabled { opacity: 0.35; }
 
-.pe2-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: var(--b-r); background: var(--b-sunk); scrollbar-width: thin; touch-action: pan-x pan-y; }
+/* Keep the moving paper on a flat surface. Blurred page shadows and a rounded
+   clip make WebKit repaint the canvas backing layers during a fast scroll. */
+.pe2-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--b-sunk); scrollbar-width: thin; touch-action: pan-x pan-y; }
 .pe2-stage { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px 16px 40px; min-width: min-content; }
-.pe2-page { position: relative; flex: none; background: #fff; box-shadow: 0 0 0 1px rgb(16 24 40 / 0.08), var(--b-sh-2); contain: layout paint; user-select: none; -webkit-user-select: none; }
+.pe2-page { position: relative; flex: none; background: #fff; outline: 1px solid rgb(16 24 40 / 0.12); contain: layout paint; content-visibility: auto; user-select: none; -webkit-user-select: none; }
 .pe2-page[data-tool]:not([data-tool="edit"]) { cursor: crosshair; }
 .pe2-page[data-tool="text"] { cursor: text; }
 .pe2-base, .pe2-live { position: absolute; inset: 0; pointer-events: none; }
@@ -106,7 +108,6 @@
   .pe2-insp { position: absolute; z-index: var(--z-sheet, 70); inset: auto 0 0 0; max-height: 52%; border-radius: var(--b-r-lg) var(--b-r-lg) 0 0; box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.35); transform: translateY(105%); transition: transform var(--b-mid) var(--b-ease); }
   .pe2-insp[data-open] { transform: none; }
   .pe2-stage { padding: 8px 8px 24px; gap: 10px; }
-  .pe2-scroll { border-radius: var(--b-r-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .pe2-rail, .pe2-insp, .pe2-caret { transition: none; animation: none; } }
 :root[data-theme="dark"] .pe2-scroll { background: #0b0e14; }

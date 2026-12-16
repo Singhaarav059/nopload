@@ -401,24 +401,30 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
 // One summary, readable on the page, to copy or save as Markdown or text.
 function Summary({ output, named }: { output: Output; named: boolean }) {
   const { t } = useI18n();
-  const [md, setMd] = useState("");
+  const [parsed, setParsed] = useState<{ blob: Blob; md: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     let live = true;
-    output.blob.text().then((s) => live && setMd(s));
+    const blob = output.blob;
+    blob.text().then((md) => { if (live) setParsed({ blob, md }); }, () => { if (live) setParsed({ blob, md: null }); });
     return () => {
       live = false;
     };
-  }, [output]);
+  }, [output.blob]);
+  const current = parsed?.blob === output.blob ? parsed : null;
+  const md = current?.md ?? "";
+  const readable = current?.md != null;
   const text = useMemo(() => markdownToText(md), [md]);
   const blocks = useMemo(() => blocksOf(md, []), [md]);
   const base = output.name.replace(/\.md$/i, "");
   return (
     <section className="mx-auto mt-6 max-w-[640px] rounded-xl border border-line bg-surface text-start">
       {named && <h3 className="truncate border-b border-line px-4 py-2.5 text-[14px] font-medium">{base}</h3>}
-      <div data-summary className="max-h-[60dvh] overflow-auto overscroll-contain px-5 py-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]"><Blocks blocks={blocks} /></div>
+      <div data-summary aria-busy={!current} className="max-h-[60dvh] overflow-auto overscroll-contain px-5 py-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
+        {!current ? <p className="text-muted">{t("ws.processing")}</p> : readable ? <Blocks blocks={blocks} /> : <p role="alert">{t("res.error")}</p>}
+      </div>
       <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2.5">
-        <button className="btn btn-quiet" onClick={async () => {
+        <button className="btn btn-quiet" disabled={!readable} onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);
             setCopied(true);
@@ -430,7 +436,7 @@ function Summary({ output, named }: { output: Output; named: boolean }) {
           {copied ? <Check size={17} /> : <Copy size={17} />} <span aria-live="polite">{t(copied ? "res.copied" : "res.copy")}</span>
         </button>
         <button className="btn btn-quiet" onClick={() => save(output.blob, output.name)}><Download size={17} /> {t("res.downloadMd")}</button>
-        <button className="btn btn-quiet" onClick={() => save(new Blob([text + "\n"], { type: "text/plain" }), `${base}.txt`)}><Download size={17} /> {t("res.downloadTxt")}</button>
+        <button className="btn btn-quiet" disabled={!readable} onClick={() => save(new Blob([text + "\n"], { type: "text/plain" }), `${base}.txt`)}><Download size={17} /> {t("res.downloadTxt")}</button>
       </div>
     </section>
   );

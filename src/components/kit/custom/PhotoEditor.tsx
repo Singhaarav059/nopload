@@ -120,6 +120,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   useEffect(() => { const f = peekHandoff()?.files.find((x) => /^image\//.test(x.type) || /\.(heic|heif|tiff?|avif)$/i.test(x.name)); clearHandoff(); if (f) decode(f).then((bmp) => { setBase(draw(bmp)); bmp.close?.(); setFile(f); }, () => {}); }, []);
   // Text already on the photo can be picked, moved and changed: a click picks it, a second click types in it.
   const [selT, setSelT] = useState<number | null>(null), [hovT, setHovT] = useState<number | null>(null);
+  const [draggingText, setDraggingText] = useState(false);
   const tdrag = useRef<{ i: number; x: number; y: number; ox: number; oy: number; moved: boolean; again: boolean } | null>(null);
   const snapped = useRef(false), txtRef = useRef<HTMLTextAreaElement>(null), gauge = useRef<CanvasRenderingContext2D | null>(null);
   const sel = selT !== null && texts[selT] ? selT : null;
@@ -194,7 +195,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     else if (mode === "crop") { drag.current = { x, y }; setBox({ x, y, w: 0, h: 0 }); }
     else if (mode === "text") {
       const rect = e.currentTarget.getBoundingClientRect(), hit = textAt(x, y, 10 * (base.width / rect.width));
-      if (hit !== null) { tdrag.current = { i: hit, x, y, ox: texts[hit].x, oy: texts[hit].y, moved: false, again: sel === hit }; pick(hit); }
+      if (hit !== null) { tdrag.current = { i: hit, x, y, ox: texts[hit].x, oy: texts[hit].y, moved: false, again: sel === hit }; setDraggingText(true); pick(hit); }
       else if (sel !== null) pick(null);
       else if (style.text.trim()) { snapshot(); setTexts((all) => [...all, { ...style, x, y }]); snapped.current = true; setSelT(texts.length); }
     }
@@ -228,6 +229,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const up = () => {
     const td = tdrag.current;
     tdrag.current = null;
+    if (td) setDraggingText(false);
     if (td && !td.moved && td.again) { txtRef.current?.focus(); txtRef.current?.select(); }
     drag.current = null; live.current = null; paint.current = null; };
 
@@ -323,7 +325,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="card grid place-items-center overflow-hidden bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2">
           <div className="relative grid max-w-full">
-            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} style={mode === "text" && (hovT !== null || tdrag.current) ? { cursor: "pointer" } : undefined} />
+            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} style={mode === "text" && (hovT !== null || draggingText) ? { cursor: "pointer" } : undefined} />
             {mode === "text" && base && [hovT, sel].map((i, k) => (i === null || (k === 0 && i === sel) || !texts[i]) ? null : (() => { const b = boxOfText(texts[i]); return <span key={k} aria-hidden className={`pointer-events-none absolute rounded-sm ${k ? "outline outline-2 outline-[var(--accent)]" : "outline-dashed outline-1 outline-[var(--accent)]"}`} style={{ left: `${(b.x / base.width) * 100}%`, top: `${(b.y / base.height) * 100}%`, width: `${(b.w / base.width) * 100}%`, height: `${(b.h / base.height) * 100}%` }} />; })())}
             <canvas ref={mark} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
           </div>

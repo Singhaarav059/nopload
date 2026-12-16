@@ -63,7 +63,13 @@ export function thumbUrl(file: Blob, pageIndex: number, cssWidth: number, signal
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-    const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/jpeg", 0.85));
+    const encode = (type: string, quality?: number) => new Promise<Blob | null>((r) => canvas.toBlob(r, type, quality));
+    const blob = await encode("image/jpeg", 0.85) ?? await encode("image/png");
+    if (signal?.aborted || !blob) {
+      canvas.width = canvas.height = 0;
+      if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+      throw new Error("Could not draw the page preview");
+    }
     const url = URL.createObjectURL(blob);
     const ratio = base.height / base.width;
     let m = cache.get(file);

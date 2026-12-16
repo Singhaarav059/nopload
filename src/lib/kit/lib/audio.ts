@@ -14,6 +14,25 @@ export function makeBuffer(channels: number, length: number, rate: number): Audi
   return new AudioBuffer({ numberOfChannels: Math.max(1, channels), length: Math.max(1, Math.round(length)), sampleRate: rate });
 }
 
+// User-facing channel numbers are one-based. Do not silently fall back to
+// left audio when a requested surround channel isn't in this recording.
+export function selectAudioChannel(buf: AudioBuffer, requested: unknown): AudioBuffer | null {
+  const channel = typeof requested === "number" || typeof requested === "string" && requested.trim() ? Number(requested) : NaN;
+  if (!Number.isSafeInteger(channel) || channel < 1 || channel > buf.numberOfChannels) return null;
+  const selected = makeBuffer(1, buf.length, buf.sampleRate);
+  selected.copyToChannel(buf.getChannelData(channel - 1), 0);
+  return selected;
+}
+
+export function mixAudioChannels(buf: AudioBuffer): Float32Array<ArrayBuffer> {
+  const output = new Float32Array(buf.length), weight = 1 / buf.numberOfChannels;
+  for (let channel = 0; channel < buf.numberOfChannels; channel++) {
+    const data = buf.getChannelData(channel);
+    for (let i = 0; i < data.length; i++) output[i] += data[i] * weight;
+  }
+  return output;
+}
+
 // PCM WAV, 16-bit or 24-bit or 32-bit float.
 export function wav(buf: AudioBuffer, bits: 16 | 24 | 32 = 16): Blob {
   const ch = buf.numberOfChannels, len = buf.length, rate = buf.sampleRate, bps = bits / 8, data = len * ch * bps;

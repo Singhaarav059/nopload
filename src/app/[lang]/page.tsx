@@ -116,7 +116,9 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <p className="b-lede">{format(t["home.allSubtitle"], { n: total })}</p>
             <div className="tk-hs-wrap">
               <HeroSearch label={t["home.searchPlaceholder"]} placeholder={`${t["home.searchPlaceholder"]} (${total})`} chooseLabel={t["ws.selectOne"]}
-                kitIndex={`/kit-index/${lang}.json`} pdf={TOOLS.map((x) => ({ name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
+                kitIndex={`/kit-index/${lang}.json`} kitAt={kitAt} locale={lang}
+                loading={t["viewer.loading"]} empty={t["home.noResults"]} error={t["res.error"]} retry={t["res.retry"]}
+                pdf={TOOLS.map((x) => ({ slug: x.slug, family: "pdf", keywords: `${x.id} ${x.accept.join(" ")}`, name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
             </div>
             <nav aria-labelledby="home-goals" className="home-goals tk-acts">
               <h2 id="home-goals" className="sr-only">{t["home.goalsTitle"]}</h2>

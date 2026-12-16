@@ -3,8 +3,8 @@ import { km } from "./msg";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
-import { keptParts, joinParts } from "./lib/pauses";
-import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
+import { editTimestamp } from "./lib/timestamps";
+import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
 // The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
 // browser's decoder resamples everything to its own rate, often 44.1 or 48 kHz.
@@ -168,30 +168,66 @@ export const MEDIA_TOOLS: KitTool[] = [
   me({ slug: "metronome", name: "Metronome", desc: "Accurate metronome with accents and tap tempo", input: "none", custom: "metronome" }),
   // ---- Audio edit
   me({ slug: "audio-trimmer", name: "Audio Trimmer", desc: "Cut the start and end of a song or recording, with fades", featured: true, keywords: "audio cutter ringtone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss, empty = end)", ""), rg("fin", "Fade in", 0, 0, 10, 0.1, "s"), rg("fout", "Fade out", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o }) => {
-    const src = await decodeAudio(files[0]), a = parseTime(String(o.from)), b = String(o.to).trim() ? parseTime(String(o.to)) : src.duration;
+    const start = String(o.from ?? "").trim(), end = String(o.to ?? "").trim();
+    const a = start ? editTimestamp(start) : 0, atEnd = end ? editTimestamp(end) : null;
+    if (a === null) return { error: km("Enter a valid start time, such as 12.5 or 0:12.5.") };
+    if (end && atEnd === null) return { error: km("Enter a valid end time, such as 12.5 or 0:12.5.") };
+    const src = await decodeAudio(files[0]), b = atEnd ?? src.duration;
     if (b <= a) return { error: km("The end must come after the start.") };
     if (a >= src.duration) return { error: km("The start is past the end of the recording (it lasts {s} s).", { s: src.duration.toFixed(1) }) };
     const cut = slice(src, a, b), fi = +o.fin, fo = +o.fout;
     gain(cut, (t) => Math.min(fi ? t / fi : 1, fo ? (cut.duration - t) / fo : 1, 1));
-    return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, await audioOut(cut, `${base(files[0].name)}-trimmed`, o)] };
+    const out = await audioOut(cut, `${base(files[0].name)}-trimmed`, o);
+    return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, b > src.duration && typeof out === "object" && "audio" in out ? {
+      ...out, note: km("End adjusted to the recording length ({time}).", { time: fmtTime(src.duration) }),
+    } : out] };
   } }),
-  me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips into one file, with optional crossfade", input: "files", accept: AUDIO, live: false, opts: [rg("xf", "Crossfade", 0, 0, 10, 0.1, "s"), rg("gap", "Silence between", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o, progress }) => {
-    if (files.length < 2) return { error: km("Add two or more audio files.") };
-    const bufs: AudioBuffer[] = []; for (let i = 0; i < files.length; i++) { bufs.push(await decodeAudio(files[i])); progress((i + 1) / files.length / 2); }
-    const rate = bufs[0].sampleRate, ch = Math.max(...bufs.map((b) => b.numberOfChannels)), gap = +o.gap;
-    // A crossfade can't be longer than half the shortest clip, or clips would vanish into each other.
-    const xf = Math.min(+o.xf, Math.min(...bufs.map((b) => b.duration)) / 2);
-    const same = await Promise.all(bufs.map((b) => (b.sampleRate === rate ? b : render(b, { rate }))));
-    const total = same.reduce((a, b) => a + b.duration, 0) + gap * (same.length - 1) - (gap ? 0 : xf * (same.length - 1));
-    const out = makeBuffer(ch, total * rate, rate);
-    let at = 0;
-    same.forEach((b, k) => {
-      const start = Math.round(at * rate);
-      for (let c = 0; c < ch; c++) { const dst = out.getChannelData(c), s = b.getChannelData(Math.min(c, b.numberOfChannels - 1)); for (let i = 0; i < s.length && start + i < dst.length; i++) { const t = i / rate, fIn = k > 0 && xf && !gap ? Math.min(1, t / xf) : 1, fOut = k < same.length - 1 && xf && !gap ? Math.min(1, (b.duration - t) / xf) : 1; dst[start + i] += s[i] * fIn * fOut; } }
-      at += b.duration + (gap || -xf);
-    });
-    return audioOut(out, "joined", o);
-  } }),
+  me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips directly, with a crossfade, or with silence between them", input: "files", accept: AUDIO, live: false,
+    opts: [
+      sel("transition", "Between clips", [["cut", "Join directly"], ["crossfade", "Crossfade"], ["gap", "Insert silence"]]),
+      { ...rg("xf", "Crossfade", 1, 0.1, 10, 0.1, "s"), when: { key: "transition", is: ["crossfade"] } } as Opt,
+      { ...rg("gap", "Silence between", 1, 0.1, 10, 0.1, "s"), when: { key: "transition", is: ["gap"] } } as Opt,
+      ...bitsOpt,
+    ],
+    run: async ({ files, o, progress, signal }) => {
+      if (files.length < 2) return { error: km("Add two or more audio files.") };
+      const stopped = () => ({ error: km("Stopped.") });
+      const bufs: AudioBuffer[] = [];
+      for (const [i, f] of files.entries()) {
+        if (signal?.aborted) return stopped();
+        try { bufs.push(await decodeAudio(f)); }
+        catch { return { error: km("Could not read {name} as audio. Remove or replace it, then join again.", { name: f.name }) }; }
+        progress((i + 1) / files.length / 2);
+      }
+      const rate = bufs[0].sampleRate, ch = Math.max(...bufs.map((b) => b.numberOfChannels));
+      const samples = (seconds: number) => Math.round(rate * Math.max(0, Math.min(10, Number.isFinite(seconds) ? seconds : 0)));
+      const transition = o.transition || (+o.gap ? "gap" : +o.xf ? "crossfade" : "cut");
+      const gap = transition === "gap" ? samples(+o.gap) : 0;
+      const xf = transition === "crossfade" ? samples(+o.xf) : 0;
+      const same: AudioBuffer[] = [];
+      for (const b of bufs) {
+        if (signal?.aborted) return stopped();
+        same.push(b.sampleRate === rate ? b : await render(b, { rate }));
+      }
+      const overlaps = same.slice(1).map((b, i) => Math.min(xf, Math.floor(Math.min(same[i].length, b.length) / 2)));
+      const total = same.reduce((n, b) => n + b.length, 0) + gap * (same.length - 1) - overlaps.reduce((a, b) => a + b, 0);
+      const out = makeBuffer(ch, total, rate);
+      let at = 0;
+      for (const [k, b] of same.entries()) {
+        if (signal?.aborted) return stopped();
+        const fadeIn = overlaps[k - 1] ?? 0, fadeOut = overlaps[k] ?? 0;
+        for (let c = 0; c < ch; c++) {
+          const dst = out.getChannelData(c), src = b.getChannelData(Math.min(c, b.numberOfChannels - 1));
+          for (let i = 0; i < src.length; i++) {
+            const gain = i < fadeIn ? i / fadeIn : fadeOut && i >= src.length - fadeOut ? (src.length - i) / fadeOut : 1;
+            dst[at + i] += src[i] * gain;
+          }
+        }
+        at += b.length + gap - fadeOut;
+      }
+      return audioOut(out, "joined", o, overlaps.some((n) => n < xf) ? km("Crossfade shortened where a clip was too short for the selected duration.") : undefined);
+    },
+  }),
   me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter: to a loudness target in LUFS (Spotify, Apple, broadcast), to a peak level, or by dB, with a true-peak limiter", keywords: "volume booster normalize louder lufs loudness normalization ebu r128 -14 lufs", accept: AUDIO, opts: [sel("mode", "Mode", [["lufs", "Loudness target (LUFS)"], ["normalize", "Normalise peak"], ["gain", "Change by dB"]], "lufs"), { ...own(sel("preset", "Target", LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string]), "spotify"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), when: { key: "mode", is: ["lufs"] } } as Opt, { ...rg("tp", "Peak ceiling", -1, -6, 0, 0.1, "dBTP"), when: { key: "mode", is: ["lufs"] }, help: "Peaks that would pass this are held down by a limiter, measured between samples (true peak) as streaming services do." } as Opt, { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, { ...tog("limit", "Prevent clipping", true), when: { key: "mode", is: ["normalize", "gain"] } } as Opt, ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), p0 = peak(b);
     if (o.mode === "lufs") {
@@ -230,32 +266,28 @@ export const MEDIA_TOOLS: KitTool[] = [
         if (files.length === 1) return out;
         if (typeof out === "object" && "error" in out) return out;
         if (typeof out === "object" && "audio" in out) { done.push({ name: out.name, blob: out.audio, original: files[i] }); onFile?.(files[i], { state: "done", outputs: 1 }); }
-      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, error: why(e, km("couldn't be read as sound")) }); onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error }); }
+      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, original: files[i], error: why(e, km("couldn't be read as sound")) }); onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error }); }
       progress((i + 1) / files.length);
     }
     if (!done.length) return { error: stopped ? km("Stopped before any file was done.") : km("None of the {n} files could be read as sound.", { n: files.length }), failed };
     return { files: done, zip: "converted-audio.zip", failed, note: [km("{n} converted", { n: done.length }), failed.length ? km("skipped {n} that couldn't be read: {names}", { n: failed.length, names: failed.slice(0, 5).map((x) => x.name).join(", ") }) : "", stopped ? km("Stopped: {n} not done", { n: stopped }) : ""].filter(Boolean).join(" · ") };
   } }),
-  me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part", featured: true, keywords: "video to audio mp4 to mp3 mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), ...bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part", featured: true, keywords: "video to audio mp4 to mp3 mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"], ["channel", "Keep one numbered channel"]]), { ...nm("channelNumber", "Channel number", 1, 1, 32), when: { key: "ch", is: ["channel"] } }, tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), ...bitsOpt], run: async ({ files, o }) => {
     let b: AudioBuffer; try { b = await decodeAudio(files[0]); } catch { return { error: km("This video has no sound track I can read (or it's silent).") }; }
     const p0 = part(b, o.from, o.to); if (typeof p0 === "string") return { error: p0 };
-    const out = o.ch === "1" ? await render(p0, { channels: 1 }) : p0;
+    const out = o.ch === "channel" ? selectAudioChannel(p0, o.channelNumber) : o.ch === "1" ? await render(p0, { channels: 1 }) : p0;
+    if (!out) return { error: km("Choose a whole channel number from 1 to {n}.", { n: p0.numberOfChannels }) };
     if (o.norm) { const p1 = peak(out); if (p1 > 1e-6) gain(out, () => 0.891 / p1); }
-    return audioOut(out, base(files[0].name), o);
+    return audioOut(out, `${base(files[0].name)}${o.ch === "channel" ? `-channel-${Number(o.channelNumber)}` : ""}`, o,
+      o.ch === "channel" ? km("Channel {n} of {total}", { n: Number(o.channelNumber), total: p0.numberOfChannels }) : undefined);
   } }),
   me({ slug: "remove-silence", name: "Remove Silence", desc: "Voice clean-up on your device: cut silences, hum and noise, even out the loudness", keywords: "podcast trim pauses noise gate hum voice clean up normalise", accept: AUDIO, opts: [rg("th", "Silence below", -45, -80, -10, 1, "dB"), rg("min", "Shorten pauses longer than", 0.6, 0.1, 5, 0.1, "s"), rg("keep", "Leave this much pause", 0.25, 0, 2, 0.05, "s"), tog("edgesOnly", "Only trim start and end"),
     { ...sel("noise", "Background noise", [["off", "Leave it"], ["light", "Turn down a little"], ["medium", "Turn down"], ["strong", "Turn down a lot"]], "off"), group: "Voice clean-up", help: "Learns the hiss of this recording from its quietest parts and turns it down between words." } as Opt,
     { ...sel("hum", "Mains hum", [["off", "Leave it"], ["50", "Remove 50 Hz (Europe, India)"], ["60", "Remove 60 Hz (Americas)"]], "off"), group: "Voice clean-up" } as Opt,
-    { ...sel("norm", "Loudness", [["none", "Leave it"], ["peak", "Peak to −1 dB"], ["voice", "Even voice level (−16 LUFS)"]], "none"), group: "Voice clean-up" } as Opt], run: async ({ files, o }) => {
-    const b = await decodeAudio(files[0]), chs = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)), did: string[] = [];
-    const { removeHum, gate, normalisePeak, GATE_LEVELS } = await import("./lib/voice");
-    if (o.hum === "50" || o.hum === "60") { removeHum(chs, b.sampleRate, +o.hum as 50); did.push(km("{n} Hz hum removed", { n: String(o.hum) })); }
-    if (o.noise !== "off" && GATE_LEVELS[o.noise as keyof typeof GATE_LEVELS]) { gate(chs, b.sampleRate, GATE_LEVELS[o.noise as keyof typeof GATE_LEVELS]); did.push(km("noise turned down {n} dB", { n: String(GATE_LEVELS[o.noise as keyof typeof GATE_LEVELS]) })); }
-    const kept = keptParts(b, { th: +o.th, min: +o.min, keep: +o.keep, edgesOnly: !!o.edgesOnly });
-    if (!kept.length) return { error: km("The whole file is below the silence level.") };
-    const out = joinParts(b, kept);
-    if (o.norm === "peak") { const o2 = Array.from({ length: out.numberOfChannels }, (_, c) => out.getChannelData(c)); if (normalisePeak(o2, -1)) did.push(km("peak at −1 dB")); }
-    else if (o.norm === "voice") { const { toLoudness } = await import("./lib/loudness"); const r = await toLoudness(out, -16, -1); if (Number.isFinite(r.before.integrated)) did.push(km("{a} → {b} LUFS", { a: fmt(r.before.integrated, 1), b: fmt(r.after.integrated, 1) })); }
+    { ...sel("norm", "Loudness", [["none", "Leave it"], ["peak", "Peak to −1 dB"], ["voice", "Even voice level (−16 LUFS)"]], "none"), group: "Voice clean-up" } as Opt], run: async ({ files, o, signal }) => {
+    const [b, { processSilence, silenceSettings }] = await Promise.all([decodeAudio(files[0]), import("./lib/silence-cleanup")]);
+    const { kept, audio: out, did } = await processSilence(b, silenceSettings(o), signal);
+    if (!kept.length || !out) return { error: km("The whole file is below the silence level.") };
     return audioOut(out, `${base(files[0].name)}-tight`, o, [km("{a} → {b} ({n}% shorter)", { a: fmtTime(b.duration), b: fmtTime(out.duration), n: fmt((1 - out.duration / b.duration) * 100, 0) }), ...did].join(" · "));
   } }),
   me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform", keywords: "lufs meter loudness meter true peak lra", accept: AUDIO, run: async ({ files }) => {
@@ -398,11 +430,21 @@ export const MEDIA_TOOLS: KitTool[] = [
     gain(b, (t) => shape(Math.min(1, fi ? t / fi : 1)) * shape(Math.min(1, fo ? Math.max(0, b.duration - t) / fo : 1)));
     return { parts: [{ svg: waveformSvg(b, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, await audioOut(b, `${base(files[0].name)}-faded`, o)] };
   } }),
-  me({ slug: "stereo-to-mono", name: "Stereo to Mono and Channel Tools", desc: "Mix to mono, keep the left or right channel, swap channels or fix phase", keywords: "mono converter left right channel swap", accept: AUDIO, opts: [sel("op", "Do", [["mono", "Mix to mono"], ["left", "Keep left channel only"], ["right", "Keep right channel only"], ["swap", "Swap left and right"], ["dual", "Mono to stereo (both sides)"], ["phase", "Invert right channel phase"], ["karaoke", "Remove centred vocals (karaoke)"]]), ...bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "stereo-to-mono", name: "Stereo to Mono and Channel Tools", desc: "Mix all channels to mono, keep a numbered channel, swap left and right or fix phase", keywords: "mono converter left right channel swap", accept: AUDIO, opts: [sel("op", "Do", [["mono", "Mix to mono"], ["left", "Keep left channel only"], ["right", "Keep right channel only"], ["channel", "Keep one numbered channel"], ["swap", "Swap left and right"], ["dual", "Mono to stereo (both sides)"], ["phase", "Invert right channel phase"], ["karaoke", "Remove centred vocals (karaoke)"]]), { ...nm("channelNumber", "Channel number", 1, 1, 32), when: { key: "op", is: ["channel"] } }, ...bitsOpt], run: async ({ files, o }) => {
     const src = await decodeAudio(files[0]), L = src.getChannelData(0), R = src.numberOfChannels > 1 ? src.getChannelData(1) : L, n = src.length, rate = src.sampleRate;
+    if (o.op === "channel") {
+      const selected = selectAudioChannel(src, o.channelNumber);
+      if (!selected) return { error: km("Choose a whole channel number from 1 to {n}.", { n: src.numberOfChannels }) };
+      return audioOut(selected, `${base(files[0].name)}-channel-${Number(o.channelNumber)}`, o,
+        km("Channel {n} of {total}", { n: Number(o.channelNumber), total: src.numberOfChannels }));
+    }
+    if (src.numberOfChannels > 2 && ["swap", "phase", "karaoke"].includes(String(o.op))) {
+      return { error: km("This operation needs a mono or stereo file. Mix all channels to mono, or keep one numbered channel.") };
+    }
+    const mix = o.op === "mono" || o.op === "dual" ? mixAudioChannels(src) : null;
     const mk = (chs: Float32Array[]) => { const b = makeBuffer(chs.length, n, rate); chs.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return b; };
     const map = (f: (l: number, r: number) => number) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = f(L[i], R[i]); return y; };
-    const out = o.op === "mono" ? mk([map((l, r) => (l + r) / 2)]) : o.op === "left" ? mk([L.slice()]) : o.op === "right" ? mk([R.slice()]) : o.op === "swap" ? mk([R.slice(), L.slice()]) : o.op === "dual" ? mk([map((l, r) => (l + r) / 2), map((l, r) => (l + r) / 2)]) : o.op === "phase" ? mk([L.slice(), map((_, r) => -r)]) : mk([map((l, r) => l - r), map((l, r) => r - l)]);
+    const out = o.op === "mono" ? mk([mix!]) : o.op === "left" ? mk([L.slice()]) : o.op === "right" ? mk([R.slice()]) : o.op === "swap" ? mk([R.slice(), L.slice()]) : o.op === "dual" ? mk([mix!, mix!]) : o.op === "phase" ? mk([L.slice(), map((_, r) => -r)]) : mk([map((l, r) => l - r), map((l, r) => r - l)]);
     return audioOut(out, `${base(files[0].name)}-${o.op}`, o, src.numberOfChannels === 1 && o.op !== "dual" && o.op !== "mono" ? km("The file was already mono, so both sides are the same.") : undefined);
   } }),
   me({ slug: "audio-spectrogram", name: "Audio Spectrogram", desc: "See the frequencies in a sound over time, as a picture", keywords: "spectrum frequency analyzer fft", accept: AUDIO, opts: [sel("scale", "Frequency scale", [["log", "Logarithmic (music, speech)"], ["lin", "Linear"]]), sel("size", "Detail", [["1024", "Fast"], ["2048", "Balanced"], ["4096", "Fine frequency"]], "2048"), rg("range", "Dynamic range", 90, 40, 120, 5, "dB"), nm("w", "Width", 1600, 400, 4000, 100, "px"), nm("h", "Height", 600, 200, 1600, 50, "px")], run: async ({ files, o, progress }) => {

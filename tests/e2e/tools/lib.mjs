@@ -55,12 +55,10 @@ export const helpers = (page, fx) => ({
     const box = await this.stage().boundingBox();
     await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
   },
-  // Page thumbnails (pages mode), drawn; in Extract and Remove each has a select button with aria-pressed.
-  waitPages: (n) => page.waitForFunction((n) => {
-    const imgs = [...document.querySelectorAll("main ul li img")];
-    return imgs.length >= n && imgs.every((i) => i.naturalWidth > 0);
-  }, n, { timeout: 30000 }),
-  thumb: (i) => page.locator("main ul li button[aria-pressed]").nth(i),
+  // Wait for interactive page cards, not their lazy images: page operations
+  // remain available while thumbnails render. Image readiness has its own tests.
+  waitPages: (n) => page.waitForFunction((n) => document.querySelectorAll("main [data-page-board] > li").length === n, n, { timeout: 30000 }),
+  thumb: (i) => page.locator("main [data-page-board] .page-swipe[aria-pressed]").nth(i),
   waitStage: () => page.waitForFunction(() => !!document.querySelector("main [data-stage] img"), null, { timeout: 30000 }),
 });
 
@@ -239,6 +237,10 @@ export async function makeFixtures(browser, dir) {
 
   const report = readFileSync(join(fixtures, "report.pdf"));
   writeFileSync(join(dir, "truncated.pdf"), report.subarray(0, Math.floor(report.length * 0.6)));
+  const plainPdf = Buffer.from(await (await PDFDocument.load(report)).save({ useObjectStreams: false }));
+  const xref = plainPdf.lastIndexOf("\nxref\n");
+  if (xref < 0) throw new Error("expected a plain cross-reference table for the repair fixture");
+  writeFileSync(join(dir, "missing-xref.pdf"), plainPdf.subarray(0, xref + 1));
   writeFileSync(join(dir, "page.html"), `<!doctype html><html><head><meta charset="utf-8"><title>Test page</title></head><body><h1>Hello HTML fixture</h1><p>Paragraph with <b>bold</b> text.</p><table border=1><tr><td>A</td><td>B</td></tr></table><script>document.body.insertAdjacentHTML('beforeend','<p id=ran>SCRIPT RAN</p>')</script></body></html>`);
 }
 

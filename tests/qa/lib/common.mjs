@@ -20,6 +20,7 @@ export const engines = () => (arg("browsers", process.env.QA_BROWSERS ?? "chromi
 // can run headless; permissions are granted per context below.
 export const launch = (name) => pw[name].launch({
   ...(name === "chromium" && process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
+  ...(name === "webkit" && process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {}),
   args: name === "chromium" ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] : [],
 });
 

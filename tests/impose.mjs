@@ -52,6 +52,30 @@ await test("booklet order: 8 pages are two sheets, [8,1] [2,7] and [6,3] [4,5]",
   ok(width > height && Math.abs(width - 842) < 1, `landscape sheet ${width}×${height}`);
 });
 
+await test("booklet and N-up preserve the slot of a real blank PDF page", async () => {
+  const source = await labelled(4, (i) => i === 2 ? "" : `P${i}`);
+  const src = await PDFDocument.load(source);
+  eq(src.getPage(1).node.Contents(), undefined, "blank fixture has no content stream");
+  const [book] = await im.booklet(asFile(source), { paper: "same", binding: "left" });
+  eq(JSON.stringify(await pagesText(await bytesOf(book.blob))), JSON.stringify(["P4 P1", "P3"]), "blank remains on back left");
+  const [many] = await im.nUp(asFile(source), { per: 2, paper: "same", frame: true });
+  eq(JSON.stringify(await pagesText(await bytesOf(many.blob))), JSON.stringify(["P1", "P3 P4"]), "blank does not shift other pages");
+});
+await test("booklet keeps the left/right fold on landscape input and named paper", async () => {
+  const input = asFile(await labelled(4, (i) => `P${i}`, [842, 595]));
+  for (const [paper, expected] of [["same", [842, 595]], ["a4", [841.89, 595.28]]]) {
+    const [out] = await im.booklet(input, { paper, binding: "left" });
+    const doc = await openPdf(await bytesOf(out.blob));
+    try {
+      const page = await doc.getPage(1);
+      const [left, bottom, right, top] = page.view;
+      ok(Math.abs(right - left - expected[0]) < 0.1 && Math.abs(top - bottom - expected[1]) < 0.1, `landscape ${paper}: ${page.view}`);
+      const words = (await page.getTextContent()).items.filter((item) => /^P[14]$/.test(item.str));
+      eq(words.map((item) => item.str).join(), "P4,P1", "front order");
+      ok(words[0].transform[4] < expected[0] / 2 && words[1].transform[4] > expected[0] / 2, "left and right panels");
+    } finally { await (await load("common")).closePdf(doc); }
+  }
+});
 await test("booklet: 6 pages are padded with blanks; right binding reads the other way", async () => {
   const [out] = await im.booklet(asFile(await labelled(6)), { paper: "a4", binding: "right" });
   const texts = await pagesText(await bytesOf(out.blob));
@@ -159,6 +183,43 @@ await test("alternate and mix: fronts and reversed backs interleave", async () =
   eq(JSON.stringify(await pagesText(await bytesOf(plain.blob))), JSON.stringify(["A1", "Z", "A2", "A3"]), "uneven");
 });
 
+await test("resize: custom dimensions stay exact for every rotation and orientation setting", async () => {
+  const src = await PDFDocument.create();
+  for (const [w, h, angle] of [[595, 842, 0], [842, 595, 0], [842, 595, 90], [595, 842, 270]]) {
+    const p = src.addPage([w, h]);
+    p.setRotation({ type: "degrees", angle });
+    p.drawText("keep me", { x: 25, y: 40 });
+  }
+  const input = asFile(await src.save());
+  for (const orientation of ["auto", "portrait", "landscape"]) {
+    const [out] = await runTool("resize", [input], { pageSize: "custom", pageWidth: 200, pageHeight: 100, orientation });
+    const doc = await openPdf(await bytesOf(out.blob));
+    for (let n = 1; n <= 4; n++) {
+      const page = await doc.getPage(n);
+      const { width, height } = page.getViewport({ scale: 1 });
+      ok(Math.abs(width - 200 * 72 / 25.4) < 0.02 && Math.abs(height - 100 * 72 / 25.4) < 0.02, `${orientation}, page ${n}: ${width}x${height}`);
+      ok((await page.getTextContent()).items.some((item) => item.str === "keep me"), `page ${n} retains its content`);
+    }
+  }
+});
+await test("resize: the old crop still clips artwork when larger paper adds margins", async () => {
+  const pdf = await PDFDocument.create(), page = pdf.addPage([400, 300]);
+  page.setCropBox(100, 50, 200, 200);
+  page.drawRectangle({ x: 20, y: 100, width: 60, height: 50, color: rgb(1, 0, 0) });
+  page.drawRectangle({ x: 125, y: 100, width: 50, height: 50, color: rgb(0, 1, 0) });
+  const [out] = await im.resize(asFile(await pdf.save()), { paper: "200x200mm", noUp: true });
+  const doc = await openPdf(await bytesOf(out.blob));
+  const first = await doc.getPage(1);
+  const viewport = first.getViewport({ scale: 1 });
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const ctx = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)).getContext("2d");
+  await first.render({ canvasContext: ctx, viewport }).promise;
+  const offsetX = (viewport.width - 200) / 2 - 100;
+  const offsetY = (viewport.height - 200) / 2 - 50;
+  const sample = (x, y) => Array.from(ctx.getImageData(Math.round(x + offsetX), Math.round(viewport.height - y - offsetY), 1, 1).data).join(",");
+  eq(sample(50, 125), "255,255,255,255", "art outside source crop stays hidden");
+  eq(sample(150, 125), "0,255,0,255", "visible artwork stays on the sheet");
+});
 await test("resize: a Letter page becomes A4 with its text and its link moved along", async () => {
   const doc = await PDFDocument.load(await labelled(1, () => "Hello", [612, 792]));
   const page = doc.getPage(0);

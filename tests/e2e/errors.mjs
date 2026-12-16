@@ -41,7 +41,15 @@ await suite(async ({ browser, test }) => {
     if ((await link.getAttribute("href")) !== "/en/unlock-pdf") throw new Error("no Unlock link");
     if (!(await alert.innerText()).includes("locked-report.pdf")) throw new Error("no file name");
     if (ms > 2000) throw new Error(`took ${ms} ms`);
-    return `${ms} ms`;
+    // Stay on Sign and choose a usable file; a failed cold open must not
+    // poison the editor or leave the earlier notice on the next document.
+    await pick(page, ["report.pdf"]);
+    await alert.waitFor({ state: "hidden", timeout: 5000 });
+    await page.waitForFunction(() => {
+      const img = document.querySelector("main [data-stage] img");
+      return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0;
+    }, null, { timeout: 15000 });
+    return `${ms} ms; next PDF opened`;
   });
 
   await test("protect-pdf: a protected file is already protected", async () => {
