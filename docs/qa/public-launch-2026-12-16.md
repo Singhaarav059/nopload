@@ -38,6 +38,21 @@ was checked at `fb70345`; the audit branch is a separate candidate.
   fixture, unsupported browser codec, blocked permission, or renderer crash
   is reported separately and cannot verify a tool.
 
+## Additional measured evidence
+
+- An isolated Chromium engine sweep represented 299 Kit routes in five families
+  and completed structural checks on 7,604 option outputs. The run separately
+  recorded 112 fixture/validity questions, a confirmed NATO reverse-conversion
+  defect, and a headless renderer crash that passed when isolated. These counts
+  are not an assertion that all semantics or every input combination passed.
+- The NATO correction is tested across all nine spacing/casing combinations,
+  including X-ray and word boundaries. A targeted rerun with corrected CSV,
+  barcode and document fixtures checked 173 overlapping option outputs;
+  do not add those to the broad total.
+- The combined settings inventory has 19,692 planned witnesses across 662
+  entries. Many are aliases; most dedicated screens need separate UI-specific
+  tests. Independent hardware-backed Safari capture still needs real devices.
+
 ## Reproduce
 
 `node tests/qa/kit-option-plan.mjs` writes the option inventory. Against a

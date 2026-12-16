@@ -63,6 +63,38 @@ const DATA_SAMPLE = {
   md: "| name | count |\n| --- | --- |\n| Alice | 2 |\n| Bob | 3 |",
 };
 
+const CODE_SAMPLE = { ean13: "123456789012", ean8: "1234567", upca: "12345678901", upce: "123450", itf: "123456", itf14: "1234567890123" };
+const SIMPLE_CSV = new Set(["csv-duplicates", "csv-merge-columns", "csv-sort-filter", "csv-column-extractor"]);
+const DOC_SAMPLE = { md: "# Audit sample\n\nA **simple** body.", html: "<h1>Audit sample</h1><p>A <strong>simple</strong> body.</p>" };
+function optionInput(t, option, witness, assignments, dflt) {
+  const o = { ...assignments };
+  const current = (key) => o[key] ?? t.opts.find((field) => field.key === key)?.default;
+  const converter = t.under ?? t.slug;
+  const from = t.convert?.from, to = t.convert?.to;
+  // An independent option on a converter still needs different formats.
+  if (from && to && current(from) === current(to)) {
+    const pick = (key) => t.opts.find((field) => field.key === key)?.choices.find((value) => value !== current(key) && value !== "auto");
+    if (option.key === from) o[to] = pick(to);
+    else if (option.key === to) o[from] = pick(from);
+    else if (!Object.hasOwn(o, from)) o[from] = pick(from);
+    else if (!Object.hasOwn(o, to)) o[to] = pick(to);
+  }
+  const source = from ? current(from) : null;
+  const takesFiles = source && t.convert.files?.includes(source);
+  const forcedFile = converter === "text-format-converter" ? { docx: "brief.docx", pdf: "two.pdf" }[source] : undefined;
+  const files = source ? (takesFiles ? forcedFile ? [forcedFile] : defaultFiles({ ...t, accept: t.convert.accept?.[source], input: t.convert.many ? "files" : "file" }) : []) : dflt.files;
+  let text = dflt.text;
+  if (converter === "data-converter" && source) text = DATA_SAMPLE[source] ?? text;
+  if (converter === "text-format-converter" && source) text = DOC_SAMPLE[source] ?? text;
+  if (t.slug === "barcode-generator") text = CODE_SAMPLE[current("kind")] ?? text;
+  if (t.slug === "json-validator") text = '{"name":"First","name":"Second"}';
+  if (t.slug === "xml-validator") text = "<root><item>One</item><item>Two</item></root>";
+  // These known samples have no quoted embedded commas; every comma is
+  // therefore a separator, not data that would have to be quoted/escaped.
+  if (SIMPLE_CSV.has(t.slug) && option.key === "delim" && witness.value) text = text.replaceAll(",", witness.value);
+  return { ...dflt, text, files, o };
+}
+
 const fxOk = (n) => made[n] === true || existsSync(join(FX, n.split(">")[0]));
 function variants(t) {
   const v = [];
@@ -83,13 +115,8 @@ function variants(t) {
         // assertion that a specific option's input grammar is supported.
         if (witness.image || o.type === "text" || o.type === "textarea") continue;
         const overrides = { ...dflt.o, ...Object.fromEntries(reveal), [o.key]: witness.value };
-        const source = t.convert?.from && (overrides[t.convert.from] ?? t.opts.find((x) => x.key === t.convert.from)?.default);
-        const takesFiles = source && t.convert.files?.includes(source);
-        const actualFiles = source ? (takesFiles ? defaultFiles({ ...t, accept: t.convert.accept?.[source], input: t.convert.many ? "files" : "file" }) : []) : files;
-        const dataConverter = (t.under ?? t.slug) === "data-converter";
-        const text = dataConverter && source ? DATA_SAMPLE[source] ?? dflt.text : dflt.text;
         v.push({ name: `${o.key}=${witness.value}${witness.custom ? " (custom)" : ""}`, kind: "option",
-          spec: { ...dflt, text, files: actualFiles, o: overrides } });
+          spec: optionInput(t, o, witness, overrides, dflt) });
       }
     }
     return v;
