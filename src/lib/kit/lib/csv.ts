@@ -2,39 +2,59 @@
 // newlines inside quotes. The delimiter is guessed unless given.
 
 export function guessDelimiter(s: string) {
-  const head = s.split(/\r?\n/).slice(0, 5).join("\n");
-  const score = (d: string) => head.split("\n").map((l) => l.split(d).length - 1);
-  return [",", "\t", ";", "|"].map((d) => ({ d, n: score(d) })).filter((x) => x.n[0] > 0).sort((a, b) => {
-    const va = new Set(a.n).size, vb = new Set(b.n).size;
-    return va - vb || b.n[0] - a.n[0];
-  })[0]?.d ?? ",";
+  // Score complete records instead of physical lines, and never count
+  // separators inside quotes. Bound the sample for very large files.
+  const sample = s.replace(/^\ufeff/, "").slice(0, 64 * 1024);
+  return [",", "\t", ";", "|"].map((d) => ({ d, n: scanCsv(sample, d, 5).rows.map((r) => r.length) }))
+    .filter((x) => x.n[0] > 1).sort((a, b) => {
+      const va = new Set(a.n).size, vb = new Set(b.n).size;
+      return va - vb || b.n[0] - a.n[0];
+    })[0]?.d ?? ",";
+}
+
+function scanCsv(s: string, d: string, limit = Infinity) {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false, started = false, closed = false;
+  let misplacedQuotes = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"') {
+        if (s[i + 1] === '"') { cell += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else cell += c;
+    } else if (c === d[0] && s.startsWith(d, i)) {
+      row.push(cell); cell = ""; started = closed = false; i += d.length - 1;
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && s[i + 1] === "\n") i++;
+      // Ignore physical blank lines but keep explicitly quoted empty cells.
+      if (started || row.length) { row.push(cell); rows.push(row); }
+      if (rows.length === limit) return { rows, unclosedQuote: false, misplacedQuotes };
+      row = []; cell = ""; started = closed = false;
+    } else if (c === '"' && !started) {
+      quoted = started = true;
+    } else {
+      if (closed || c === '"') misplacedQuotes = true;
+      cell += c; started = true;
+    }
+  }
+  if (started || row.length) { row.push(cell); rows.push(row); }
+  return { rows, unclosedQuote: quoted, misplacedQuotes };
+}
+
+export function inspectCsv(s: string, delim?: string) {
+  const text = s.replace(/^\ufeff/, ""); // Excel's UTF-8 BOM isn't part of the first header
+  return scanCsv(text, delim || guessDelimiter(text));
 }
 
 export function parseCsv(s: string, delim?: string): string[][] {
-  s = s.replace(/^\ufeff/, ""); // Excel's UTF-8 BOM isn't part of the first header
-  const d = delim || guessDelimiter(s);
-  const rows: string[][] = [];
-  let row: string[] = [], cell = "", q = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) {
-      if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-      else cell += c;
-    } else if (c === '"' && cell === "") q = true;
-    else if (c === d) { row.push(cell); cell = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && s[i + 1] === "\n") i++;
-      row.push(cell); rows.push(row); row = []; cell = "";
-    } else cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => !(r.length === 1 && r[0] === ""));
+  return inspectCsv(s, delim).rows;
 }
 
 export function toCsv(rows: (string | number | boolean | null | undefined)[][], d = ",") {
   return rows.map((r) => r.map((c) => {
     const s = c == null ? "" : String(c);
-    return s.includes(d) || /["\n\r]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return (s === "" && r.length === 1) || s.includes(d) || /["\n\r]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(d)).join("\n");
 }
 
