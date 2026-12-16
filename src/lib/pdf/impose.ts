@@ -131,6 +131,10 @@ export async function nUp(file: File, o: { per: number; paper: string; frame: bo
     : o.margin && o.margin !== "auto" && Number.isFinite(mm) && mm >= 0 ? Math.min((mm / 25.4) * 72, Math.min(sw, sh) / 4)
     : Math.min(sw, sh) * marginFor(per);
   const cw = (sw - 2 * m) / cols, ch = (sh - 2 * m) / rows;
+  // Keep the requested outer margin, but cap the internal gutter to the
+  // cell size. Dense grids used to get negative placement scales with a
+  // wide margin, turning every page upside down on the downloaded sheet.
+  const inset = Math.min(m / 4, cw / 4, ch / 4);
   for (let i = 0; i < pages.length; i += per) {
     progress?.(i, pages.length);
     const sheet = out.addPage([sw, sh]);
@@ -139,7 +143,7 @@ export async function nUp(file: File, o: { per: number; paper: string; frame: bo
       const [c, r] = o.order === "columns" ? [Math.floor(k / rows), k % rows]
         : o.order === "rtl" ? [cols - 1 - (k % cols), Math.floor(k / cols)]
         : [k % cols, Math.floor(k / cols)];
-      place(sheet, pages[i + k], m + c * cw + m / 4, sh - m - (r + 1) * ch + m / 4, cw - m / 2, ch - m / 2, o.frame);
+      place(sheet, pages[i + k], m + c * cw + inset, sh - m - (r + 1) * ch + inset, cw - 2 * inset, ch - 2 * inset, o.frame);
     }
   }
   return [{ name: `${baseName(file.name)}-${per}-up.pdf`, blob: await save(out) }];
