@@ -176,7 +176,7 @@ function decodeHeif(buffer: ArrayBuffer): Promise<ImageData> {
 }
 
 // ── TIFF through UTIF.js.
-async function* tiffPages(blob: Blob): AsyncGenerator<{ image: ImageBitmap; dpi: [number, number]; lossless: boolean }> {
+async function* tiffPages(blob: Blob, maxPixels?: number): AsyncGenerator<{ image: ImageBitmap; dpi: [number, number]; lossless: boolean }> {
   const mod = await import("utif2");
   const UTIF = ((mod as unknown as { default?: typeof mod }).default ?? mod) as typeof mod;
   const buffer = await blob.arrayBuffer();
@@ -198,6 +198,10 @@ async function* tiffPages(blob: Blob): AsyncGenerator<{ image: ImageBitmap; dpi:
   const pages = ifds.filter((ifd) => !((tag(ifd, 254) ?? 0) & 1));
   if (!pages.length) throw unsupported(blob);
   for (const ifd of pages) {
+    if (maxPixels !== undefined) {
+      const w = tag(ifd, 256), h = tag(ifd, 257);
+      if (!w || !h || w < 1 || h < 1 || w * h > maxPixels) throw unsupported(blob);
+    }
     // One page's raster in memory at a time.
     let rgba: Uint8Array | null;
     try {
@@ -294,17 +298,17 @@ async function heifImage(blob: Blob): Promise<ImageBitmap> {
 type Frame = { image: ImageBitmap; points?: [number, number]; dpi?: [number, number]; lossless: boolean };
 
 // Every image in a file, upright, one at a time (a TIFF can hold hundreds).
-async function* frames(blob: Blob, kind: Kind): AsyncGenerator<Frame> {
-  if (kind === "tiff") yield* tiffPages(blob);
+async function* frames(blob: Blob, kind: Kind, maxTiffPixels?: number): AsyncGenerator<Frame> {
+  if (kind === "tiff") yield* tiffPages(blob, maxTiffPixels);
   else if (kind === "svg") yield { ...(await svgImage(blob)), lossless: true };
   else if (kind === "heif") yield { image: await heifImage(blob), lossless: false };
   else yield { image: await browserDecode(blob), lossless: kind === "png" };
 }
 
 // The first image of a file, upright (Scan's filters).
-export async function loadImage(blob: Blob): Promise<ImageBitmap> {
+export async function loadImage(blob: Blob, { maxTiffPixels }: { maxTiffPixels?: number } = {}): Promise<ImageBitmap> {
   const kind = await kindOf(blob);
-  for await (const f of frames(blob, kind)) return f.image;
+  for await (const f of frames(blob, kind, maxTiffPixels)) return f.image;
   throw unsupported(blob);
 }
 

@@ -132,7 +132,7 @@ const CASES = [
   ["resize bad size says why", "resize-video", ["a.mp4"], { to: "big" }, (r) => must(/1600x900/.test(r.error ?? ""), r.error)],
   ["stabilize", "stabilize-video", ["shaky.mp4"], { vfmt: "mp4" }, (r, p) => { must(p[0].v.w === 640, `${p[0].v.w}`); near(p[0].v.frames, 60, 2, "frames"); }],
   ["subtitles from srt", "burn-subtitles", ["a.mp4", "subs.srt"], { vfmt: "same" }, (r, p) => { must(/2 subtitles/.test(r.note ?? ""), r.note); near(p[0].dur, 4, 0.2, "length"); must(p[0].a, "sound kept"); }],
-  ["subtitles typed", "burn-subtitles", ["a.mp4"], { subs: "00:00:01,000 --> 00:00:02,000\nTyped", vfmt: "webm" }, (r) => must(/1 subtitles/.test(r.note ?? ""), r.note)],
+  ["subtitles typed", "burn-subtitles", ["a.mp4"], { subs: "00:00:01,000 --> 00:00:02,000\nTyped", vfmt: "webm" }, (r, p) => { must(/\b1 subtitle burned in\b/.test(r.note ?? ""), r.note); near(p[0].dur, 4, 0.2, "length"); must(p[0].a, "sound kept"); }],
   ["subtitles none says why", "burn-subtitles", ["a.mp4"], { subs: "" }, (r) => must(/No subtitles/.test(r.error ?? ""), r.error)],
   ["images to video + music", "images-to-video", ["p1.png", "p2.png", "song.mp3"], { each: 1.5, fade: 0.5, size: "640x360", fps: "30", vfmt: "mp4" }, (r, p) => { near(p[0].dur, 3, 0.15, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 90, 1, "frames"); must(p[0].a, "music"); }],
   ["slideshow fades picture and letterbox together", "images-to-video", ["p1.png", "p2.png"], { each: 1.5, fade: 0.5, size: "640x360", fps: "30", fit: "contain", bg: "#000000", vfmt: "mp4" }, (r) => {
