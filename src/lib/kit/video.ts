@@ -489,37 +489,58 @@ export const VIDEO_TOOLS: KitTool[] = [
       const cv = new OffscreenCanvas(W, H), g = cv.getContext("2d")!;
       const vs = new m.CanvasSource(cv, { codec: CODECS_FOR[fmt][0], bitrate: new m.Quality(String(o.vq) as QualityLevel) });
       output.addVideoTrack(vs, { frameRate: fps });
-      const total = pics.length * each;
+      const frames = Math.max(1, Math.round(each * fps));
       let song: AudioBuffer | null = null;
-      if (music) { try { song = await fitLength(await stereo48(await decodeAudio(music)), total); } catch { song = null; } }
+      if (music) {
+        try { song = await stereo48(await decodeAudio(music)); }
+        catch (e) { return { error: `${music.name}: ${why(e, km("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work."))}` }; }
+      }
       const acodec = fmt === "webm" ? "opus" : "aac";
       const as = song ? new m.AudioBufferSource({ codec: acodec, bitrate: 192_000 }) : null;
       if (as) { if (acodec === "aac") (await import("@mediabunny/aac-encoder")).registerAacEncoder(); output.addAudioTrack(as); }
       await output.start();
       const { decode } = await import("./lib/img");
-      const place = (im: ImageBitmap | HTMLImageElement | OffscreenCanvas, alpha: number) => {
-        const iw = im.width, ih = im.height, s = o.fit === "cover" ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
-        g.globalAlpha = alpha; g.drawImage(im, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s); g.globalAlpha = 1;
-      };
-      let prev: Awaited<ReturnType<typeof decode>> | null = null, n = 0;
-      for (let i = 0; i < pics.length; i++) {
-        if (signal?.aborted) break;
-        const im = await decode(pics[i]);
-        const frames = Math.max(1, Math.round(each * fps));
-        for (let k = 0; k < frames; k++) {
-          const t = k / fps;
-          g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
-          if (prev && fade > 0 && t < fade) { place(prev, 1); place(im, t / fade); } else place(im, 1);
-          await vs.add(n / fps, 1 / fps);
-          n++;
+      // Crossfade complete slides. Fading only the incoming image leaves the
+      // previous image at full strength wherever the incoming slide has bars.
+      let slide = new OffscreenCanvas(W, H), prev: OffscreenCanvas | null = null, n = 0, done = 0;
+      try {
+        for (const pic of pics) {
+          if (signal?.aborted) break;
+          const im = await decode(pic);
+          const sg = slide.getContext("2d")!;
+          const iw = im.width, ih = im.height, scale = o.fit === "cover" ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
+          sg.fillStyle = String(o.bg); sg.fillRect(0, 0, W, H);
+          sg.drawImage(im, (W - iw * scale) / 2, (H - ih * scale) / 2, iw * scale, ih * scale);
+          if (im instanceof ImageBitmap) im.close();
+          for (let k = 0; k < frames; k++) {
+            const t = k / fps;
+            if (prev && fade > 0 && t < fade) {
+              g.drawImage(prev, 0, 0);
+              g.globalAlpha = t / fade;
+              g.drawImage(slide, 0, 0);
+              g.globalAlpha = 1;
+            } else g.drawImage(slide, 0, 0);
+            await vs.add(n / fps, 1 / fps);
+            n++;
+          }
+          const next = prev ?? new OffscreenCanvas(W, H);
+          prev = slide; slide = next;
+          progress(++done / pics.length);
         }
-        prev = im;
-        progress((i + 1) / pics.length);
+        if (!n) {
+          await output.cancel();
+          return { error: km("Stopped before any file was done.") };
+        }
+        // At low custom frame rates, rounding each slide to whole frames can
+        // change the total duration. Match the sound to the frames we wrote.
+        if (as && song) await as.add(await fitLength(song, n / fps));
+        await output.finalize();
+      } catch (e) {
+        await output.cancel().catch(() => {});
+        throw e;
       }
-      if (as && song) await as.add(song);
-      await output.finalize();
       const blob = new Blob([(output.target as InstanceType<typeof m.BufferTarget>).buffer!], { type: VIDEO_FORMATS[fmt].mime });
-      return { video: blob, name: `slideshow.${extFor(fmt)}`, note: [km("{n|one:# photo|other:# photos}", { n: pics.length }), fmtTime(n / fps), `${W} × ${H}`, song ? km("with music") : "", bytes(blob.size)].filter(Boolean).join(" · ") };
+      return { video: blob, name: `slideshow.${extFor(fmt)}`, note: [km("{n|one:# photo|other:# photos}", { n: done }), fmtTime(n / fps), `${W} × ${H}`, song ? km("with music") : "", bytes(blob.size), signal?.aborted ? km("Stopped early") : ""].filter(Boolean).join(" · ") };
     } }),
 ];
 

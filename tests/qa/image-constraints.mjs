@@ -46,6 +46,22 @@ try {
         must(bytes.length > 2048 && /exceeds|requested dimensions/i.test(out.note ?? ""), `unexpected result ${bytes.length}: ${out.note}`);
         return `${size.width}×${size.height}, ${bytes.length} bytes; limit explained`;
       });
+      await r.test(engine, "Image Compressor offers real raw and Deflate TIFF", async () => {
+        const outputs = [];
+        for (const [e_tiffz, compression] of [[false, 1], [true, 8]]) {
+          const result = await run("image-compressor", { files: ["large.png"], o: { fmt: "tiff", e_tiffz, keepSmaller: false } });
+          must(result.files?.length === 1 && /\.tiff?$/.test(result.files[0].name), JSON.stringify(result).slice(0, 180));
+          const data = Buffer.from(result.files[0].b64, "base64");
+          const ifd = data.readUInt32LE(4), n = data.readUInt16LE(ifd);
+          const tag = Array.from({ length: n }, (_, index) => ifd + 2 + index * 12).find((p) => data.readUInt16LE(p) === 259);
+          must(tag && data.readUInt16LE(tag + 8) === compression, `wrong TIFF compression tag; expected ${compression}`);
+          const { data: pixels, info } = await sharp(data).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          must(info.width === 64 && info.height === 64 && pixels.every((v) => v === 255), "TIFF output changed dimensions or pixels");
+          outputs.push(data.length);
+        }
+        must(outputs[1] < outputs[0], "Deflate must shrink this solid image");
+        return `Lossless TIFF, ${outputs[0]} B raw / ${outputs[1]} B Deflate`;
+      });
       await r.test(engine, "different source sizes are not pixel-identical after optional scaling", async () => {
         for (const align of ["actual", "scale"]) {
           const out = await run("compare-images", { files: ["small.png", "large.png"], o: { align, tol: 16 } });
