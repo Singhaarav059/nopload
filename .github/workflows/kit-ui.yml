@@ -3,14 +3,17 @@ name: Kit UI
 on:
   workflow_dispatch:
   push:
-    branches: [dot/nopload-kit-ui-verification, dot/allkit-qa-20261215]
+    branches: [main, dot/nopload-kit-ui-verification, 'dot/allkit-*']
     paths:
       - '.github/workflows/kit-ui.yml'
-      - 'src/lib/kit/**'
-      - 'src/components/kit/**'
-      - 'src/components/ResultGallery.tsx'
-      - 'src/components/useDisplayUrl.ts'
-      - 'scripts/serve-static.mjs'
+      - 'src/**'
+      - 'public/**'
+      - 'functions/**'
+      - 'scripts/**'
+      - 'next.config.ts'
+      - 'security-headers.json'
+      - 'package.json'
+      - '.node-version'
       - 'tests/qa/**'
       - 'tests/e2e/**'
       - 'package-lock.json'
