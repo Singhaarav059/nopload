@@ -517,7 +517,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-desk-chips button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--b-r-sm); font-size: 13.5px; font-weight: 500; color: var(--b-ink-2); transition: background-color var(--b-fast) var(--b-ease), color var(--b-fast) var(--b-ease); }
 .tk-desk-chips button:hover { background: var(--b-fill); color: var(--b-ink); }
 .tk-desk-chips button[aria-pressed="true"] { background: var(--b-ink); color: var(--b-bg); }
-.tk-desk-chips small { font-size: 12px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.tk-desk-chips small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .tk-desk-view { display: flex; gap: 2px; border: 1px solid var(--b-line); border-radius: var(--b-r-ctl); padding: 2px; background: var(--b-raised); }
 .tk-desk-view button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--b-r-sm); }
 .tk-desk-view button[aria-pressed=true] { background: var(--b-ink); color: var(--b-bg); }
@@ -677,6 +677,9 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   .tk-grab-chev { width: 7px; height: 7px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; rotate: 45deg; translate: 0 2px; transition: rotate var(--b-mid) var(--b-ease); }
   .tk-grab[aria-expanded="true"] .tk-grab-chev { rotate: 225deg; translate: 0 -2px; }
   .kw-panel[data-sheet] { position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom)); z-index: 30; margin: 0 -8px -8px; padding: 0 16px 12px !important; border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); border: 1px solid var(--b-line) !important; box-shadow: 0 -12px 32px -18px rgb(16 24 40 / 0.35) !important; }
+  /* Once files are ready, settings stay open in the page rather than sitting
+     on top of the gallery and intercepting its download controls. */
+  .kw:has(.kw-out [data-result-gallery]) .kw-panel[data-sheet] { position: relative; bottom: auto; z-index: auto; }
   .kw-panel[data-sheet="shut"] > :not(.tk-grab, .kw-go-row) { display: none !important; }
   .kw-panel[data-sheet="open"] { display: flex; flex-direction: column; max-height: 72dvh; overflow: clip; }
   .kw-panel[data-sheet="open"] > .kw-panel-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
