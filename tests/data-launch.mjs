@@ -181,3 +181,24 @@ await test("case converter keeps diacritics in prose and applies hidden settings
   assert.equal(await convert("snake"), "cafe_and_nasa");
   assert.equal(await convert("snake", { ascii: false }), "café_and_nasa");
 });
+
+await test("NATO round-trips X-ray, word boundaries, all letter separators and casing options", async () => {
+  const { TEXT_TOOLS } = await moduleForNode("src/lib/kit/text.ts", "data-launch-text-nato");
+  const tool = TEXT_TOOLS.find((t) => t.slug === "nato-alphabet");
+  const convert = (text, opts) => tool.run({
+    text, text2: "", files: [], progress() {},
+    o: { ...Object.fromEntries(tool.opts.map((op) => [op.key, op.default])), ...opts },
+  });
+  const fixture = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789";
+  for (const sep of [" ", "\n", " - "]) {
+    for (const letterCase of ["title", "upper", "lower"]) {
+      const encoded = await convert(fixture, { sep, case: letterCase });
+      assert.match(encoded, /x-ray/i);
+      assert.equal(await convert(encoded, { dir: "from" }), fixture, `separator ${JSON.stringify(sep)}, casing ${letterCase}`);
+    }
+  }
+  assert.equal(await convert("alpha-X‑ray, juliet / nine", { dir: "from" }), "AXJ 9");
+  assert.equal(await convert("Alfa\r\nBravo\r\n\r\nCharlie", { dir: "from" }), "AB C");
+  assert.equal(await convert("Alfa unfamiliar Bravo!", { dir: "from" }), "A unfamiliar B!");
+  assert.equal(await convert("unfamiliar text", { dir: "from" }), "unfamiliar text");
+});

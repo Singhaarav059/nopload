@@ -691,7 +691,21 @@ export const TEXT_TOOLS: KitTool[] = [
       const D = "Zero One Two Three Four Five Six Seven Eight Niner".split(" ");
       if (o.dir === "from") {
         const back = new Map<string, string>([...N.map((w, i) => [w.toLowerCase(), String.fromCharCode(65 + i)] as [string, string]), ["alpha", "A"], ["juliet", "J"], ["xray", "X"], ...D.map((w, i) => [w.toLowerCase(), String(i)] as [string, string]), ["nine", "9"]]);
-        return text.split(/\s*\/\s*|\n/).map((word) => word.split(/[\s,-]+/).map((w) => back.get(w.toLowerCase().replace(/[^a-z]/g, "")) ?? "").join("")).join(" ");
+        // A single line break can separate letters; "/" (or a blank line)
+        // separates words. Match X-ray before treating dashes as separators.
+        const decode = (w: string) => back.get(w.toLowerCase().replace(/[‐‑]/g, "-"));
+        return text.split(/\s*\/\s*|\r?\n[ \t]*\r?\n/).map((word) => {
+          const tokens = [...word.matchAll(/\bx[-‐‑]ray\b|[\p{L}\p{M}\p{N}]+|[^\s,-]/giu)];
+          if (!tokens.some(([value]) => decode(value) !== undefined)) return word.trim();
+          const literalWord = (value: string) => /^\p{L}[\p{L}\p{M}]+$/u.test(value) && decode(value) === undefined;
+          return tokens.map(([value], i) => {
+            const prev = tokens[i - 1];
+            // Keep unfamiliar words visibly distinct instead of silently
+            // swallowing them. Preserve other literal characters as written.
+            const gap = prev ? word.slice(prev.index + prev[0].length, tokens[i].index) : "";
+            return (gap && prev && (literalWord(value) || literalWord(prev[0])) ? gap : "") + (decode(value) ?? value);
+          }).join("");
+        }).join(" ");
       }
       const cs = (w: string) => (o.case === "upper" ? w.toUpperCase() : o.case === "lower" ? w.toLowerCase() : w);
       return [...text.toUpperCase()].map((c) => (/[A-Z]/.test(c) ? cs(N[c.charCodeAt(0) - 65]) : /\d/.test(c) ? cs(D[+c]) : c === " " ? "/" : c)).join(String(o.sep));
