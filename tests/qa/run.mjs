@@ -35,6 +35,7 @@ const SUITES = [
   ["PDF rendering on older browsers", ["tests/qa/pdf-browser-compat.mjs", "--browsers", browsers]],
   ["mobile settings and folder batch workflow", ["tests/qa/batch-workspace.mjs", ...browsers.split(",")]],
   ["directory layout and controls", ["tests/qa/catalog-desk.mjs", "--browsers", browsers]],
+  ["homepage file picker", ["tests/qa/home-file-picker.mjs", "--browsers", browsers]],
   ["large text and Markdown diffs", ["--test", "tests/qa/text-diff.mjs"]],
   ["calendar arithmetic and working-day ranges", ["--test", "tests/add-calendar.mjs"]],
   ["spreadsheet dependency order and long formula chains", ["--test", "tests/qa/sheet-formulas.mjs"]],
