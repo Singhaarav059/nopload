@@ -682,7 +682,18 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   .kw-panel[data-sheet="open"] > .kw-panel-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .kw-panel[data-sheet] > :is(.tk-grab, .kw-go-row) { flex-shrink: 0; }
   .ws-opts[data-sheet="shut"] { display: none; }
-  .ws-opts[data-sheet="open"] { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 118px); z-index: var(--z-sheet); max-height: 60dvh; overflow-y: auto; border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 -16px 40px -20px rgb(16 24 40 / 0.45) !important; }
+  .ws-opts[data-sheet="open"] {
+    --ws-sheet-bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 118px);
+    --ws-sheet-top: max(12px, env(safe-area-inset-top));
+    position: fixed; left: 0; right: 0; bottom: var(--ws-sheet-bottom); z-index: var(--z-sheet);
+    /* In phone landscape the tab bar and action row leave less than 60dvh.
+       Put the whole scrolling panel above them instead of clipping the first controls. */
+    max-height: min(60dvh, calc(100dvh - var(--ws-sheet-bottom) - var(--ws-sheet-top)));
+    overflow-y: auto; overscroll-behavior-y: contain;
+    border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+    box-shadow: 0 -16px 40px -20px rgb(16 24 40 / 0.45) !important;
+  }
   .tk-grab-ws { padding-top: 0; min-height: 36px; margin-bottom: 8px; }
   .tk-grab-ws .tk-grab-bar { display: none; }
 }
