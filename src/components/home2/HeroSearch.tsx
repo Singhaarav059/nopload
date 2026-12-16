@@ -67,7 +67,10 @@ export function HeroSearch({ placeholder, pdf, kitIndex, kitAt, locale, label, c
             setOpen(true);
           }
         }} />
-      <label htmlFor="desk-file" className="btn btn-primary hs-choose">{chooseLabel}</label>
+      <button type="button" className="btn btn-primary hs-choose" onClick={() => {
+        setOpen(false);
+        document.getElementById("desk-file")?.click();
+      }}>{chooseLabel}</button>
       {shown && (
         <div className="hs-list">
           {listOpen && <ul id="hs-list" role="listbox" aria-label={label}>

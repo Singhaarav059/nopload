@@ -922,7 +922,7 @@
 "Semicolon": "సెమికోలన్",
 "Pipe": "పైప్",
 "First row is the header": "మొదటి వరుస హెడర్",
-"Sheet (blank = the first)": "షీట్ (ఖాళీ = మొదటిది)",
+"Skip empty sheets": "ఖాళీ షీట్‌లను దాటవేయండి",
 "Attribute prefix": "Attribute ప్రిఫిక్స్",
 "Key for mixed text": "మిశ్రమ టెక్స్ట్ కోసం కీ",
 "Always use arrays for repeated-name elements": "పునరావృత పేరు ఉన్న ఎలిమెంట్‌లకు ఎల్లప్పుడూ అర్రేలు వాడండి",

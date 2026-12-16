@@ -922,7 +922,7 @@
 "Semicolon": "Крапка з комою",
 "Pipe": "Вертикальна риска",
 "First row is the header": "Перший рядок — заголовок",
-"Sheet (blank = the first)": "Аркуш (порожньо = перший)",
+"Skip empty sheets": "Пропускати порожні аркуші",
 "Attribute prefix": "Префікс атрибутів",
 "Key for mixed text": "Ключ для змішаного тексту",
 "Always use arrays for repeated-name elements": "Завжди масиви для елементів з однаковими назвами",

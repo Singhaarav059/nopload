@@ -922,7 +922,7 @@
 "Semicolon": "فاصلة منقوطة",
 "Pipe": "خط عمودي",
 "First row is the header": "الصف الأول هو العنوان",
-"Sheet (blank = the first)": "الورقة (فارغ = الأولى)",
+"Skip empty sheets": "تخطي أوراق العمل الفارغة",
 "Attribute prefix": "بادئة السمات",
 "Key for mixed text": "مفتاح النص المختلط",
 "Always use arrays for repeated-name elements": "استخدام المصفوفات دائمًا للعناصر ذات الأسماء المكررة",

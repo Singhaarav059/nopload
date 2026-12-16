@@ -922,7 +922,7 @@
 "Semicolon": "Точка и запетая",
 "Pipe": "Вертикална черта",
 "First row is the header": "Първият ред е заглавка",
-"Sheet (blank = the first)": "Лист (празно = първият)",
+"Skip empty sheets": "Пропускане на празните листове",
 "Attribute prefix": "Префикс на атрибутите",
 "Key for mixed text": "Ключ за смесен текст",
 "Always use arrays for repeated-name elements": "Винаги масиви за елементи с повтарящи се имена",

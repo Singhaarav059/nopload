@@ -1,6 +1,6 @@
 import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, num, rg, tx, own, jsonProblem, batchSome, pairOf } from "./types";
 import { km } from "./msg";
-import { table, toCsv, parseCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
+import { table, toCsv, parseCsv, inspectCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
 import { flatten, sortKeys, DATA_FORMAT_TOOLS } from "./developer";
@@ -89,7 +89,31 @@ export function cellText(v: unknown): string {
   return f.formula || f.sharedFormula ? "" : JSON.stringify(v);
 }
 const tableOut = (t: Table, name = "data.csv"): Out => ({ parts: [{ table: { head: t.head, rows: t.rows } }, { text: toCsv([t.head, ...t.rows]), name }] });
-const colIndex = (t: Table, name: string) => { const i = t.head.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase()); if (i >= 0) return i; const n = parseInt(name, 10); if (n >= 1 && n <= t.head.length) return n - 1; throw new Error(km("No column \"{name}\". Columns: {cols}", { name, cols: t.head.join(", ") })); };
+const colIndex = (t: Table, name: string) => { const i = colAt(t, name); if (i >= 0 && i < t.head.length) return i; throw new Error(km("No column \"{name}\". Columns: {cols}", { name, cols: t.head.join(", ") })); };
+// Use portable names while retaining Unicode group/sheet names. ZIP and
+// case-insensitive file systems must not overwrite separately selected data.
+function uniqueCsvName(base: string, used: Set<string>): string {
+  const safe = base.replace(/[\p{Cc}<>:"/\\|?*]+/gu, "_").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 100) || "_";
+  const stem = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(safe) ? "_" + safe : safe;
+  let name = stem + ".csv", suffix = 2;
+  const key = () => name.normalize("NFC").toLowerCase();
+  while (used.has(key())) name = `${stem}-${suffix++}.csv`;
+  used.add(key());
+  return name;
+}
+
+function excelNumberOrText(value: string): string | number {
+  const literal = value.trim();
+  // Excel retains 15 significant digits. Don't coerce identifiers, values
+  // rounded by Excel, or under-/overflowing numbers into unreliable numbers.
+  if (!isNum(literal) || /^[-+]?0\d/.test(literal)) return value;
+  const [mantissa] = literal.split(/[eE]/);
+  const digits = mantissa.replace(/\D/g, "").replace(/^0+/, "").replace(/0+$/, "");
+  const number = Number(literal.replace(/,/g, ""));
+  return digits.length <= 15 && Number.isFinite(number)
+    && (number === 0 ? !digits.length : Math.abs(number) >= 2.2250738585072014e-308)
+    ? number : value;
+}
 const json = (s: string) => { try { return JSON.parse(s); } catch (e) { throw new Error(jsonProblem(e, s) ?? String(e)); } };
 // A flattened value as a cell: an empty {} or [] stays JSON, not "[object Object]".
 const cell = (v: unknown) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -336,7 +360,7 @@ export const DATA_TOOLS: KitTool[] = [
     let rows = t.rows;
     if (String(o.fcol).trim()) {
       const i = colIndex(t, String(o.fcol)), v = String(o.fval).toLowerCase();
-      rows = rows.filter((r) => { const x = (r[i] ?? "").trim(), xl = x.toLowerCase(); switch (o.op) { case "contains": return xl.includes(v); case "eq": return xl === v; case "neq": return xl !== v; case "gt": return toNum(x) > +v; case "lt": return toNum(x) < +v; case "empty": return !x; default: return !!x; } });
+      rows = rows.filter((r) => { const x = (r[i] ?? "").trim(), xl = x.toLowerCase(); switch (o.op) { case "contains": return xl.includes(v); case "eq": return xl === v; case "neq": return xl !== v; case "gt": return isNum(x) && isNum(v) && toNum(x) > toNum(v); case "lt": return isNum(x) && isNum(v) && toNum(x) < toNum(v); case "empty": return !x; default: return !!x; } });
     }
     if (String(o.sort).trim()) { const i = colIndex(t, String(o.sort)); const ty = columnType(rows.map((r) => r[i])), num = ty === "integer" || ty === "number"; const coll = new Intl.Collator(undefined, { numeric: true });
       // Dates sort as y-m-d text (parseFloat would read only the year); d/m/y unless a middle part > 12 says m/d/y.
@@ -350,10 +374,10 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "csv-to-tsv", name: "CSV to TSV", desc: "Comma-separated to tab-separated (pastes straight into spreadsheets)", sample: "name,city\nAda,London\nLin,\"Oslo, Norway\"", opts: [delimOpt, tog("trim", "Trim spaces in cells"), tog("flat", "Turn line breaks inside cells into spaces", true)], run: ({ text, o }) => { let r = parseCsv(text, String(o.delim) || undefined); if (o.trim) r = r.map((x) => x.map((c) => c.trim())); if (o.flat) r = r.map((x) => x.map((c) => c.replace(/\s*\r?\n\s*/g, " ").replace(/\t/g, " "))); return { text: toCsv(r, "\t"), name: "data.tsv" }; } }),
   c({ slug: "csv-delimiter-converter", name: "CSV Delimiter Converter", desc: "Switch between comma, semicolon, tab and pipe", opts: [delimOpt, sel("to", "Convert to", [[";", "Semicolon"], [",", "Comma"], ["\t", "Tab"], ["|", "Pipe"]])], run: ({ text, o }) => ({ text: toCsv(parseCsv(text, String(o.delim) || undefined), String(o.to)), name: "data.csv" }) }),
   c({ slug: "csv-validator", name: "CSV Validator", desc: "Find rows with the wrong number of columns and broken quotes", sample: "a,b,c\n1,2,3\n4,5\n6,\"7,8\n9,10,11", opts: [delimOpt], run: ({ text, o }) => {
-    const rows = parseCsv(text, String(o.delim) || undefined);
+    const { rows, unclosedQuote, misplacedQuotes } = inspectCsv(text, String(o.delim) || undefined);
     const w = rows[0]?.length ?? 0;
     const bad = rows.map((r, i) => [i + 1, r.length, r.join(" | ").slice(0, 80)]).filter((r) => r[1] !== w);
-    const quotes = (text.match(/"/g) ?? []).length % 2 ? km("Unbalanced quotes: a quoted cell never closes") : km("Balanced");
+    const quotes = unclosedQuote ? km("Unbalanced quotes: a quoted cell never closes") : misplacedQuotes ? km("Unexpected “{ch}”.", { ch: '"' }) : km("Balanced");
     return { parts: [{ stats: [[km("Rows"), rows.length], [km("Columns (header)"), w], [km("Rows with a different count"), bad.length], [km("Quotes"), quotes]] }, ...(bad.length ? [{ table: { head: [km("Row"), km("Columns"), km("Content")], rows: bad } } as Out] : [])] };
   } }),
   c({ slug: "csv-formatter", name: "CSV to Text Table", desc: "Line up a CSV as a readable plain-text, Markdown or HTML table", opts: [delimOpt, sel("as", "Format", [["ascii", "Plain text"], ["md", "Markdown"], ["html", "HTML"]])], run: ({ text, o }) => {
@@ -382,31 +406,66 @@ export const DATA_TOOLS: KitTool[] = [
     const t = table(await files[0].text()), base = files[0].name.replace(/\.\w+$/, ""), csv = (rows: string[][]) => new Blob([toCsv(o.header ? [t.head, ...rows] : rows)], { type: "text/csv" });
     if (!t.rows.length) return { error: km("That CSV has a header but no rows.") };
     let groups: [string, string[][]][];
-    if (o.by === "col") { const ci = /^\d+$/.test(String(o.col)) ? +o.col - 1 : t.head.indexOf(String(o.col)); if (ci < 0 || ci >= t.head.length) return { error: km("No column “{name}”. Columns: {cols}", { name: String(o.col), cols: t.head.join(", ") }) }; const m = new Map<string, string[][]>(); for (const r of t.rows) { const k = r[ci] ?? ""; if (!m.has(k)) m.set(k, []); m.get(k)!.push(r); } if (m.size > 2000) return { error: km("That column has {n} different values; pick one with fewer.", { n: m.size }) }; groups = [...m].map(([k, rows]) => [`${base}-${(k || "blank").replace(/[^\w.-]+/g, "_").slice(0, 60)}`, rows]); }
-    else { const size = o.by === "parts" ? Math.ceil(t.rows.length / Math.max(2, +o.k)) : Math.max(1, +o.n); groups = Array.from({ length: Math.ceil(t.rows.length / size) }, (_, i) => [`${base}-part${String(i + 1).padStart(String(Math.ceil(t.rows.length / size)).length, "0")}`, t.rows.slice(i * size, (i + 1) * size)]); }
-    return { parts: [{ stats: [[km("Files"), groups.length], [km("Rows"), t.rows.length], [km("Largest file"), km("{n|one:# row|other:# rows}", { n: Math.max(...groups.map((g) => g[1].length)) })]] }, { files: groups.map(([n, rows]) => ({ name: `${n}.csv`, blob: csv(rows) })), zip: `${base}-split.zip` }] };
+    if (o.by === "col") {
+      const ci = colAt(t, String(o.col));
+      if (ci < 0 || ci >= t.head.length) return { error: km("No column “{name}”. Columns: {cols}", { name: String(o.col), cols: t.head.join(", ") }) };
+      const grouped = new Map<string, string[][]>();
+      for (const r of t.rows) {
+        const key = r[ci] ?? "", group = grouped.get(key);
+        if (group) group.push(r);
+        else grouped.set(key, [r]);
+      }
+      if (grouped.size > 2000) return { error: km("That column has {n} different values; pick one with fewer.", { n: grouped.size }) };
+      groups = [...grouped].map(([k, rows]) => [`${base}-${(k || "blank").slice(0, 60)}`, rows]);
+    } else {
+      const parts = o.by === "parts", size = Math.max(1, Math.floor(num(o.n, 1000)));
+      const count = parts ? Math.min(t.rows.length, Math.max(2, Math.min(1000, Math.floor(num(o.k, 4))))) : Math.ceil(t.rows.length / size);
+      const perFile = Math.floor(t.rows.length / count), remainder = t.rows.length % count;
+      let start = 0;
+      groups = Array.from({ length: count }, (_, i) => {
+        const end = start + (parts ? perFile + Number(i < remainder) : size);
+        const rows = t.rows.slice(start, end);
+        start = end;
+        return [`${base}-part${String(i + 1).padStart(String(count).length, "0")}`, rows];
+      });
+    }
+    const used = new Set<string>(), largest = groups.reduce((max, [, rows]) => Math.max(max, rows.length), 0);
+    return { parts: [{ stats: [[km("Files"), groups.length], [km("Rows"), t.rows.length], [km("Largest file"), km("{n|one:# row|other:# rows}", { n: largest })]] }, { files: groups.map(([n, rows]) => ({ name: uniqueCsvName(n, used), blob: csv(rows) })), zip: `${base}-split.zip` }] };
   } }),
   c({ slug: "excel-to-csv", name: "Excel to CSV", desc: "Sheets of an .xlsx file as CSV: all of them or one, with the delimiter and dates you choose", input: "file", accept: ".xlsx", live: true, opts: [tx("sheet", "Sheet (blank = every sheet)", ""), sel("delim", "Delimiter", [[",", "Comma"], [";", "Semicolon"], ["\t", "Tab"]]), tog("skipEmpty", "Skip empty sheets", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: async ({ files, o }) => {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     try { await wb.xlsx.load(await files[0].arrayBuffer()); } catch { return { error: km("That file couldn't be read as .xlsx. Old .xls files: open and save them as .xlsx first.") }; }
-    const out: { name: string; blob: Blob }[] = [], names: string[] = [];
-    let first: Table | null = null;
-    const want = String(o.sheet ?? "").trim();
-    // A number is the sheet's place, as the tabs show it. ExcelJS's sheet id is internal (in a
-    // workbook whose sheets were moved or re-added, id 1 can be a later sheet), and eachSheet
-    // goes in id order; worksheets is in the tabs' order.
-    wb.worksheets.forEach((ws, i) => {
-      names.push(ws.name);
-      if (want && ws.name.toLowerCase() !== want.toLowerCase() && String(i + 1) !== want) return;
+    const out: { name: string; blob: Blob }[] = [], used = new Set<string>();
+    let first: Table | null = null, singleText = "";
+    const want = String(o.sheet ?? "").trim(), names = wb.worksheets.map((ws) => ws.name);
+    // ExcelJS's internal sheet ID isn't its position in the tab order. An
+    // exact name (including a numeric name) selects that tab unambiguously.
+    const selected = names.findIndex((name) => name.toLowerCase() === want.toLowerCase());
+    const index = want ? (selected >= 0 ? selected : /^\d+$/.test(want) ? +want - 1 : -1) : -1;
+    if (want && (index < 0 || index >= names.length)) return { error: km("No sheet called “{name}”. Sheets: {names}", { name: want, names: names.join(", ") }) };
+    for (const [i, ws] of wb.worksheets.entries()) {
+      if (want && i !== index) continue;
       const rows: string[][] = [];
-      ws.eachRow({ includeEmpty: false }, (row) => { rows.push(Array.from((row.values as unknown[]).slice(1), cellText)); /* Array.from: values is sparse where cells are empty */ });
-      if (!rows.length && o.skipEmpty) return;
+      ws.eachRow({ includeEmpty: false }, (row, number) => {
+        // Preserve interior/leading gaps without walking an entirely empty tab.
+        while (rows.length + 1 < number) rows.push([""]);
+        rows.push(Array.from((row.values as unknown[]).slice(1), cellText));
+      });
+      if (!rows.length && o.skipEmpty) continue;
       if (!first && rows.length) first = { head: rows[0], rows: rows.slice(1) };
-      out.push({ name: `${ws.name.replace(/[^\w.-]+/g, "_")}.csv`, blob: new Blob([(o.bom ? "﻿" : "") + toCsv(rows, String(o.delim))], { type: "text/csv" }) });
-    });
-    if (!out.length) return { error: want ? km("No sheet called “{name}”. Sheets: {names}", { name: want, names: names.join(", ") }) : km("Every sheet is empty.") };
-    return { parts: [{ stats: [[km("Sheets"), km("{n} of {total}", { n: out.length, total: names.length })]] }, ...(first ? [{ table: first } as Out] : []), out.length === 1 ? { text: await out[0].blob.text(), name: out[0].name } : { files: out, zip: "sheets.zip" }] };
+      const selectedRows = o.headRow === false ? rows.slice(1) : rows;
+      const exportRows = o.trim ? selectedRows.map((r) => r.map((v) => v.trim())) : selectedRows;
+      const d = String(o.delim), data = o.all
+        ? exportRows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(d)).join("\n")
+        : toCsv(exportRows, d);
+      const content = (o.bom ? "\ufeff" : "") + data;
+      if (!out.length) singleText = content;
+      out.push({ name: uniqueCsvName(ws.name, used), blob: new Blob([content], { type: "text/csv" }) });
+      if (o.firstSheet) break;
+    }
+    if (!out.length) return { error: km("Every sheet is empty.") };
+    return { parts: [{ stats: [[km("Sheets"), km("{n} of {total}", { n: out.length, total: names.length })]] }, ...(first ? [{ table: first } as Out] : []), out.length === 1 ? { text: singleText, name: out[0].name } : { files: out, zip: "sheets.zip" }] };
   } }),
   c({ slug: "csv-to-excel", name: "CSV to Excel", desc: "Turn CSV into a formatted .xlsx with typed numbers", opts: [delimOpt, tx("sheet", "Sheet name", "Sheet1"), tog("bold", "Bold header and freeze it", true)], run: async ({ text, o }) => {
     const t = T(text, { ...o, header: true });
@@ -414,13 +473,13 @@ export const DATA_TOOLS: KitTool[] = [
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(String(o.sheet) || "Sheet1");
     ws.addRow(t.head);
-    for (const r of t.rows) ws.addRow(r.map((v) => (isNum(v) && !/^0\d/.test(v.trim()) ? toNum(v) : v)));
+    for (const r of t.rows) ws.addRow(r.map(excelNumberOrText));
     if (o.bold) { ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }]; }
     ws.columns.forEach((col, i) => { col.width = Math.min(50, [t.head[i], ...t.rows.map((r) => r[i])].reduce((m, x) => Math.max(m, String(x ?? "").length + 2), 8)); });
     const buf = await wb.xlsx.writeBuffer();
     return { files: [{ name: "data.xlsx", blob: new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }) }] };
   } }),
-  c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42, 95", opts: [nm("dp", "Decimal places", 6, 0, 12), { ...tx("pct", "Percentiles", "90, 95", "e.g. 10, 90, 99"), help: "Any numbers from 0 to 100, separated by commas." }, tog("outliers", "List outliers (beyond 1.5 × IQR from the quartiles)", true)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; const dp = Math.min(12, Math.max(0, Math.round(+o.dp || 0))); const pcts = String(o.pct ?? "").split(/[,\s]+/).map(Number).filter((p) => p >= 0 && p <= 100 && String(p) !== "").slice(0, 20); const iqr = s.q3 - s.q1, lo = s.q1 - 1.5 * iqr, hi = s.q3 + 1.5 * iqr, outl = s.sorted.filter((x) => x < lo || x > hi); return { parts: [{ stats: [[km("Count"), s.n], [km("Sum"), fmt(s.sum, dp)], [km("Mean"), fmt(s.mean, dp)], [km("Median"), fmt(s.median, dp)], [km("Mode"), s.mode.length ? s.mode.map((x) => fmt(x, dp)).join(", ") : km("None")], [km("Min"), fmt(s.min, dp)], [km("Max"), fmt(s.max, dp)], [km("Range"), fmt(s.range, dp)], ["Q1", fmt(s.q1, dp)], ["Q3", fmt(s.q3, dp)], ["IQR", fmt(s.q3 - s.q1, dp)], [km("Std dev (sample)"), fmt(s.sd, dp)], [km("Std dev (population)"), fmt(s.psd, dp)], [km("Variance (sample)"), fmt(s.variance, dp)], [km("Geometric mean"), s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), dp) : "—"], [km("Coefficient of variation"), s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"], ...pcts.map((p) => [km("Percentile {p}", { p }), fmt(s.q(p / 100), dp)] as [string, string]), ...(o.outliers ? [[km("Outliers"), outl.length ? `${outl.length}: ${outl.slice(0, 30).map((x) => fmt(x, dp)).join(", ")}${outl.length > 30 ? "…" : ""}` : km("None")] as [string, string]] : [])] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
+  c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42, 95", opts: [nm("dp", "Decimal places", 6, 0, 12), { ...tx("pct", "Percentiles", "90, 95", "e.g. 10, 90, 99"), help: "Any numbers from 0 to 100, separated by commas." }, tog("outliers", "List outliers (beyond 1.5 × IQR from the quartiles)", true)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; const dp = Math.min(12, Math.max(0, Math.round(+o.dp || 0))); const pcts = String(o.pct ?? "").split(/[,\s]+/).filter(Boolean).map(Number).filter((p) => p >= 0 && p <= 100).slice(0, 20); const iqr = s.q3 - s.q1, lo = s.q1 - 1.5 * iqr, hi = s.q3 + 1.5 * iqr, outl = s.sorted.filter((x) => x < lo || x > hi); return { parts: [{ stats: [[km("Count"), s.n], [km("Sum"), fmt(s.sum, dp)], [km("Mean"), fmt(s.mean, dp)], [km("Median"), fmt(s.median, dp)], [km("Mode"), s.mode.length ? s.mode.map((x) => fmt(x, dp)).join(", ") : km("None")], [km("Min"), fmt(s.min, dp)], [km("Max"), fmt(s.max, dp)], [km("Range"), fmt(s.range, dp)], ["Q1", fmt(s.q1, dp)], ["Q3", fmt(s.q3, dp)], ["IQR", fmt(s.q3 - s.q1, dp)], [km("Std dev (sample)"), fmt(s.sd, dp)], [km("Std dev (population)"), fmt(s.psd, dp)], [km("Variance (sample)"), fmt(s.variance, dp)], [km("Geometric mean"), s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), dp) : "—"], [km("Coefficient of variation"), s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"], ...pcts.map((p) => [km("Percentile {p}", { p }), fmt(s.q(p / 100), dp)] as [string, string]), ...(o.outliers ? [[km("Outliers"), outl.length ? `${outl.length}: ${outl.slice(0, 30).map((x) => fmt(x, dp)).join(", ")}${outl.length > 30 ? "…" : ""}` : km("None")] as [string, string]] : [])] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
   c({ slug: "standard-deviation", name: "Standard Deviation Calculator", desc: "Sample and population standard deviation, step by step", sample: "4, 8, 15, 16, 23, 42", run: ({ text }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; return { parts: [{ stats: [[km("Sample SD (s)"), fmt(s.sd, 6)], [km("Population SD (σ)"), fmt(s.psd, 6)], [km("Mean"), fmt(s.mean, 6)], [km("Sample variance"), fmt(s.variance, 6)], [km("Population variance"), fmt(s.pvariance, 6)], [km("Count"), s.n]] }, { table: { head: ["x", km("x − mean"), km("(x − mean)²")], rows: s.sorted.map((x) => [x, fmt(x - s.mean, 4), fmt((x - s.mean) ** 2, 4)]) } }] }; } }),
   c({ slug: "percentile-calculator", name: "Percentile Calculator", desc: "Any percentile of a data set, and a value's percentile rank", sample: "55 61 64 68 70 72 75 78 81 85 88 90 94", opts: [nm("p", "Percentile", 90, 0, 100), nm("v", "Percentile rank of value", 80)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; const rank = (s.sorted.filter((x) => x < +o.v).length + 0.5 * s.sorted.filter((x) => x === +o.v).length) / s.n * 100; return { parts: [{ stats: [[`P${o.p}`, fmt(s.q(+o.p / 100), 4)], [km("Rank of {v}", { v: String(o.v) }), km("{n}th", { n: fmt(rank, 1) })], ["P25", fmt(s.q1, 4)], [km("P50 (median)"), fmt(s.median, 4)], ["P75", fmt(s.q3, 4)]] }, { table: { head: [km("Percentile"), km("Value")], rows: [1, 5, 10, 25, 50, 75, 90, 95, 99].map((p) => [`P${p}`, fmt(s.q(p / 100), 4)]) } }] }; } }),
   c({ slug: "correlation-calculator", name: "Correlation and Regression", desc: "Pearson and Spearman correlation, R² and the best-fit line for any two columns, with a scatter chart", sample: "x,y\n1,2.1\n2,3.9\n3,6.2\n4,7.8\n5,10.1", opts: [delimOpt, tx("x", "X column (name or number)", "1"), tx("y", "Y column (name or number)", "2"), tog("header", "First row is a header", true), nm("dp", "Decimals", 4, 0, 12)], run: ({ text, o }) => {
@@ -575,7 +634,8 @@ const convData: KitTool = c({
     sel("from", "From", DFROM, "auto"), sel("to", "Convert to", DTO, "json"),
     { ...delimOpt, ...on("from", ["auto", "csv"]) } as Opt,
     { ...hdr, ...on("to", ["json", "yaml", "xml", "toml", "ndjson"]) } as Opt,
-    { ...tx("sheet", "Sheet (blank = the first)", ""), ...on("from", ["xlsx"]) } as Opt,
+    { ...tx("sheet", "Sheet", ""), ...on("from", ["xlsx"]) } as Opt,
+    { ...tog("skipEmpty", "Skip empty sheets", true), ...on("from", ["xlsx"]) } as Opt,
     { ...tx("attr", "Attribute prefix", "@"), ...on("from", ["xml"]) } as Opt,
     { ...tx("textKey", "Key for mixed text", "#text"), ...on("from", ["xml"]) } as Opt,
     { ...tog("arrays", "Always use arrays for repeated-name elements"), ...on("from", ["xml"]) } as Opt,
@@ -584,7 +644,7 @@ const convData: KitTool = c({
     { ...tog("min", "Minify"), ...on("to", ["json"]) } as Opt,
     { ...tog("sort", "Sort keys A to Z"), ...on("to", ["json", "yaml"]) } as Opt,
     { ...tog("start", "Start with ---"), ...on("to", ["yaml"]) } as Opt,
-    { ...sel("odelim", "Separate with", [[",", "Commas"], [";", "Semicolons (European Excel)"], ["|", "Pipe"]]), ...on("to", ["csv"]) } as Opt,
+    { ...sel("odelim", "Separate with", [[",", "Commas"], [";", "Semicolons (European Excel)"], ["\t", "Tab"], ["|", "Pipe"]]), ...on("to", ["csv"]) } as Opt,
     { ...tog("all", "Quote every cell"), ...on("to", ["csv"]) } as Opt,
     { ...tog("trim", "Trim spaces in cells"), ...on("to", ["csv", "tsv"]) } as Opt,
     { ...tog("flat", "Turn line breaks inside cells into spaces", true), ...on("to", ["tsv"]) } as Opt,
@@ -607,8 +667,12 @@ const convData: KitTool = c({
     let from = String(o.from), text = c0.text, delim = String(o.delim ?? "");
     if (from === "xlsx") {
       if (!c0.files.length) return { error: km("Add an Excel file (.xlsx).") };
-      let r = await call("excel-to-csv", c0, "", { sheet: String(o.sheet ?? "").trim() || "1", delim: ",", skipEmpty: true });
-      if (typeof r === "object" && "error" in r && !String(o.sheet ?? "").trim()) r = await call("excel-to-csv", c0, "", { sheet: "", delim: ",", skipEmpty: true });
+      const sheet = String(o.sheet ?? "").trim();
+      if (to === "csv") return call("excel-to-csv", c0, "", {
+        sheet, delim: o.odelim, skipEmpty: o.skipEmpty, bom: o.bom, all: o.all, trim: o.trim, headRow: o.headRow,
+      });
+      const r = await call("excel-to-csv", c0, "", { sheet, delim: ",", skipEmpty: o.skipEmpty, firstSheet: !sheet });
+      if (typeof r === "object" && "error" in r) return r;
       text = await textOf(r); from = "csv"; delim = ",";
     } else if (!text.trim()) return { error: km("Paste or type some data.") };
     if (from === "auto") from = sniff(text);

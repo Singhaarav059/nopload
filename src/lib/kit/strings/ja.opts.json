@@ -922,7 +922,7 @@
 "Semicolon": "セミコロン",
 "Pipe": "パイプ",
 "First row is the header": "1 行目はヘッダー",
-"Sheet (blank = the first)": "シート（空欄 = 最初のシート）",
+"Skip empty sheets": "空のシートをスキップ",
 "Attribute prefix": "属性の接頭辞",
 "Key for mixed text": "混在テキストのキー",
 "Always use arrays for repeated-name elements": "同名の要素が繰り返される場合は常に配列を使う",

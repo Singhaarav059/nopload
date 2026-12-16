@@ -922,7 +922,7 @@
 "Semicolon": "نقطه‌ویرگول",
 "Pipe": "خط عمودی",
 "First row is the header": "ردیف اول سرستون است",
-"Sheet (blank = the first)": "برگه (خالی = اولی)",
+"Skip empty sheets": "رد کردن برگه‌های خالی",
 "Attribute prefix": "پیشوند ویژگی",
 "Key for mixed text": "کلید متن آمیخته",
 "Always use arrays for repeated-name elements": "همیشه برای عناصر هم‌نام تکراری آرایه به کار رود",

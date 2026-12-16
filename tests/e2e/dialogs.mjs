@@ -85,14 +85,24 @@ await suite(async ({ browser, test }) => {
     return `cup "${name}"; nothing to install`;
   });
 
-  await test("the home page's file card shows a button to tap", async () => {
-    // The hero's Select a file opens the same picker as the file card beside it.
-    const button = page.locator(".home-hero .btn", { hasText: t["ws.selectOne"] }).first();
-    if (!(await button.isVisible())) throw new Error("no visible Select a file");
-    const picks = await button.evaluate((b) => document.getElementById(b.getAttribute("for"))?.type);
-    if (picks !== "file") throw new Error(`Select a file opens ${picks}`);
-    if (!(await page.locator(".desk-file label.btn").isVisible())) throw new Error("the file card has no button");
-    return "visible, opens the file picker";
+  await test("home file picker activates by keyboard and can replace a selection", async () => {
+    const hero = page.locator(".hs").getByRole("button", { name: t["ws.selectOne"], exact: true });
+    const desk = page.locator(".desk-file");
+    await hero.focus();
+    if (!(await hero.evaluate((b) => b === document.activeElement))) throw new Error("file picker cannot take keyboard focus");
+    const choose = async (button, key, name) => {
+      const [picker] = await Promise.all([page.waitForEvent("filechooser", { timeout: 8000 }), button.press(key)]);
+      await picker.setFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
+      await desk.getByText(name, { exact: true }).waitFor();
+    };
+    if (!(await desk.getByRole("button", { name: t["ws.selectOne"], exact: true }).isVisible())) throw new Error("the file card has no button");
+    await choose(hero, "Enter", "first.txt");
+    await choose(hero, "Space", "replacement.txt");
+    if (await desk.getByText("first.txt", { exact: true }).count()) throw new Error("the previous file is still selected");
+    await desk.getByRole("button", { name: t["res.startOver"], exact: true }).click();
+    await choose(desk.getByRole("button", { name: t["ws.selectOne"], exact: true }), "Enter", "replacement.txt");
+    await desk.getByRole("button", { name: t["res.startOver"], exact: true }).click();
+    return "real picker events from both controls, replacement and reselection";
   });
   await test("the logo: home at the top from a tool; on the home page, back to the top", async () => {
     await open(page, "/en/merge-pdf");

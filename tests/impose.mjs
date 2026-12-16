@@ -4,6 +4,7 @@
 //   node tests/impose.mjs
 import { PDFDocument, PDFName, PDFArray, PDFHexString, PDFRawStream, StandardFonts, rgb, cmyk, decodePDFRawStream } from "pdf-lib";
 import { load, openPdf, check, eq, nodeCanvas } from "./lib/load.mjs";
+import { indexedColorFixture } from "./lib/pdf-option-fixtures.mjs";
 
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 nodeCanvas();
@@ -101,6 +102,29 @@ await test("N-up: 4 per sheet, left to right and top to bottom; 2 per sheet on a
   ok(width > height, "landscape");
   const [nine] = await im.nUp(asFile(await labelled(9)), { per: 9, paper: "letter" });
   eq((await pagesText(await bytesOf(nine.blob)))[0], "P1 P2 P3 P4 P5 P6 P7 P8 P9", "9-up");
+});
+
+await test("N-up: dense grids with a wide margin keep each placement upright and inside the printable area", async () => {
+  const src = asFile(await labelled(5));
+  for (const order of ["rows", "columns", "rtl"]) {
+    const [out] = await runTool("nUp", [src], { nupPages: "64", sheetSize: "a4", nupMargin: "60", nupOrder: order, nupFrame: true });
+    const pdf = await openPdf(await bytesOf(out.blob));
+    try {
+      eq(pdf.numPages, 1, `${order}: sheet count`);
+      const page = await pdf.getPage(1);
+      const { width, height } = page.getViewport({ scale: 1 });
+      const m = Math.min(60 * 72 / 25.4, Math.min(width, height) / 4);
+      const items = (await page.getTextContent()).items.filter((item) => /^P\d+$/.test(item.str));
+      eq(items.map((item) => item.str).join(), "P1,P2,P3,P4,P5", `${order}: all original text`);
+      for (const item of items) {
+        const [a, b, c, d, x, y] = item.transform;
+        ok(a > 0 && d > 0 && Math.abs(b) < 0.01 && Math.abs(c) < 0.01, `${order}: ${item.str} remains upright (${item.transform})`);
+        ok(x >= m && x + item.width <= width - m && y >= m && y + item.height <= height - m, `${order}: ${item.str} is inside the margin`);
+      }
+      const [[, , , , x1, y1], [, , , , x2, y2]] = items.map((item) => item.transform);
+      ok(order === "rtl" ? x1 > x2 : order === "columns" ? y1 > y2 : x2 > x1, `${order}: first two cells are placed in the selected direction`);
+    } finally { await (await load("common")).closePdf(pdf); }
+  }
 });
 
 await test("N-up: a landscape cover doesn't decide the grid for portrait pages", async () => {
@@ -324,6 +348,30 @@ await test("greyscale with pictures kept: text turns grey, the photo stays in co
   const after = await colourUse(await bytesOf(out.blob));
   ok(!after.ops.some((op) => ["rg", "RG", "k", "K"].includes(op)), `colour operators left: ${after.ops}`);
   ok(after.spaces.some((s) => /RGB/.test(s)), `the photo lost its colour: ${after.spaces}`);
+});
+
+await test("greyscale with pictures kept: an indexed image keeps its palette while shared vector ink turns grey", async () => {
+  const input = await indexedColorFixture();
+  const pixels = async (bytes) => {
+    const pdf = await openPdf(bytes.slice());
+    try {
+      const p = await pdf.getPage(1), viewport = p.getViewport({ scale: 1 });
+      const { createCanvas } = await import("@napi-rs/canvas");
+      const canvasContext = createCanvas(viewport.width, viewport.height).getContext("2d");
+      await p.render({ canvasContext, viewport }).promise;
+      return [40, 110].map((x) => [...canvasContext.getImageData(x, 60, 1, 1).data].slice(0, 3));
+    } finally { await (await load("common")).closePdf(pdf); }
+  };
+  const [[r, g, b], sourceVector] = await pixels(input);
+  ok(g > r + 80 && g > b + 80 && sourceVector[1] > sourceVector[0] + 80, "fixture starts with green image and vector pixels");
+  const [keep] = await runTool("grayscale", [asFile(input)], { grayImages: false });
+  const [photo, vector] = await pixels(await bytesOf(keep.blob));
+  eq(photo.join(), [r, g, b].join(), "indexed photo retains original colour");
+  ok(vector[0] > 50 && vector[0] < 200 && vector[0] === vector[1] && vector[1] === vector[2], `vector turned grey: ${vector}`);
+  const [all] = await runTool("grayscale", [asFile(input)], { grayImages: true });
+  for (const color of await pixels(await bytesOf(all.blob))) {
+    ok(color[0] === color[1] && color[1] === color[2], `both image and vector turned grey: ${color}`);
+  }
 });
 
 await test("header and footer: filled in on the chosen pages", async () => {

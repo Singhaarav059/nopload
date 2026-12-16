@@ -922,7 +922,7 @@
 "Semicolon": "Punt i coma",
 "Pipe": "Barra vertical",
 "First row is the header": "La primera fila és la capçalera",
-"Sheet (blank = the first)": "Full (buit = el primer)",
+"Skip empty sheets": "Omet les fulles buides",
 "Attribute prefix": "Prefix dels atributs",
 "Key for mixed text": "Clau per al text mixt",
 "Always use arrays for repeated-name elements": "Fes servir sempre matrius per als elements amb nom repetit",

@@ -5,12 +5,13 @@ import { useEffect, useState, type RefObject } from "react";
 const RAW_MIME: Record<string, string> = {
   "image/icns": "icns", "image/x-icns": "icns",
   "image/x-tga": "tga", "image/tga": "tga",
+  "image/tiff": "tiff", "image/x-tiff": "tiff",
 };
 const previews = new WeakMap<Blob, { format: string; png: Promise<Blob | null> }>();
 export function rasterPreviewFormat(blob: Blob, name = "") {
   const ext = (name || (blob instanceof File ? blob.name : "")).toLowerCase().split(".").pop() ?? "";
   return RAW_MIME[blob.type] ||
-    ((!blob.type || blob.type === "application/octet-stream") && /^(icns|tga)$/.test(ext) ? ext : "");
+    ((!blob.type || blob.type === "application/octet-stream") && /^(icns|tga|tiff?)$/.test(ext) ? (ext === "tif" ? "tiff" : ext) : "");
 }
 
 // Some image containers aren't browser image sources. Make a decoded PNG
@@ -20,6 +21,15 @@ function pictureFor(blob: Blob, format: string): Blob | Promise<Blob | null> {
   const cached = previews.get(blob);
   if (cached?.format === format) return cached.png;
   const png = (async () => {
+    if (format === "tiff") {
+      const { loadImage } = await import("@/lib/pdf/images");
+      const image = await loadImage(blob, { maxTiffPixels: 16_000_000 });
+      try {
+        const c = new OffscreenCanvas(image.width, image.height);
+        c.getContext("2d")!.drawImage(image, 0, 0);
+        return await c.convertToBlob({ type: "image/png" });
+      } finally { image.close(); }
+    }
     const [raw, input] = await Promise.all([import("@/lib/kit/lib/rawimg"), blob.arrayBuffer()]);
     const b = new Uint8Array(input);
     if (format === "icns") return raw.largestInIcns(b);

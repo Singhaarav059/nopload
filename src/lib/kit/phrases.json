@@ -1971,6 +1971,7 @@
    "Rows kept",
    "Of",
    "Unbalanced quotes: a quoted cell never closes",
+   "Unexpected “{ch}”.",
    "Balanced",
    "Columns (header)",
    "Rows with a different count",

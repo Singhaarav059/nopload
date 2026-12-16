@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -354,7 +355,39 @@ function threePagePdf() {
   return new TextEncoder().encode(out);
 }
 
+async function csvSplitPhone(page) {
+  const response = await page.goto(`${base}/en/csv-split-file`, { waitUntil: "domcontentloaded" });
+  must(response?.ok(), `HTTP ${response?.status()}`);
+  const workspace = page.locator('[data-kit-tool="csv-split-file"]');
+  const handle = workspace.locator(".tk-grab");
+  await handle.click();
+  await workspace.locator("#opt-by").selectOption("parts");
+  await workspace.locator("#opt-k").fill("3");
+  await workspace.locator('input[type="file"]:not([webkitdirectory])').first().setInputFiles({
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("id,label\n1,a\n2,b\n3,c\n4,d\n5,e\n6,f\n"),
+  });
+  const gallery = workspace.locator("[data-result-gallery]");
+  await gallery.locator("[data-gallery-item]").nth(2).waitFor();
+  must(await handle.getAttribute("aria-expanded") === "true", "settings should stay open");
+  // An ordinary pointer click, no force and no test-only scroll override.
+  const [download] = await Promise.all([page.waitForEvent("download"), gallery.locator("[data-gallery-zip]").click()]);
+  must(await handle.getAttribute("aria-expanded") === "true", "downloading should not close settings");
+  const parts = unzipSync(readFileSync(await download.path()));
+  const names = Object.keys(parts).sort();
+  must(names.join("|") === "sample-part1.csv|sample-part2.csv|sample-part3.csv", JSON.stringify(names));
+  const rows = names.flatMap((name) => {
+    const [header, ...data] = strFromU8(parts[name]).trim().split(/\r?\n/);
+    must(header === "id,label" && data.length === 2, `${name}: ${JSON.stringify([header, ...data])}`);
+    return data;
+  });
+  must(rows.join("|") === "1,a|2,b|3,c|4,d|5,e|6,f", JSON.stringify(rows));
+  return "three ordered CSV files downloaded with the phone settings open";
+}
+
 const CASES = [
+  ["CSV split phone download with settings open", csvSplitPhone, { width: 390, height: 844 }],
   ["split-image desktop", splitImage, { width: 1280, height: 900 }],
   ["split-image phone", splitImage, { width: 360, height: 700 }],
   ["pdf-to-jpg desktop", pdfToJpg, { width: 1280, height: 900 }],

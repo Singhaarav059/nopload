@@ -22,6 +22,7 @@ const FX = mkdtempSync(join(tmpdir(), "qa-video-"));
 const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
 // a.mp4: 4 s, 640×360, 30 fps, H.264 + AAC, keyframe every second. b.mov: 3 s square, no sound.
 ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", "-c:a", "aac", "-shortest", join(FX, "a.mp4"));
+ff("-i", join(FX, "a.mp4"), "-c", "copy", "-f", "mpegts", join(FX, "a.ts"));
 ff("-f", "lavfi", "-i", "testsrc=size=480x480:rate=30:duration=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", join(FX, "b.mov"));
 ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-c:v", "libvpx-vp9", "-b:v", "500k", "-deadline", "realtime", join(FX, "c.webm"));
 // Shaky: a still picture moved a few pixels at random each frame.
@@ -29,6 +30,7 @@ ff("-f", "lavfi", "-i", "testsrc2=size=800x500:rate=30:duration=2", "-vf", "crop
 ff("-f", "lavfi", "-i", "sine=frequency=660:duration=6", "-c:a", "libmp3lame", "-b:a", "128k", join(FX, "song.mp3"));
 ff("-f", "lavfi", "-i", "color=c=red:size=800x600", "-frames:v", "1", join(FX, "p1.png"));
 ff("-f", "lavfi", "-i", "color=c=blue:size=600x800", "-frames:v", "1", join(FX, "p2.png"));
+writeFileSync(join(FX, "unreadable.mp3"), "Not an audio file");
 writeFileSync(join(FX, "subs.srt"), "1\n00:00:00,500 --> 00:00:02,000\nHello there\n\n2\n00:00:02,500 --> 00:00:03,500\nSecond line\n");
 
 const probe = (buf, name) => {
@@ -54,6 +56,17 @@ const audibleAt = (r, at) => {
     for (let i = 0; i < n; i++) power += pcm.readInt16LE(i * 2) ** 2;
     return Math.sqrt(power / n);
   } finally { rmSync(p, { force: true }); }
+};
+
+const videoPixel = (r, at, x, y) => {
+  const path = join(FX, "slide-oracle.mp4");
+  writeFileSync(path, Buffer.from(r.files[0].b64, "base64"));
+  try {
+    const data = ff("-ss", String(at), "-i", path, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1");
+    const index = (y * 640 + x) * 3;
+    must(data.length > index + 2, "video frame expected");
+    return [...data.subarray(index, index + 3)];
+  } finally { rmSync(path, { force: true }); }
 };
 
 // [name, slug, files, options, check(result, probes)]
@@ -91,6 +104,16 @@ const CASES = [
   ["splitter at times exact", "video-splitter", ["a.mp4"], { how: "at", at: "0:01.5, 3", vmode: "exact", vfmt: "mkv" }, (r, p) => { must(r.files.length === 3, `parts ${r.files.length}`); near(p[0].dur, 1.5, 0.1, "part 1"); }],
   ["add audio replace", "add-audio-to-video", ["a.mp4", "song.mp3"], { mix: "replace", vfmt: "same" }, (r, p) => { must(p[0].a, "sound"); near(p[0].dur, 4, 0.25, "length"); must(p[0].v.codec === "h264", "picture copied"); }],
   ["add audio mix to silent mov", "add-audio-to-video", ["b.mov", "song.mp3"], { mix: "mix", vfmt: "mov" }, (r, p) => { must(p[0].a, "sound"); must(/mov/.test(p[0].fmt), p[0].fmt); }],
+  ["add audio accepts a TS clip with no MIME type after the sound", "add-audio-to-video", ["song.mp3", "a.ts"], { vfmt: "same" }, (r, p) => {
+    must(/mpegts/.test(p[0]?.fmt ?? "") && p[0]?.a?.codec === "aac" && p[0]?.v?.codec === "h264", r.error ?? JSON.stringify(p[0]));
+    near(p[0].dur, 4, 0.15, "duration");
+  }],
+  ["add audio rejects two video files even if both contain audio", "add-audio-to-video", ["a.mp4", "a.mp4>second.mp4"], {}, (r) => {
+    must(/one video and one sound/.test(r.error ?? "") && !r.files?.length, r.error ?? "second video used as the soundtrack");
+  }],
+  ["add audio rejects extra soundtrack files instead of discarding them", "add-audio-to-video", ["a.mp4", "song.mp3", "song.mp3"], {}, (r) => {
+    must(/one video and one sound/.test(r.error ?? "") && !r.files?.length, r.error ?? "extra soundtrack silently dropped");
+  }],
   ["add audio rejects a malformed offset", "add-audio-to-video", ["a.mp4", "song.mp3"], { off: "1xyz" }, (r) => must(/valid start time/.test(r.error ?? ""), r.error ?? "invalid offset was accepted")],
   ["add audio rejects an offset after the video ends", "add-audio-to-video", ["a.mp4", "song.mp3"], { off: "0:05" }, (r) => must(/before the video ends/.test(r.error ?? ""), r.error ?? "late offset was accepted")],
   ["reverse", "reverse-video", ["a.mp4"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 4, 0.2, "length"); near(p[0].v.frames, 120, 3, "frames"); must(p[0].a, "sound reversed"); }],
@@ -109,9 +132,20 @@ const CASES = [
   ["resize bad size says why", "resize-video", ["a.mp4"], { to: "big" }, (r) => must(/1600x900/.test(r.error ?? ""), r.error)],
   ["stabilize", "stabilize-video", ["shaky.mp4"], { vfmt: "mp4" }, (r, p) => { must(p[0].v.w === 640, `${p[0].v.w}`); near(p[0].v.frames, 60, 2, "frames"); }],
   ["subtitles from srt", "burn-subtitles", ["a.mp4", "subs.srt"], { vfmt: "same" }, (r, p) => { must(/2 subtitles/.test(r.note ?? ""), r.note); near(p[0].dur, 4, 0.2, "length"); must(p[0].a, "sound kept"); }],
-  ["subtitles typed", "burn-subtitles", ["a.mp4"], { subs: "00:00:01,000 --> 00:00:02,000\nTyped", vfmt: "webm" }, (r) => must(/1 subtitles/.test(r.note ?? ""), r.note)],
+  ["subtitles typed", "burn-subtitles", ["a.mp4"], { subs: "00:00:01,000 --> 00:00:02,000\nTyped", vfmt: "webm" }, (r, p) => { must(/\b1 subtitle burned in\b/.test(r.note ?? ""), r.note); near(p[0].dur, 4, 0.2, "length"); must(p[0].a, "sound kept"); }],
   ["subtitles none says why", "burn-subtitles", ["a.mp4"], { subs: "" }, (r) => must(/No subtitles/.test(r.error ?? ""), r.error)],
   ["images to video + music", "images-to-video", ["p1.png", "p2.png", "song.mp3"], { each: 1.5, fade: 0.5, size: "640x360", fps: "30", vfmt: "mp4" }, (r, p) => { near(p[0].dur, 3, 0.15, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 90, 1, "frames"); must(p[0].a, "music"); }],
+  ["slideshow fades picture and letterbox together", "images-to-video", ["p1.png", "p2.png"], { each: 1.5, fade: 0.5, size: "640x360", fps: "30", fit: "contain", bg: "#000000", vfmt: "mp4" }, (r) => {
+    const before = videoPixel(r, 1.2, 120, 180)[0], midway = videoPixel(r, 1.75, 120, 180)[0], after = videoPixel(r, 2.1, 120, 180)[0];
+    must(before > 220 && midway > 80 && midway < 180 && after < 20, `letterbox red channel ${before} → ${midway} → ${after}`);
+  }],
+  ["slideshow reports unreadable music by name", "images-to-video", ["p1.png", "unreadable.mp3"], { each: 0.2, size: "320x180", fps: "15", vfmt: "mp4" }, (r) => {
+    must(r.error?.includes("unreadable.mp3") && /audio/.test(r.error) && !r.files?.length, r.error ?? "music dropped without warning");
+  }],
+  ["slideshow music covers the exported frames with custom fps", "images-to-video", ["p1.png", "p2.png", "song.mp3"], { each: 0.2, fade: 0, size: "320x180", fps: "1", vfmt: "mp4" }, (r, p) => {
+    near(p[0].dur, 2, 0.08, "duration from rendered frames");
+    must(p[0].v.frames === 2 && audibleAt(r, 1.5) > 300, "music should cover second frame");
+  }],
   ["crop 9:16", "video-crop", ["a.mp4"], { ar: "9:16", fmt: "same" }, (r, p) => { near(p[0].v.w / p[0].v.h, 9 / 16, 0.01, "shape"); must(p[0].v.h >= 356, `${p[0].v.w}x${p[0].v.h}`); must(r.note.includes(`${p[0].v.w}×${p[0].v.h}`), `note ${r.note}`); must(p[0].a, "sound kept"); }],
   ["crop custom webm", "video-crop", ["a.mp4"], { ar: "custom", x: 10, y: 10, cw: 50, ch: 50, fmt: "webm" }, (r, p) => must(p[0].v.w === 320 && p[0].v.h === 180, `${p[0].v.w}x${p[0].v.h}`)],
   ["add text for a while", "add-text-to-video", ["a.mp4"], { t: "Hello", from: "1", until: "2", fmt: "mkv" }, (r, p) => { must(/matroska/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); near(p[0].dur, 4, 0.2, "length"); }],

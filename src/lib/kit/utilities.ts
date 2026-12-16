@@ -61,12 +61,18 @@ function schedule(p: number, annual: number, months: number, monthly = false) {
 // ---- dates ----------------------------------------------------------------
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dt = (key: string, label: string, def = today()): Opt => ({ key, label, type: "date", default: def });
-const ZONES = ["UTC", "Asia/Kolkata", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"];
+const INDIA_ZONE = "Asia/Kolkata";
+const ZONES = ["UTC", INDIA_ZONE, "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"];
 // "Now" as a datetime-local value on the wall clock of `tz` (this device's zone if none), not UTC.
 const wallNow = (tz?: string) => new Date().toLocaleString("sv-SE", { timeZone: tz, hour12: false }).replace(" ", "T").slice(0, 16);
 // Every IANA zone the browser knows, for the zone to convert from (the list above where it can't say).
 const ALL_ZONES: string[] = (() => {
-  try { return [...new Set(["UTC", ...(Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf!("timeZone")])]; } catch { return ZONES; }
+  try {
+    const zones = (Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf!("timeZone");
+    // Older ICU lists the same zone as Asia/Calcutta. Keep the default in
+    // the actual select and avoid displaying two entries for one time zone.
+    return [...new Set(["UTC", INDIA_ZONE, ...zones.map((z) => z === "Asia/Calcutta" ? INDIA_ZONE : z)])];
+  } catch { return ZONES; }
 })();
 const zoneTime = (d: Date, tz: string) => d.toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -535,7 +541,7 @@ export const UTILITY_TOOLS: KitTool[] = [
     const exact = [d ? km("{n|one:# day|other:# days}", { n: fmt(d) }) : "", h ? km("{n|one:# hour|other:# hours}", { n: fmt(h) }) : "", m ? km("{n|one:# minute|other:# minutes}", { n: fmt(m) }) : "", sec || !a ? km("{n|one:# second|other:# seconds}", { n: fmt(sec) }) : ""].filter(Boolean).join(", ");
     return { stats: [[km("Relative"), rtf.format(Math.round(diff / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
   } }),
-  u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow("Asia/Kolkata"); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), "Asia/Kolkata"), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
+  u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow(INDIA_ZONE); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), INDIA_ZONE), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
     let instants: Date[] | null;
     try { instants = resolveWallTime(String(o.at), String(o.tz)); }
     catch { return { error: km("Not a time zone this browser knows") }; }

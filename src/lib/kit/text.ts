@@ -201,6 +201,7 @@ const t = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
   ({ family: "text", input: "text", live: true, sample: SAMPLE, ...x });
 
 const CODE_CASES = new Set(["camel", "pascal", "snake", "kebab", "constant", "dot", "path", "train"]);
+const CONVERTER_ACRONYM_CASES = ["title", "camel", "pascal", "train"];
 const caseOpts = (kind: string): KitTool["opts"] => [
   ...(kind === "title" ? [sel("title", "Style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]])] : []),
   ...(["camel", "pascal", "train", "title"].includes(kind) ? [tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true)] : []),
@@ -500,9 +501,16 @@ export const TEXT_TOOLS: KitTool[] = [
   t({ slug: "case-converter", name: "Case Converter", desc: "UPPER, lower, Title, Sentence, camelCase, snake_case and more, line by line", featured: true, sample: "the quick brown fox\nuser account id from the NASA API",
     opts: [sel("kind", "Case", [["upper", "UPPER CASE"], ["lower", "lower case"], ["title", "Title Case"], ["sentence", "Sentence case"], ["camel", "camelCase"], ["pascal", "PascalCase"], ["snake", "snake_case"], ["kebab", "kebab-case"], ["constant", "CONSTANT_CASE"], ["dot", "dot.case"], ["path", "path/case"], ["train", "Train-Case"], ["alternating", "aLtErNaTiNg"], ["inverse", "iNVERSE"]], "title"),
       { ...sel("title", "Title style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]]), when: { key: "kind", is: ["title"] } },
-      { ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true), when: { key: "kind", is: ["title", "camel", "pascal", "train"] } },
+      { ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true), when: { key: "kind", is: CONVERTER_ACRONYM_CASES } },
       { ...tog("ascii", "Remove accents (café → cafe)", true), when: { key: "kind", is: [...CODE_CASES] } }],
-    run: ({ text, o }) => caseOf(text, String(o.kind), { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart" }) }),
+    run: ({ text, o }) => {
+      const kind = String(o.kind);
+      return caseOf(text, kind, {
+        acronyms: CONVERTER_ACRONYM_CASES.includes(kind) && !!o.acronyms,
+        ascii: CODE_CASES.has(kind) && !!o.ascii,
+        title: (o.title as CaseOpts["title"]) ?? "smart",
+      });
+    } }),
   caseTool("camel-case", "camelCase Converter", "camel", "camelCase"),
   caseTool("pascal-case", "PascalCase Converter", "pascal", "PascalCase"),
   caseTool("snake-case", "snake_case Converter", "snake", "snake_case"),

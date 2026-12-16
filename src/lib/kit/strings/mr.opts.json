@@ -922,7 +922,7 @@
 "Semicolon": "अर्धविराम",
 "Pipe": "पाइप",
 "First row is the header": "पहिली ओळ हेडर आहे",
-"Sheet (blank = the first)": "शीट (रिकामे = पहिली)",
+"Skip empty sheets": "रिकामी पत्रके वगळा",
 "Attribute prefix": "ॲट्रिब्यूट प्रीफिक्स",
 "Key for mixed text": "मिश्र मजकुरासाठी की",
 "Always use arrays for repeated-name elements": "एकाच नावाच्या घटकांसाठी नेहमी ॲरे वापरा",

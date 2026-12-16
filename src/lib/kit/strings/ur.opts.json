@@ -922,7 +922,7 @@
 "Semicolon": "سیمی کولن",
 "Pipe": "پائپ",
 "First row is the header": "پہلی قطار ہیڈر ہے",
-"Sheet (blank = the first)": "شیٹ (خالی = پہلی)",
+"Skip empty sheets": "خالی شیٹس چھوڑ دیں",
 "Attribute prefix": "Attribute پری فکس",
 "Key for mixed text": "ملے جلے ٹیکسٹ کی کلید",
 "Always use arrays for repeated-name elements": "دہرائے نام والے عناصر کے لیے ہمیشہ ارے استعمال کریں",

@@ -922,7 +922,7 @@
 "Semicolon": "Ερωτηματικό",
 "Pipe": "Κάθετος (|)",
 "First row is the header": "Η πρώτη γραμμή είναι κεφαλίδα",
-"Sheet (blank = the first)": "Φύλλο (κενό = το πρώτο)",
+"Skip empty sheets": "Παράλειψη κενών φύλλων",
 "Attribute prefix": "Πρόθεμα attributes",
 "Key for mixed text": "Κλειδί για μικτό κείμενο",
 "Always use arrays for repeated-name elements": "Πάντα πίνακες για στοιχεία με επαναλαμβανόμενο όνομα",

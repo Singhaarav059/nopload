@@ -313,7 +313,7 @@ const startsOnFile = (t: (typeof KIT)[number]) => {
   return typeof start === "string" && !!t.convert?.files?.includes(start) ? start : null;
 };
 const meta = KIT.map((t) => ({
-  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live,
+  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live, convert: t.convert, under: t.under,
   sample: t.sample, sample2: t.sample2,
   opts: (t.opts ?? []).map((o) => ({ ...o, choices: "choices" in o ? o.choices.map((c) => (Array.isArray(c) ? c[0] : c)) : undefined })),
 }));

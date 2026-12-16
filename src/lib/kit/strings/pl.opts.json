@@ -922,7 +922,7 @@
 "Semicolon": "Średnik",
 "Pipe": "Kreska pionowa",
 "First row is the header": "Pierwszy wiersz to nagłówek",
-"Sheet (blank = the first)": "Arkusz (puste = pierwszy)",
+"Skip empty sheets": "Pomiń puste arkusze",
 "Attribute prefix": "Prefiks atrybutów",
 "Key for mixed text": "Klucz dla tekstu mieszanego",
 "Always use arrays for repeated-name elements": "Zawsze używaj tablic dla elementów o powtarzającej się nazwie",

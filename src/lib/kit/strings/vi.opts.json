@@ -922,7 +922,7 @@
 "Semicolon": "Dấu chấm phẩy",
 "Pipe": "Gạch đứng",
 "First row is the header": "Hàng đầu tiên là tiêu đề",
-"Sheet (blank = the first)": "Trang tính (để trống = trang đầu tiên)",
+"Skip empty sheets": "Bỏ qua trang tính trống",
 "Attribute prefix": "Tiền tố thuộc tính",
 "Key for mixed text": "Khóa cho văn bản hỗn hợp",
 "Always use arrays for repeated-name elements": "Luôn dùng mảng cho phần tử trùng tên",

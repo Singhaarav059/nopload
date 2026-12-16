@@ -922,7 +922,7 @@
 "Semicolon": "Puntkomma",
 "Pipe": "Sluisteken (|)",
 "First row is the header": "Eerste rij is de kop",
-"Sheet (blank = the first)": "Blad (leeg = het eerste)",
+"Skip empty sheets": "Lege werkbladen overslaan",
 "Attribute prefix": "Voorvoegsel voor attributen",
 "Key for mixed text": "Sleutel voor gemengde tekst",
 "Always use arrays for repeated-name elements": "Altijd arrays gebruiken voor elementen met herhaalde naam",

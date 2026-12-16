@@ -922,7 +922,7 @@
 "Semicolon": "Punto e virgola",
 "Pipe": "Barra verticale",
 "First row is the header": "La prima riga è l’intestazione",
-"Sheet (blank = the first)": "Foglio (vuoto = il primo)",
+"Skip empty sheets": "Salta i fogli vuoti",
 "Attribute prefix": "Prefisso degli attributi",
 "Key for mixed text": "Chiave per il testo misto",
 "Always use arrays for repeated-name elements": "Usa sempre array per gli elementi con nome ripetuto",

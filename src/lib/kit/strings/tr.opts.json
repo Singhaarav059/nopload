@@ -922,7 +922,7 @@
 "Semicolon": "Noktalı virgül",
 "Pipe": "Dik çizgi",
 "First row is the header": "İlk satır başlıktır",
-"Sheet (blank = the first)": "Sayfa (boş = ilki)",
+"Skip empty sheets": "Boş sayfaları atla",
 "Attribute prefix": "Öznitelik öneki",
 "Key for mixed text": "Karışık metin için anahtar",
 "Always use arrays for repeated-name elements": "Aynı adlı öğeler için her zaman dizi kullan",

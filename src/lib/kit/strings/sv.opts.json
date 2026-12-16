@@ -922,7 +922,7 @@
 "Semicolon": "Semikolon",
 "Pipe": "Lodstreck",
 "First row is the header": "Första raden är rubrikrad",
-"Sheet (blank = the first)": "Blad (tomt = det första)",
+"Skip empty sheets": "Hoppa över tomma kalkylblad",
 "Attribute prefix": "Attributprefix",
 "Key for mixed text": "Nyckel för blandad text",
 "Always use arrays for repeated-name elements": "Använd alltid arrayer för element med upprepade namn",

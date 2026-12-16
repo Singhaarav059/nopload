@@ -32,10 +32,7 @@ import { pageMetadata, pageUrl } from "@/lib/seo";
 
 // The kit tools the desk can offer for a dropped file (src/components/kit/handoff.ts):
 // only these, not the whole kit, go to the page.
-const kitPicks = [...new Set((Object.keys(SUGGEST) as Kind[]).flatMap(suggestionsFor))].flatMap((slug) => {
-  const k = kitBySlug(slug);
-  return k ? [{ slug, name: k.name, desc: k.desc, family: k.family }] : [];
-});
+const kitPickSlugs = [...new Set((Object.keys(SUGGEST) as Kind[]).flatMap(suggestionsFor))];
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
@@ -80,6 +77,13 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   // The folders: each family's colours, its count, its first five tools as cards, and where "See all" goes.
   const kitAt = kitLang(lang);
+  const pickStrings = kitAt === lang ? kitMetaStrings : await kitStrings(kitAt, "meta");
+  const kitPicks = kitPickSlugs.flatMap((slug) => {
+    const k = kitBySlug(slug);
+    if (!k) return [];
+    const { name, desc, family } = localizeMeta(kitMeta(k), pickStrings);
+    return [{ slug, name, desc, family }];
+  });
   const folders: FolderData[] = families.map((f) => {
     const [c, d, tc] = FOLDER_COLOUR[f.id];
     const tools = f.id === "pdf"
@@ -130,7 +134,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               </ol>
             </nav>
           </div>
-          <div className="b-bench"><HeroDrop total={total} kit={kitPicks} /></div>
+          <div className="b-bench"><HeroDrop total={total} kit={kitPicks} kitAt={kitAt} /></div>
         </section>
 
         <div id="tk-below">

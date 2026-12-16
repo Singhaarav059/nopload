@@ -922,7 +922,7 @@
 "Semicolon": "세미콜론",
 "Pipe": "파이프",
 "First row is the header": "첫 행이 헤더",
-"Sheet (blank = the first)": "시트 (비우면 첫 번째)",
+"Skip empty sheets": "빈 시트 건너뛰기",
 "Attribute prefix": "속성 접두사",
 "Key for mixed text": "혼합 텍스트용 키",
 "Always use arrays for repeated-name elements": "이름이 반복되는 요소는 항상 배열로",

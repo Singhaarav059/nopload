@@ -922,7 +922,7 @@
 "Semicolon": "分号",
 "Pipe": "竖线",
 "First row is the header": "第一行是表头",
-"Sheet (blank = the first)": "工作表（留空 = 第一个）",
+"Skip empty sheets": "跳过空工作表",
 "Attribute prefix": "属性前缀",
 "Key for mixed text": "混合文本的键名",
 "Always use arrays for repeated-name elements": "同名重复元素始终使用数组",

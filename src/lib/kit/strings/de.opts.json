@@ -922,7 +922,7 @@
 "Semicolon": "Semikolon",
 "Pipe": "Senkrechter Strich",
 "First row is the header": "Erste Zeile ist die Kopfzeile",
-"Sheet (blank = the first)": "Blatt (leer = das erste)",
+"Skip empty sheets": "Leere Tabellenblätter überspringen",
 "Attribute prefix": "Attribut-Präfix",
 "Key for mixed text": "Schlüssel für gemischten Text",
 "Always use arrays for repeated-name elements": "Für Elemente mit wiederholtem Namen immer Arrays verwenden",

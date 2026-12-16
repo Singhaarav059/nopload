@@ -922,7 +922,7 @@
 "Semicolon": "Nukta-mkato",
 "Pipe": "Pipe",
 "First row is the header": "Safu mlalo ya kwanza ni kichwa",
-"Sheet (blank = the first)": "Laha (tupu = ya kwanza)",
+"Skip empty sheets": "Ruka laha tupu",
 "Attribute prefix": "Kiambishi awali cha sifa",
 "Key for mixed text": "Ufunguo wa maandishi mchanganyiko",
 "Always use arrays for repeated-name elements": "Tumia safu daima kwa vipengele vyenye majina yanayojirudia",

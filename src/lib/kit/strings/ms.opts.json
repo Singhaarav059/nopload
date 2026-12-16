@@ -922,7 +922,7 @@
 "Semicolon": "Koma bertitik",
 "Pipe": "Paip",
 "First row is the header": "Baris pertama ialah pengepala",
-"Sheet (blank = the first)": "Helaian (kosong = yang pertama)",
+"Skip empty sheets": "Langkau helaian kosong",
 "Attribute prefix": "Awalan atribut",
 "Key for mixed text": "Kunci untuk teks bercampur",
 "Always use arrays for repeated-name elements": "Sentiasa gunakan tatasusunan untuk elemen bernama berulang",

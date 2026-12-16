@@ -922,7 +922,7 @@
 "Semicolon": "อัฒภาค",
 "Pipe": "ไปป์ (|)",
 "First row is the header": "แถวแรกเป็นส่วนหัว",
-"Sheet (blank = the first)": "ชีต (เว้นว่าง = ชีตแรก)",
+"Skip empty sheets": "ข้ามแผ่นงานที่ว่าง",
 "Attribute prefix": "คำนำหน้าแอตทริบิวต์",
 "Key for mixed text": "คีย์สำหรับข้อความผสม",
 "Always use arrays for repeated-name elements": "ใช้อาร์เรย์เสมอสำหรับอิลิเมนต์ชื่อซ้ำ",

@@ -922,7 +922,7 @@
 "Semicolon": "அரைப்புள்ளி",
 "Pipe": "பைப்",
 "First row is the header": "முதல் வரிசை தலைப்பு",
-"Sheet (blank = the first)": "தாள் (வெறுமை = முதலாவது)",
+"Skip empty sheets": "வெற்றுத் தாள்களைத் தவிர்",
 "Attribute prefix": "பண்புக்கூறு முன்னொட்டு",
 "Key for mixed text": "கலப்பு உரைக்கான கீ",
 "Always use arrays for repeated-name elements": "ஒரே பெயருள்ள கூறுகளுக்கு எப்போதும் அரேக்களைப் பயன்படுத்து",

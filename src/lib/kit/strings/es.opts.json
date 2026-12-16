@@ -922,7 +922,7 @@
 "Semicolon": "Punto y coma",
 "Pipe": "Barra vertical",
 "First row is the header": "La primera fila es la cabecera",
-"Sheet (blank = the first)": "Hoja (vacío = la primera)",
+"Skip empty sheets": "Omitir hojas vacías",
 "Attribute prefix": "Prefijo de atributos",
 "Key for mixed text": "Clave para texto mixto",
 "Always use arrays for repeated-name elements": "Usar siempre arrays para elementos con nombre repetido",
