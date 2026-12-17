@@ -111,6 +111,9 @@ jobs:
           node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1
+          node --test tests/json-format.mjs || result=1
+          node tests/qa/json-format.mjs --browsers ${{ matrix.engine }} || result=1
           exit "$result"
       - name: Record the option inventory
         if: matrix.part == 'custom' && !cancelled()
@@ -128,6 +131,8 @@ jobs:
             tests/qa/.results/video-only.json
             tests/qa/.results/audio-ranges.json
             tests/qa/.results/screen-recording.json
+            tests/qa/.results/rounded-corners.json
+            tests/qa/.results/json-format.json
             tests/qa/.results/photo-perspective.json
             tests/qa/.results/pdf-editor-find.json
             tests/qa/.results/editor-handoffs.json

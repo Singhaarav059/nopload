@@ -68,7 +68,7 @@ if (reportPath) {
     throw new Error("Option plan and tested Kit registry do not match");
   }
   // Do not inherit another browser’s evidence or infer tool coverage from test labels.
-  const suites = ["kit-option-workflows.json", "mirror-image.json", "image-constraints.json", "image-constraints-only.json", "video-only.json", "photo-perspective.json", "audio-ranges.json", "screen-recording.json"];
+  const suites = ["kit-option-workflows.json", "mirror-image.json", "image-constraints.json", "image-constraints-only.json", "video-only.json", "photo-perspective.json", "audio-ranges.json", "screen-recording.json", "rounded-corners.json", "json-format.json"];
   if (engine === "chromium") suites.push("kit-option-oracles.json");
   const focused = suites.flatMap((suite) => existsSync(join(dir, step, suite)) ? read(step, suite) : []);
   const cases = new Map();
@@ -76,7 +76,8 @@ if (reportPath) {
   for (const row of focused) {
     if (row.browser !== engine) throw new Error("Wrong engine in focused option results");
     // Untagged historic harnesses are desktop; never infer phone from a title.
-    if (!row.slug || (row.viewport ?? "desktop") !== viewport) continue;
+    // Pure rendering harness results are saved raw; they do not exercise a workspace or viewport.
+    if (row.scope === "engine-decoded-output" || !row.slug || (row.viewport ?? "desktop") !== viewport) continue;
     if (row.ok !== true && !(row.ok === "skip" && row.scope === "engine-limitation")) continue;
     if (!bySlug.has(row.slug)) throw new Error("Unknown tool in focused option result: " + row.slug);
     if (row.ok === "skip") {

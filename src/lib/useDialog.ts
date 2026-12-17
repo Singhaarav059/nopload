@@ -8,8 +8,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 // it when it opens, Tab and Shift+Tab stay inside, Escape closes it, and
 // focus goes back to what opened it when it closes.
 export function useDialog<T extends HTMLElement>(open: boolean, onClose: () => void, {
-  initialFocus, trigger, portal = false,
-}: { initialFocus?: RefObject<HTMLElement | null>; trigger?: RefObject<HTMLElement | null>; portal?: boolean } = {}) {
+  initialFocus, focusContainer = false, trigger, portal = false,
+}: { initialFocus?: RefObject<HTMLElement | null>; focusContainer?: boolean; trigger?: RefObject<HTMLElement | null>; portal?: boolean } = {}) {
   const ref = useRef<T>(null);
   const closing = useRef(onClose);
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useDialog<T extends HTMLElement>(open: boolean, onClose: () => v
     const before = trigger?.current ?? (document.activeElement as HTMLElement | null);
     const items = () => [...el.querySelectorAll<HTMLElement>(FOCUSABLE)]
       .filter((x) => x.tabIndex >= 0 && !x.matches(":disabled") && x.getClientRects().length > 0);
-    (initialFocus?.current ?? items()[0] ?? el).focus({ preventScroll: true });
+    (focusContainer ? el : (initialFocus?.current ?? items()[0] ?? el)).focus({ preventScroll: true });
     // Full-screen viewers portal directly to the body. Keep the workspace
     // behind them out of focus order and the accessibility tree, and still.
     const overflow = document.body.style.overflow;
@@ -57,6 +57,6 @@ export function useDialog<T extends HTMLElement>(open: boolean, onClose: () => v
       if (portal) document.body.style.overflow = overflow;
       if (before?.isConnected) before.focus({ preventScroll: true });
     };
-  }, [initialFocus, open, portal, trigger]);
+  }, [focusContainer, initialFocus, open, portal, trigger]);
   return ref;
 }

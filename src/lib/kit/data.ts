@@ -3,7 +3,8 @@ import { km } from "./msg";
 import { table, toCsv, parseCsv, inspectCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
-import { flatten, sortKeys, DATA_FORMAT_TOOLS } from "./developer";
+import { flatten, DATA_FORMAT_TOOLS } from "./developer";
+import { formatJsonLossless } from "./lib/json-format";
 
 const CSV = `id,name,city,age,salary,joined
 1,Ada Lovelace,London,36,82000,2021-03-14
@@ -213,7 +214,6 @@ export function duplicateKeys(text: string): { key: string; line: number; path: 
   }
   return out;
 }
-const escapeAscii = (s: string) => s.replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 function jsonError(text: string, e: Error): Out {
   const msg = jsonProblem(e, text) ?? e.message, lc = msg.match(/line (\d+), column (\d+)/);
@@ -226,15 +226,17 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "spreadsheet-editor", name: "Spreadsheet Editor", desc: "Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF", keywords: "excel xlsx spreadsheet formulas sheets calc workbook table online free", input: "none", custom: "sheet", featured: true }),
   c({ slug: "csv-studio", name: "CSV Studio", desc: "Explore, sort, filter, profile, clean and export tabular data", input: "none", custom: "csv", featured: true }),
   c({ slug: "json-studio", name: "JSON Studio", desc: "Format, validate, explore and convert JSON", sample: JSON_SAMPLE, featured: true, opts: [sel("view", "Show", [["pretty", "Formatted"], ["tree", "Tree"], ["min", "Minified"], ["csv", "As CSV"], ["schema", "JSON Schema"]]), own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => {
+    if (o.view !== "tree" && o.view !== "schema" && o.view !== "csv") {
+      try { return { text: formatJsonLossless(text, { indent: o.view === "min" ? 0 : o.ind === "t" ? "\t" : +o.ind }), name: "data.json" }; }
+      catch (e) { return jsonError(text, e as Error); }
+    }
     let v: unknown;
     try { v = json(text); } catch (e) { return jsonError(text, e as Error); }
     if (o.view === "tree") return { html: TREE_CSS + tree(v) };
-    if (o.view === "min") return JSON.stringify(v);
     if (o.view === "schema") return { text: JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...(inferSchema(v) as object) }, null, 2), name: "schema.json" };
-    if (o.view === "csv") { const rows = ([] as unknown[]).concat(v).map((x) => flatten(x)); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; return tableOut({ head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }); }
-    return { text: JSON.stringify(v, null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" };
+    const rows = ([] as unknown[]).concat(v).map((x) => flatten(x)); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; return tableOut({ head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) });
   } }),
-  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("ascii", "Escape non-English characters (é → \\u00e9)")], run: ({ text, o }) => { try { const v = json(text), t = JSON.stringify(o.sort ? sortKeys(v) : v, null, o.ind === "t" ? "\t" : +o.ind); return { text: o.ascii ? escapeAscii(t) : t, name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
+  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("ascii", "Escape non-English characters (é → \\u00e9)")], run: ({ text, o }) => { try { return { text: formatJsonLossless(text, { indent: o.ind === "t" ? "\t" : +o.ind, sort: !!o.sort, ascii: !!o.ascii }), name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-validator", name: "JSON Validator", desc: "Check JSON and point to the exact line and column of an error", sample: `{"name": "Ada", "age": 36,}`, opts: [tog("dups", "Flag keys written twice", true)], run: ({ text, o }) => { try { const v = json(text); const dups = o.dups ? duplicateKeys(text) : []; if (dups.length) return { parts: [{ stats: [[km("Valid"), km("Yes, but with repeated keys")], [km("Repeated keys"), dups.length]] }, { table: { head: [km("Key"), km("Line"), km("Path")], rows: dups.slice(0, 500).map((d) => [d.key, d.line, d.path]) } }, km("Only the last value of a repeated key is kept when the JSON is read.")] }; return { stats: [[km("Valid"), km("Yes ✓")], [km("Type"), Array.isArray(v) ? `array (${v.length})` : typeof v], [km("Keys (top level)"), v && typeof v === "object" ? Object.keys(v).length : 0], [km("Size"), `${new TextEncoder().encode(text).length} B`]] }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-viewer", name: "JSON Viewer", desc: "Browse JSON as a collapsible tree", sample: JSON_SAMPLE, run: ({ text }) => { try { return { html: TREE_CSS + tree(json(text)) }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-schema", name: "JSON Schema Generator", desc: "Infer a JSON Schema from sample data: draft, required fields, formats and examples", sample: JSON_SAMPLE, opts: [sel("draft", "Draft", [["2020-12", "2020-12 (latest)"], ["07", "Draft 7 (widest support)"], ["04", "Draft 4"]]), sel("req", "Required fields", [["seen", "Fields present in every sample"], ["none", "None"]]), tog("formats", "Detect formats (email, date, URI, UUID)", true), tog("examples", "Add an example value to each field"), tog("strict", "No extra fields allowed (additionalProperties: false)"), tx("title", "Title", "")], run: ({ text, o }) => {

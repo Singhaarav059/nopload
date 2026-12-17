@@ -30,6 +30,10 @@ function setup(t, engine) {
     { browser: engine, test: "record transfer", slug: "split-image", viewport: "phone", ok: "skip", scope: "engine-limitation", detail: "no matching API" },
     { browser: engine, test: "not in this fixture", slug: "split-image", viewport: "phone", ok: "skip", detail: "arbitrary skip" },
   ]);
+  put("kit-ui-" + engine + "-custom/rounded-corners.json", [
+    { browser: engine, test: "rounding engine pixels", slug: "split-image", ok: true, scope: "engine-decoded-output", optionKeys: ["r"] },
+    { browser: engine, test: "rounding real phone download", slug: "split-image", viewport: "phone", ok: true, scope: "browser-ui-decoded-download", optionKeys: ["which"] },
+  ]);
   const shard = (part, variant, reported = variant) => {
     const p = variant === "phone" ? "-phone" : "";
     const doc = {
@@ -70,7 +74,7 @@ for (const engine of ["chromium", "webkit"]) test(engine + " phone evidence is s
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /"viewport":"phone".*"accounted":3.*"dedicatedRoundTrips":0.*"notExercised":1/);
   assert.equal(r.report.viewport, "phone");
-  assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedPasses, [{ test: "phone split rows", optionKeys: ["axis"], optionValues: { axis: "rows" } }]);
+  assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedPasses, [{ test: "phone split rows", optionKeys: ["axis"], optionValues: { axis: "rows" } }, { test: "rounding real phone download", optionKeys: ["which"] }]);
   assert.equal(r.report.rows.find((row) => row.slug === "decrypt-file").evidence, "desktop-round-trip-not-exercised-on-phone");
   assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedLimitations, [{ test: "record transfer", detail: "no matching API" }]);
   shard(2, "phone", "desktop");
