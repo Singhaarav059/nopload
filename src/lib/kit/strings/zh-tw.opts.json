@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "此格式若不重新編碼，就無法保留原始音訊。請選擇其他格式、移除音訊，或裁切至指定長度。",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "所選格式無法同時保留畫面和音訊。請改用其他格式，或明確選擇移除音訊。",
 "Target {target}; exported {actual}": "指定長度 {target}；實際匯出長度 {actual}",
-"re-encoded for this export": "已為這次匯出重新編碼"
+"re-encoded for this export": "已為這次匯出重新編碼",
+ "Perspective correction": "透視校正",
+ "Match the four corners to the object. You can also use the arrow keys.": "將四個角對準物體的邊緣。也可以使用方向鍵微調。",
+ "Corner {n}": "角 {n}",
+ "Arrange the corners without crossing the sides.": "請調整四角，使各邊不相交。"
 }

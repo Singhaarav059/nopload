@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "এই ফরম্যাটে আবার এনকোড না করে মূল শব্দ রাখা যায় না। অন্য ফরম্যাট বেছে নিন, শব্দ সরান অথবা নির্ধারিত সময়ে কাটুন।",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "নির্বাচিত ফরম্যাটে ছবি ও শব্দ একসঙ্গে রাখা যায়নি। অন্য ফরম্যাট বেছে নিন বা শব্দ সরানোর বিকল্পটি বেছে নিন।",
 "Target {target}; exported {actual}": "লক্ষ্য: {target}; এক্সপোর্ট হয়েছে: {actual}",
-"re-encoded for this export": "এই এক্সপোর্টের জন্য আবার এনকোড করা হয়েছে"
+"re-encoded for this export": "এই এক্সপোর্টের জন্য আবার এনকোড করা হয়েছে",
+ "Perspective correction": "পার্সপেক্টিভ সংশোধন",
+ "Match the four corners to the object. You can also use the arrow keys.": "চারটি কোণ বস্তুর প্রান্তের সঙ্গে মেলান। তীরচিহ্নের কীগুলিও ব্যবহার করতে পারেন।",
+ "Corner {n}": "কোণ {n}",
+ "Arrange the corners without crossing the sides.": "কোণগুলি এমনভাবে সাজান যাতে বাহুগুলি একে অন্যকে না কাটে।"
 }

@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "اس فارمیٹ میں دوبارہ انکوڈ کیے بغیر اصل آواز نہیں رکھی جا سکتی۔ دوسرا فارمیٹ منتخب کریں، آواز ہٹا دیں یا مطلوبہ دورانیے پر کاٹیں۔",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "منتخب فارمیٹ میں تصویر اور آواز دونوں نہیں رکھی جا سکیں۔ دوسرا فارمیٹ منتخب کریں یا آواز ہٹانے کا اختیار منتخب کریں۔",
 "Target {target}; exported {actual}": "مطلوبہ دورانیہ {target}؛ ایکسپورٹ شدہ دورانیہ {actual}",
-"re-encoded for this export": "اس ایکسپورٹ کے لیے دوبارہ انکوڈ کیا گیا"
+"re-encoded for this export": "اس ایکسپورٹ کے لیے دوبارہ انکوڈ کیا گیا",
+ "Perspective correction": "پرسپیکٹو کی درستگی",
+ "Match the four corners to the object. You can also use the arrow keys.": "چاروں کونوں کو شے کے کناروں سے ملائیں۔ آپ تیر والے بٹن بھی استعمال کر سکتے ہیں۔",
+ "Corner {n}": "کونا {n}",
+ "Arrange the corners without crossing the sides.": "کونوں کو اس طرح رکھیں کہ اطراف ایک دوسرے کو نہ کاٹیں۔"
 }

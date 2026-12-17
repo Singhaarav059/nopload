@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "이 형식에서는 재인코딩 없이 원본 음성을 유지할 수 없습니다. 다른 형식을 사용하거나, 음성을 제거하거나, 목표 길이로 자르세요.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "선택한 형식에서는 영상과 음성을 모두 유지할 수 없습니다. 다른 형식을 선택하거나 음성을 제거하도록 설정하세요.",
 "Target {target}; exported {actual}": "목표 길이: {target}, 내보낸 길이: {actual}",
-"re-encoded for this export": "내보낼 때 재인코딩함"
+"re-encoded for this export": "내보낼 때 재인코딩함",
+ "Perspective correction": "원근 보정",
+ "Match the four corners to the object. You can also use the arrow keys.": "네 모서리를 물체의 가장자리에 맞추세요. 방향키로도 조절할 수 있습니다.",
+ "Corner {n}": "모서리 {n}",
+ "Arrange the corners without crossing the sides.": "변이 서로 교차하지 않도록 모서리를 배치하세요."
 }

@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Aquest format no permet conservar el so original sense tornar-lo a codificar. Tria un altre format, elimina el so o retalla a la durada desitjada.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "El format triat no ha pogut conservar la imatge i el so alhora. Tria un altre format o elimina el so explícitament.",
 "Target {target}; exported {actual}": "Durada desitjada: {target}; durada exportada: {actual}",
-"re-encoded for this export": "tornat a codificar per a aquesta exportació"
+"re-encoded for this export": "tornat a codificar per a aquesta exportació",
+ "Perspective correction": "Correcció de perspectiva",
+ "Match the four corners to the object. You can also use the arrow keys.": "Ajusta les quatre cantonades als límits de l’objecte. També pots fer servir les tecles de fletxa.",
+ "Corner {n}": "Cantonada {n}",
+ "Arrange the corners without crossing the sides.": "Col·loca les cantonades de manera que els costats no s’encreuin."
 }

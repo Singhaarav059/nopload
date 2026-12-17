@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "இந்த வடிவத்தில் மறுகுறியாக்கம் இல்லாமல் அசல் ஒலியை வைத்திருக்க முடியாது. வேறு வடிவத்தைத் தேர்ந்தெடுக்கவும், ஒலியை நீக்கவும் அல்லது விரும்பிய நீளத்துக்கு வெட்டவும்.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "தேர்ந்தெடுத்த வடிவத்தில் படத்தையும் ஒலியையும் ஒன்றாக வைத்திருக்க முடியவில்லை. வேறு வடிவத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஒலியை நீக்கும் விருப்பத்தைத் தேர்ந்தெடுக்கவும்.",
 "Target {target}; exported {actual}": "விரும்பிய நீளம் {target}; ஏற்றுமதி செய்த நீளம் {actual}",
-"re-encoded for this export": "இந்த ஏற்றுமதிக்காக மறுகுறியாக்கம் செய்யப்பட்டது"
+"re-encoded for this export": "இந்த ஏற்றுமதிக்காக மறுகுறியாக்கம் செய்யப்பட்டது",
+ "Perspective correction": "கண்ணோட்டத் திருத்தம்",
+ "Match the four corners to the object. You can also use the arrow keys.": "நான்கு மூலைகளையும் பொருளின் விளிம்புகளுடன் பொருத்துங்கள். அம்புக்குறி விசைகளையும் பயன்படுத்தலாம்.",
+ "Corner {n}": "மூலை {n}",
+ "Arrange the corners without crossing the sides.": "பக்கங்கள் ஒன்றையொன்று கடக்காத வகையில் மூலைகளை அமைக்கவும்."
 }

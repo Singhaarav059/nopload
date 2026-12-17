@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Định dạng này không thể giữ âm thanh gốc mà không mã hóa lại. Hãy đổi định dạng, bỏ âm thanh hoặc cắt đúng thời lượng.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Định dạng đã chọn không giữ được cả hình ảnh lẫn âm thanh. Hãy đổi định dạng hoặc chủ động chọn bỏ âm thanh.",
 "Target {target}; exported {actual}": "Mục tiêu {target}; đã xuất {actual}",
-"re-encoded for this export": "đã mã hóa lại để xuất"
+"re-encoded for this export": "đã mã hóa lại để xuất",
+ "Perspective correction": "Hiệu chỉnh phối cảnh",
+ "Match the four corners to the object. You can also use the arrow keys.": "Căn bốn góc theo các cạnh của vật thể. Bạn cũng có thể dùng các phím mũi tên.",
+ "Corner {n}": "Góc {n}",
+ "Arrange the corners without crossing the sides.": "Đặt các góc sao cho các cạnh không cắt nhau."
 }

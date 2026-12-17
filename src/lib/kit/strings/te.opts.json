@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "మళ్లీ ఎన్‌కోడ్ చేయకుండా అసలు ధ్వనిని ఈ ఫార్మాట్‌లో ఉంచలేం. మరో ఫార్మాట్‌ను ఎంచుకోండి, ధ్వనిని తీసివేయండి లేదా కావాల్సిన నిడివికి కత్తిరించండి.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "ఎంచుకున్న ఫార్మాట్‌లో చిత్రం, ధ్వని రెండింటినీ ఉంచలేకపోయాం. మరో ఫార్మాట్‌ను ఎంచుకోండి లేదా ధ్వనిని తీసివేయాలని ఎంచుకోండి.",
 "Target {target}; exported {actual}": "కావాల్సిన నిడివి {target}; ఎగుమతి చేసిన నిడివి {actual}",
-"re-encoded for this export": "ఈ ఎగుమతి కోసం మళ్లీ ఎన్‌కోడ్ చేశాం"
+"re-encoded for this export": "ఈ ఎగుమతి కోసం మళ్లీ ఎన్‌కోడ్ చేశాం",
+ "Perspective correction": "దృక్కోణ సవరణ",
+ "Match the four corners to the object. You can also use the arrow keys.": "నాలుగు మూలలను వస్తువు అంచులకు సరిపోల్చండి. బాణం కీలను కూడా ఉపయోగించవచ్చు.",
+ "Corner {n}": "మూల {n}",
+ "Arrange the corners without crossing the sides.": "భుజాలు ఒకదానినొకటి దాటకుండా మూలలను అమర్చండి."
 }

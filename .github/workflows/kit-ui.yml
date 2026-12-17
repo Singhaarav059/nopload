@@ -80,6 +80,8 @@ jobs:
           E2E_ONLY='^device voices:' node tests/e2e/tts-voices.mjs ${{ matrix.engine }} || result=1
           node tests/qa/editors.mjs --browsers ${{ matrix.engine }} --only '^image editor: (Pixels|Blur) still obscures' || result=1
           node tests/qa/gallery.mjs --browsers ${{ matrix.engine }} || result=1
+          node --test tests/photo-perspective.mjs || result=1
+          node tests/qa/photo-perspective.mjs --browsers ${{ matrix.engine }} || result=1
           exit "$result"
       - name: Option output regressions
         if: matrix.part == 'custom' && matrix.engine == 'chromium' && !cancelled()
@@ -106,6 +108,7 @@ jobs:
           path: |
             tests/qa/.results/kit-*.json
             tests/qa/.results/gallery.json
+            tests/qa/.results/photo-perspective.json
             tests/qa/.results/editors-only.json
           if-no-files-found: error
           include-hidden-files: true

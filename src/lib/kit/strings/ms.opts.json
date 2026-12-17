@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Format ini tidak dapat mengekalkan bunyi asal tanpa pengekodan semula. Pilih format lain, buang bunyi atau potong pada tempoh sasaran.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Format yang dipilih tidak dapat mengekalkan gambar dan bunyi. Pilih format lain atau pilih untuk membuang bunyi.",
 "Target {target}; exported {actual}": "Sasaran {target}; dieksport {actual}",
-"re-encoded for this export": "dikodkan semula untuk eksport ini"
+"re-encoded for this export": "dikodkan semula untuk eksport ini",
+ "Perspective correction": "Pembetulan perspektif",
+ "Match the four corners to the object. You can also use the arrow keys.": "Padankan keempat-empat sudut dengan tepi objek. Anda juga boleh menggunakan kekunci anak panah.",
+ "Corner {n}": "Sudut {n}",
+ "Arrange the corners without crossing the sides.": "Susun sudut supaya sisi tidak bersilang."
 }
