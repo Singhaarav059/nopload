@@ -347,6 +347,60 @@ await suite(async ({ name, browser, test }) => {
     return `page ${Math.round(pg.width)} px wide; sheet docked at the bottom; pinch zoomed`;
   });
 
+  if (name === "firefox") await test("phone Done stays put while a fallback glyph arrives", async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const p = await c.newPage();
+    try {
+      await p.addInitScript(() => {
+        window.__phoneHeldStandins = [];
+        window.__phoneApplySent = false;
+        window.__releasePhoneStandins = () => {
+          const held = window.__phoneHeldStandins;
+          window.__phoneHeldStandins = null;
+          for (const send of held ?? []) send();
+        };
+        const NativeWorker = window.Worker;
+        window.Worker = class extends NativeWorker {
+          postMessage(message, ...args) {
+            if (message?.job === "pdfedit") {
+              if (message.req?.cmd === "apply") window.__phoneApplySent = true;
+              if (message.req?.cmd === "standin" && window.__phoneHeldStandins) {
+                window.__phoneHeldStandins.push(() => super.postMessage(message, ...args));
+                return;
+              }
+            }
+            super.postMessage(message, ...args);
+          }
+        };
+      });
+      await openEditor(p, C.report);
+      const paragraph = p.locator("[data-content=text]").nth(2);
+      await paragraph.waitFor();
+      const origin = await paragraph.boundingBox();
+      ok(origin, "the subset-font paragraph was not rendered");
+      await p.mouse.click(origin.x + 10, origin.y + 5);
+      await p.locator("[data-text-editing]").waitFor({ state: "attached" });
+      await p.keyboard.type(" ok"); // The subset font needs a borrowed glyph.
+      await p.waitForFunction(() => window.__phoneHeldStandins?.length > 0);
+      const done = p.getByRole("button", { name: t["pe2.done"], exact: true });
+      await done.click({ trial: true });
+      const before = await done.boundingBox();
+      ok(before, "Done was not rendered");
+      const { x, y } = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      try {
+        await p.evaluate(() => window.__releasePhoneStandins());
+        await p.locator("[data-borrowed]").waitFor();
+        const stillDone = await done.evaluate((button, { x, y }) => button.contains(document.elementFromPoint(x, y)), { x, y });
+        ok(stillDone, "late fallback note displaced Done between pointerdown and pointerup");
+      } finally { await p.mouse.up(); }
+      await settle(p);
+      ok(await p.evaluate(() => window.__phoneApplySent), "the normal Done action did not apply the edit");
+      return "late font note rendered without moving the native Done target";
+    } finally { await c.close(); }
+  });
+
   await test("200 pages: opens, scrolls smoothly, an edit on page 150", async () => {
     // Measure the browser's idle display cadence before opening the editor.
     // Some headless runners deliver 30 Hz frames even on a blank page.
