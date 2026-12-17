@@ -366,7 +366,16 @@ for (const engine of browserNames) {
           if (download.suggestedFilename() !== file || data.toString("ascii", 0, 4) !== "icns" || data.readUInt32BE(4) !== data.length) throw new Error("preview changed the Mac icon download");
         }
         const failedInput = workspace.locator('[data-tray] [data-tray-status="failed"]');
-        if (await failedInput.count()) throw new Error(`input failed: ${(await failedInput.first().innerText()).slice(0, 140)}`);
+        if (await failedInput.count()) {
+          // The phone layout can hide/truncate the visible message. Record
+          // the tray's actual file and error, not just the visible file size.
+          const issue = await failedInput.first().evaluate((el) => {
+            const file = el.closest("[data-tray-item]")?.getAttribute("data-tray-item");
+            const error = el.querySelector("[title]")?.getAttribute("title") || el.textContent?.trim();
+            return [file, error].filter(Boolean).join(": ");
+          });
+          throw new Error(`input failed: ${issue.slice(0, 200)}`);
+        }
         if (res.broken) throw new Error(`${res.broken} broken image(s) in result`);
         if (consoleErr.length) return { ok: "warn", detail: `${res.kind}; console error: ${consoleErr[0]}` };
         return `${res.kind} ${res.len ? res.len + " chars" : ""}`;
