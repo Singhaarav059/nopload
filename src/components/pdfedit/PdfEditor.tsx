@@ -673,13 +673,23 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     const onKey = (ev: KeyboardEvent) => {
       // A picture open in the image editor: its keys are its own (its undo isn't the PDF's).
       if (editingImage) return;
-      const target = ev.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable]") && !target.matches("[data-pe-input]")) return;
-      if (target.matches("[data-pe-input]")) return; // the text box handles its own keys
+      const target = ev.target instanceof HTMLElement ? ev.target : null;
+      const inFind = !!target?.closest(".pe2-find");
+      const inInput = !!target?.closest("input, textarea, select, [contenteditable]");
       const mod = ev.metaKey || ev.ctrlKey;
       const k = ev.key.toLowerCase();
-      if (mod && k === "f" && doc && !ev.shiftKey && !ev.altKey) { ev.preventDefault(); setFindOpen(true); }
-      else if (mod && k === "z" && !ev.shiftKey) { ev.preventDefault(); void undo(); }
+      if (doc && mod && k === "f" && !ev.shiftKey && !ev.altKey && (inFind || !inInput)) {
+        ev.preventDefault();
+        if (findOpen) {
+          const field = shell.current?.querySelector<HTMLInputElement>('.pe2-find input[type="search"]');
+          field?.focus();
+          field?.select();
+        } else setFindOpen(true);
+        return;
+      }
+      // Search controls and query undo must never change the document.
+      if (inFind || inInput) return;
+      if (mod && k === "z" && !ev.shiftKey) { ev.preventDefault(); void undo(); }
       else if (mod && (k === "y" || (k === "z" && ev.shiftKey))) { ev.preventDefault(); void redo(); }
       else if (mod && k === "s") { ev.preventDefault(); void save(); }
       else if ((k === "delete" || k === "backspace") && pick && pick.kind !== "para") { ev.preventDefault(); const p = pick; setPick(null); void commitOp({ k: "delete", page: p.page, ids: [p.id] }); }

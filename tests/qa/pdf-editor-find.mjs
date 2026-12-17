@@ -45,6 +45,12 @@ try {
             assert.equal(await input.evaluate((el) => el === document.activeElement), true);
             await input.fill("bUdGet  review");
             await shows("Page 1 · 1 of 2");
+            const next = find.getByRole("button", { name: "Next match" });
+            await next.focus();
+            await next.press("d");
+            assert.equal(await editor.locator('[data-tool="edit"]').getAttribute("aria-pressed"), "true");
+            await next.press("Control+f");
+            assert.equal(await input.evaluate((el) => el === document.activeElement), true);
             await input.press("Enter");
             await shows("Page 3 · 2 of 2");
             await page.waitForFunction(() => {

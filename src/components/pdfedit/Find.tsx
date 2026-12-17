@@ -7,7 +7,9 @@ import { useI18n } from "../I18n";
 
 // Read-only search of the current PDF.js document, not an edit operation.
 // Closing or changing the document cancels indexing between pages. Typing
-// searches the index without restarting the PDF reader.
+// searches the index without restarting the PDF reader. PDF.js text fragments
+// are separated conservatively, so visually adjacent styled fragments are
+// not guaranteed to match as a single word. Search does not OCR image scans.
 const searchable = (s: string) => s.normalize("NFKC").replace(/\s+/gu, " ").trim();
 
 export function Find({ doc, go, close }: { doc: PDFDocumentProxy; go: (page: number) => void; close: () => void }) {
