@@ -68,16 +68,17 @@ if (reportPath) {
     throw new Error("Option plan and tested Kit registry do not match");
   }
   // Do not inherit another browser’s evidence or infer tool coverage from test labels.
-  const suites = ["kit-option-workflows.json", "mirror-image.json", "image-constraints.json", "image-constraints-only.json", "video-only.json", "photo-perspective.json"];
+  const suites = ["kit-option-workflows.json", "mirror-image.json", "image-constraints.json", "image-constraints-only.json", "video-only.json", "photo-perspective.json", "audio-ranges.json"];
   if (engine === "chromium") suites.push("kit-option-oracles.json");
-  const focused = phone ? [] : suites.flatMap((suite) => existsSync(join(dir, step, suite)) ? read(step, suite) : []);
+  const focused = suites.flatMap((suite) => existsSync(join(dir, step, suite)) ? read(step, suite) : []);
   const cases = new Map();
   for (const row of focused) {
     if (row.browser !== engine) throw new Error("Wrong engine in focused option results");
-    if (row.ok !== true || !row.slug) continue;
+    // Untagged historic harnesses are desktop; never infer phone from a title.
+    if (row.ok !== true || !row.slug || (row.viewport ?? "desktop") !== viewport) continue;
     if (!bySlug.has(row.slug)) throw new Error("Unknown tool in focused option result: " + row.slug);
     const prior = cases.get(row.slug) ?? [];
-    prior.push({ test: row.test, optionKeys: row.optionKeys ?? [] });
+    prior.push({ test: row.test, optionKeys: row.optionKeys ?? [], ...(row.optionValues ? { optionValues: row.optionValues } : {}) });
     cases.set(row.slug, prior);
   }
   const rows = registry.map(({ slug }) => {
@@ -94,7 +95,7 @@ if (reportPath) {
     browser: engine,
     viewport,
     notice: phone
-      ? "Phone-width default workflows and planned option witnesses are distinct. Desktop custom or focused option evidence is not credited. No row certifies all options."
+      ? "Phone defaults, planned witnesses, and named phone-width assertions are distinct. Desktop-only and untagged focused evidence is not credited. No row certifies all options."
       : "Default workflows, planned witnesses, and named focused assertions measure different things. No row certifies all options.",
     rows,
   }, null, 2) + "\n");

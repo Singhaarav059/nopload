@@ -438,7 +438,15 @@ export const BUSINESS_TOOLS: KitTool[] = [
   docTool("invoice-hours", "Hourly Invoice", "Bill by hours and rate from your timesheet", "hours"),
   calcTool("profit-margin", "Profit Margin Calculator", "Margin, markup and profit from cost and price", [nm("cost", "Cost", 600), nm("price", "Selling price", 1000), cu], (o) => { const p = num(o.price) - num(o.cost); return [[km("Profit"), mo(p, o.c)], [km("Gross margin"), pc((p / num(o.price)) * 100)], [km("Markup"), pc((p / num(o.cost)) * 100)]]; }),
   calcTool("markup-calculator", "Markup Calculator", "Selling price from cost and a markup or target margin", [nm("cost", "Cost", 600), nm("markup", "Markup", 50, 0, 1000, 1, "%"), nm("margin", "Or target margin", 40, 0, 99, 1, "%"), cu], (o) => [[km("Price at markup"), mo(num(o.cost) * (1 + num(o.markup) / 100), o.c)], [km("Price at margin"), mo(num(o.cost) / (1 - num(o.margin) / 100), o.c)], [km("Margin from that markup"), pc((num(o.markup) / (100 + num(o.markup))) * 100)]]),
-  calcTool("break-even-calculator", "Break-Even Calculator", "Units and revenue needed to cover fixed costs", [nm("fixed", "Fixed costs (per month)", 150000), nm("price", "Price per unit", 500), nm("var", "Variable cost per unit", 220), cu], (o) => { const cm = num(o.price) - num(o.var); const u0 = num(o.fixed) / cm; return [[km("Break-even units"), fmt(Math.ceil(u0))], [km("Break-even revenue"), mo(Math.ceil(u0) * num(o.price), o.c)], [km("Contribution margin"), `${mo(cm, o.c)} (${pc((cm / num(o.price)) * 100)})`]]; }),
+  calcTool("break-even-calculator", "Break-Even Calculator", "Units and revenue needed to cover fixed costs", [nm("fixed", "Fixed costs (per month)", 150000), nm("price", "Price per unit", 500), nm("var", "Variable cost per unit", 220), cu], (o) => {
+    const fixed = num(o.fixed), price = num(o.price), cm = price - num(o.var);
+    const units = fixed <= 0 ? 0 : cm > 0 ? Math.ceil(fixed / cm) : null;
+    return [
+      [km("Break-even units"), units === null ? km("Never") : fmt(units)],
+      [km("Break-even revenue"), units === null ? km("Never") : mo(units * price, o.c)],
+      [km("Contribution margin"), `${mo(cm, o.c)} (${pc((cm / price) * 100)})`],
+    ];
+  }),
   calcTool("revenue-calculator", "Revenue Calculator", "Revenue, cost and profit from units and prices", [nm("units", "Units sold", 1200), nm("price", "Price", 499), nm("cost", "Cost per unit", 180), nm("fixed", "Fixed costs", 100000), cu], (o) => { const r = num(o.units) * num(o.price), c = num(o.units) * num(o.cost) + num(o.fixed); return [[km("Revenue"), mo(r, o.c)], [km("Costs"), mo(c, o.c)], [km("Profit"), mo(r - c, o.c)], [km("Net margin"), pc(((r - c) / r) * 100)]]; }),
   commission,
   calcTool("salary-calculator", "Salary Converter", "Annual, monthly, weekly, daily and hourly pay", [nm("amt", "Amount", 1200000), sel("per", "Per", [["y", "Year"], ["m", "Month"], ["w", "Week"], ["d", "Day"], ["h", "Hour"]]), nm("hours", "Hours per week", 40, 1, 100), nm("days", "Days per week", 5, 1, 7), cu], (o) => { const hy = num(o.hours) * 52, dy = num(o.days) * 52; const yr = { y: 1, m: 12, w: 52, d: dy, h: hy }[String(o.per) as "y"] * num(o.amt); return [[km("Yearly"), mo(yr, o.c)], [km("Monthly"), mo(yr / 12, o.c)], [km("Weekly"), mo(yr / 52, o.c)], [km("Daily"), mo(yr / dy, o.c)], [km("Hourly"), mo(yr / hy, o.c)]]; }),

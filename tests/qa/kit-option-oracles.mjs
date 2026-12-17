@@ -43,7 +43,7 @@ try {
         const errors = [];
         page.on("pageerror", (e) => errors.push(e.message));
         const run = async (slug, name, fn) => {
-          if (!only || only.test(name)) await R.test(engine, `${viewport.width}: ${name}`, async () => ({ ok: true, slug, detail: await fn() }));
+          if (!only || only.test(name)) await R.test(engine, `${viewport.width}: ${name}`, async () => ({ ok: true, slug, viewport: viewport.width < 768 ? "phone" : "desktop", detail: await fn() }));
         };
         async function open(slug) {
           errors.length = 0;

@@ -7,10 +7,10 @@
 // Sheets are built from form XObjects (pdf-lib's embedPage), which keep the
 // pages' text and vectors as they are.
 
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, degrees, rgb, type PDFEmbeddedPage, type PDFPage } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, degrees, rgb, type PDFEmbeddedPage, type PDFObject, type PDFPage } from "pdf-lib";
 import { baseName, bytesOf, closePdf, openPdf, pdfBlob, renderPage, yieldToPage, type Output, type Progress } from "./common";
 import { isolate, viewBox, visualFrame } from "./edit";
-import { buildFromPlan, loadPdf } from "./organize";
+import { buildFromPlan, loadPdf, nameTree } from "./organize";
 import { PdfError } from "./errors";
 
 // Paper sizes in points, portrait.
@@ -291,6 +291,7 @@ export async function resize(file: File, o: { paper: string; orientation?: strin
   const [pw, ph] = size ?? PAPER.a4;
   // A margin in mm on every side, never more than leaves an inch of room.
   const margin = Math.max(0, Math.min((o.margin ?? 0) * (72 / 25.4), (Math.min(pw, ph) - 72) / 2));
+  const placements = new Map<string, Placement>();
   for (const page of doc.getPages()) {
     const box = viewBox(page);
     const { vw, vh, rot } = visualFrame(page);
@@ -303,6 +304,7 @@ export async function resize(file: File, o: { paper: string; orientation?: strin
     const s = o.noUp ? Math.min(1, fit) : fit;
     const dx = (tw - box.width * s) / 2 - box.x * s;
     const dy = (th - box.height * s) / 2 - box.y * s;
+    placements.set(page.ref.toString(), { s, dx, dy });
     isolate(page);
     const ctx = doc.context;
     const pre = ctx.register(ctx.stream(`q ${s} 0 0 ${s} ${dx} ${dy} cm ${box.x} ${box.y} ${box.width} ${box.height} re W n`));
@@ -324,7 +326,71 @@ export async function resize(file: File, o: { paper: string; orientation?: strin
       // An appearance drawn for the old size is scaled by the viewer to the new /Rect.
     }
   }
+  resizeDestinations(doc, placements);
   return [{ name: `${baseName(file.name)}-${o.paper}.pdf`, blob: await save(doc) }];
+}
+
+type Placement = { s: number; dx: number; dy: number };
+
+// The clickable rectangle is on the link's source page, but a destination's
+// coordinates belong to the target page. Adjust each only once, including
+// shared named destinations. Whole-page fits and zoom values are unchanged.
+function resizeDestinations(doc: PDFDocument, placements: ReadonlyMap<string, Placement>) {
+  const { context: ctx, catalog } = doc;
+  const key = (name: string) => PDFName.of(name);
+  const seen = new Set<PDFArray>();
+  const adjust = (value: PDFObject | undefined) => {
+    const resolved = value && ctx.lookup(value);
+    const dest = resolved instanceof PDFDict ? resolved.lookup(key("D")) : resolved;
+    if (!(dest instanceof PDFArray) || dest.size() < 2 || seen.has(dest)) return;
+    seen.add(dest);
+    const placement = placements.get(dest.get(0).toString());
+    if (!placement) return;
+    const { s, dx, dy } = placement;
+    const shift = (at: number, offset: number) => {
+      if (at >= dest.size()) return;
+      const n = dest.lookup(at);
+      if (n instanceof PDFNumber) dest.set(at, PDFNumber.of(n.asNumber() * s + offset));
+    };
+    switch (dest.lookup(1)?.toString()) {
+      case "/XYZ": shift(2, dx); shift(3, dy); break;
+      case "/FitH": case "/FitBH": shift(2, dy); break;
+      case "/FitV": case "/FitBV": shift(2, dx); break;
+      case "/FitR": shift(2, dx); shift(3, dy); shift(4, dx); shift(5, dy); break;
+    }
+  };
+  const action = (value: PDFObject | undefined) => {
+    const object = value && ctx.lookup(value);
+    if (object instanceof PDFDict && object.get(key("S")) === key("GoTo")) adjust(object.get(key("D")));
+  };
+  const item = (d: PDFDict) => { adjust(d.get(key("Dest"))); action(d.get(key("A"))); };
+
+  const legacy = catalog.lookup(key("Dests"));
+  if (legacy instanceof PDFDict) for (const [, value] of legacy.entries()) adjust(value);
+  const names = catalog.lookup(key("Names"));
+  if (names instanceof PDFDict) for (const [, value] of nameTree(doc, names.get(key("Dests")))) adjust(value);
+
+  for (const page of doc.getPages()) for (const ref of page.node.Annots()?.asArray() ?? []) {
+    const annotation = ctx.lookup(ref);
+    if (annotation instanceof PDFDict) item(annotation);
+  }
+
+  const outlines = catalog.lookup(key("Outlines"));
+  if (outlines instanceof PDFDict) {
+    const pending = [outlines.get(key("First"))];
+    const visited = new Set<PDFDict>();
+    while (pending.length) {
+      const ref = pending.pop();
+      const entry = ref && ctx.lookup(ref);
+      if (!(entry instanceof PDFDict) || visited.has(entry)) continue;
+      visited.add(entry);
+      item(entry);
+      pending.push(entry.get(key("First")), entry.get(key("Next")));
+    }
+  }
+  const open = catalog.lookup(key("OpenAction"));
+  if (open instanceof PDFArray) adjust(open);
+  else action(open);
 }
 
 function movePoints(arr: PDFArray, map: (x: number, y: number) => number[]) {

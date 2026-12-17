@@ -39,8 +39,9 @@ const bitsOpt: Opt[] = [
   { ...sel("bits2", "Bit depth", [["16", "16-bit (CD)"], ["24", "24-bit"]]), when: { key: "afmt", is: ["aiff", "flac", "caf", "au"] }, group: "Format" },
 ];
 const part = (b: AudioBuffer, from: unknown, to: unknown): AudioBuffer | string => {
-  const a = String(from ?? "").trim() ? parseTime(String(from)) : 0, z = String(to ?? "").trim() ? parseTime(String(to)) : b.duration;
-  if (!Number.isFinite(a) || !Number.isFinite(z)) return km("Write times like 1:05 or 65.");
+  const start = String(from ?? "").trim(), end = String(to ?? "").trim();
+  const a = start ? editTimestamp(start) : 0, z = end ? editTimestamp(end) : b.duration;
+  if (a === null || z === null) return km("Write times like 1:05 or 65.");
   if (!(a < z) || a >= b.duration) return km("Pick a part inside the recording (it lasts {len}).", { len: fmtTime(b.duration) });
   return a > 0 || z < b.duration ? slice(b, a, Math.min(z, b.duration)) : b;
 };
@@ -302,8 +303,9 @@ export const MEDIA_TOOLS: KitTool[] = [
   } }),
   me({ slug: "waveform-generator", name: "Waveform Image Generator", desc: "A clean waveform image of any audio, for podcasts and posts", accept: AUDIO, opts: [sel("style", "Style", [["bars", "Rounded bars"], ["wave", "Solid wave"]]), nm("bars", "Bars", 90, 10, 400), nm("w", "Width", 1200, 200, 4000, 1, "px"), nm("h", "Height", 300, 40, 2000, 1, "px"), { key: "c", label: "Colour", type: "color", default: "#7c3aed" }, { key: "bg", label: "Background", type: "color", default: "#ffffff" }, tog("trans", "Transparent background")], run: async ({ files, o }) => { const b = await decodeAudio(files[0]); return { svg: waveformSvg(b, +o.w, +o.h, String(o.c), o.trans ? "none" : String(o.bg), o.style === "bars" ? +o.bars : 0), name: `${base(files[0].name)}-waveform.svg` }; } }),
   me({ slug: "ringtone-maker", name: "Ringtone Maker", desc: "Cut a ringtone or alert sound with fades and even loudness, ready for any phone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), wide(rg("len", "Length", 30, 1, 40, 1, "s"), 1, 120), rg("fin", "Fade in", 1, 0, 10, 0.5, "s"), rg("fout", "Fade out", 2, 0, 10, 0.5, "s"), tog("norm", "Make it loud and even (normalise to −1 dB)", true), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono (smaller file)"]]), ...bitsOpt], run: async ({ files, o }) => {
-    const src = await decodeAudio(files[0]), a = parseTime(String(o.from));
-    if (!Number.isFinite(a)) return { error: km("Write the start like 0:30.") };
+    const start = String(o.from ?? "").trim(), a = start ? editTimestamp(start) : 0;
+    if (a === null) return { error: km("Write the start like 0:30.") };
+    const src = await decodeAudio(files[0]);
     if (!(a < src.duration)) return { error: km("The start is past the end of the recording (it lasts {len}).", { len: fmtTime(src.duration) }) };
     let cut = slice(src, a, a + +o.len); if (o.ch === "1") cut = await render(cut, { channels: 1 });
     const fi = Math.min(+o.fin, cut.duration / 2), fo = Math.min(+o.fout, cut.duration / 2);

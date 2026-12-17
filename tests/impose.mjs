@@ -2,9 +2,9 @@
 // and mix, resize, greyscale and header/footer, checked with pdf.js and pdf-lib.
 //
 //   node tests/impose.mjs
-import { PDFDocument, PDFName, PDFArray, PDFHexString, PDFRawStream, StandardFonts, rgb, cmyk, decodePDFRawStream } from "pdf-lib";
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFHexString, PDFRawStream, StandardFonts, rgb, cmyk, decodePDFRawStream } from "pdf-lib";
 import { load, openPdf, check, eq, nodeCanvas } from "./lib/load.mjs";
-import { indexedColorFixture } from "./lib/pdf-option-fixtures.mjs";
+import { indexedColorFixture, resizeNavigationFixture } from "./lib/pdf-option-fixtures.mjs";
 
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 nodeCanvas();
@@ -294,6 +294,18 @@ async function colourUse(bytes) {
   }
   return { ops, spaces };
 }
+
+await test("resize: preserves view coordinates in links and named destinations", async () => {
+  const src = asFile(await resizeNavigationFixture());
+  const [out] = await runTool("resize", [src], { pageSize: "a4", orientation: "portrait", margin: 0, resizeNoUp: true });
+  const doc = await PDFDocument.load(await bytesOf(out.blob));
+  const [source, target] = doc.getPages();
+  const n = (name) => PDFName.of(name);
+  const link = source.node.Annots().lookup(0, PDFDict).lookup(n("Dest"), PDFArray);
+  eq(link.get(0).toString(), target.ref.toString(), "linked page");
+  ok(Math.abs(link.get(2).asNumber() - 360.945) < 0.01 && Math.abs(link.get(3).asNumber() - 157.64) < 0.01, "the link moves with the target content");
+  eq(doc.catalog.lookup(n("OpenAction"), PDFArray).toString(), link.toString(), "shared view stays in sync");
+});
 
 await test("greyscale: no RGB or CMYK image and no colour operator left; the text stays", async () => {
   const doc = await PDFDocument.create();

@@ -24,7 +24,8 @@ function setup(t, engine) {
   put("kit-ui-" + engine + "-custom/kit-option-plan.json", registry.map(({ slug }) => ({
     slug, family: "test", fields: [{ reveal: true, witnesses: [{ mode: "sample" }] }],
   })));
-  put("kit-ui-" + engine + "-custom/kit-option-workflows.json", [{ browser: engine, test: "split grid", slug: "split-image", ok: true, optionKeys: ["parts"] }]);
+  put("kit-ui-" + engine + "-custom/kit-option-workflows.json", [{ browser: engine, test: "split grid", slug: "split-image", ok: true, optionKeys: ["parts"] },
+    { browser: engine, test: "phone split rows", slug: "split-image", viewport: "phone", ok: true, optionKeys: ["axis"], optionValues: { axis: "rows" } }]);
   const shard = (part, variant, reported = variant) => {
     const p = variant === "phone" ? "-phone" : "";
     const doc = {
@@ -64,7 +65,7 @@ for (const engine of ["chromium", "webkit"]) test(engine + " phone evidence is s
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /"viewport":"phone".*"accounted":3.*"dedicatedRoundTrips":0.*"notExercised":1/);
   assert.equal(r.report.viewport, "phone");
-  assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedPasses, []);
+  assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedPasses, [{ test: "phone split rows", optionKeys: ["axis"], optionValues: { axis: "rows" } }]);
   assert.equal(r.report.rows.find((row) => row.slug === "decrypt-file").evidence, "desktop-round-trip-not-exercised-on-phone");
   shard(2, "phone", "desktop");
   const wrong = run("phone");

@@ -65,7 +65,7 @@ try {
             await page.getByRole("button",{name:"Undo",exact:true}).click();
             const original = await saveAndRead();
             must(original.width === 101 && original.height === 101, "undo did not restore source size");
-            return { ok: true, slug: "photo-editor", detail: "corner drag and keyboard, reset, decoded 101 × 83 projective PNG, undo" };
+            return { ok: true, slug: "photo-editor", viewport: viewport.width < 768 ? "phone" : "desktop", detail: "corner drag and keyboard, reset, decoded 101 × 83 projective PNG, undo" };
           } finally { await page.close(); }
         });
       }

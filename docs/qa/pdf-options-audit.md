@@ -21,3 +21,11 @@ Do not count device camera/mic behavior, platform dialogs, every custom numerica
 | PDF Bookmarks and Attachments | Verify the manual bookmark tree and its destinations, and compare the extracted JPEG to the original input byte for byte. |
 
 These are focused output checks, not a certification of every option combination. The standard PDF-tool browser runner exercises the new cases along with its other locale variants.
+
+## Resize and stamping controls
+
+- Resize PDF now keeps local navigation aligned with resized content. Reopened outputs use two orientations of a rotated destination page to verify named and explicit view coordinates, an area zoom, a bookmark, a shared OpenAction and the source link rectangle. The no-enlargement and typed margin options are checked against PDF geometry.
+- Add Page Numbers compares zero-based labels in preview and export and verifies all 20 digits from the Bates control. The browser suite verifies a zero-based custom label with a selected page range and full-width Bates labels.
+- Add Header and Footer verifies that range and skip-first controls leave excluded pages untouched, alphabetic numbering starts at the requested value, and the marks appear at the top and bottom right.
+
+These cases verify exported document bytes. They do not cover every font, margin, input format, PDF action type, or device.
