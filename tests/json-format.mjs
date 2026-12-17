@@ -61,3 +61,11 @@ test("textual numeric keys follow requested order instead of JS integer-key enum
   assert.equal(f('{"2":0,"10":0}', { organize: collate("natural", false, false), indent: "\t" }), '{\n\t"2": 0,\n\t"10": 0\n}');
   assert.equal(f('{"2":0,"10":0}', { organize: collate("desc", false, false), indent: 4 }), '{\n    "2": 0,\n    "10": 0\n}');
 });
+
+test("opt-in plain arrays collate numeric spellings as text, rather than String(parsedValue)", () => {
+  const input = "[1e2,100,0,-0]";
+  assert.equal(f(input, { organize: collate("asc", true, true) }), "[-0,0,100,1e2]");
+  assert.equal(f(input, { organize: collate("desc", true, true) }), "[1e2,100,0,-0]");
+  assert.equal(f(input, { organize: collate("natural", true, true) }), "[-0,0,1e2,100]");
+  assert.equal(f(input, { organize: collate("asc", true, false) }), input);
+});

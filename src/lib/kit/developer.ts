@@ -758,7 +758,7 @@ export const DEV_TOOLS: KitTool[] = [
     catch (e) { return { error: jsonProblem(e, text) ?? (e as Error).message }; }
     return { parts: [{ stats: [[km("Before"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(text).length) })], [km("After"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(out).length) })], [km("Saved"), `${fmt(100 - (utf8(out).length / Math.max(1, utf8(text).length)) * 100, 0)}%`]] }, { text: out, lang: "json", name: "data.min.json" }] };
   } }),
-  d({ slug: "json-sort-keys", name: "JSON Sort Keys", desc: "Sort object keys A to Z (or Z to A), all the way down, and arrays too if you want", sample: JSON_SAMPLE, opts: [sel("order", "Order", [["asc", "A to Z"], ["desc", "Z to A"], ["natural", "Natural (item2 before item10)"]]), tog("deep", "Nested objects too", true), tog("arrays", "Also sort arrays of plain values"), sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]])], run: ({ text, o }) => {
+  d({ slug: "json-sort-keys", name: "JSON Sort Keys", desc: "Sort object keys A to Z (or Z to A), all the way down, and arrays too if you want", sample: JSON_SAMPLE, opts: [{ ...sel("order", "Order", [["asc", "A to Z"], ["desc", "Z to A"], ["natural", "Natural (item2 before item10)"]]), help: "As text" }, tog("deep", "Nested objects too", true), tog("arrays", "Also sort arrays of plain values"), sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]])], run: ({ text, o }) => {
     const coll = new Intl.Collator(undefined, { numeric: o.order === "natural" });
     const compare = (a: string, b: string) => (o.order === "desc" ? -1 : 1) * coll.compare(a, b);
     try {
