@@ -84,6 +84,7 @@ jobs:
           node tests/qa/editors.mjs --browsers ${{ matrix.engine }} --only '^image editor: (Pixels|Blur) still obscures' || result=1
           node tests/qa/gallery.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/pdf-editor-find.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/editor-handoffs.mjs --browsers ${{ matrix.engine }} || result=1
           node --test tests/photo-perspective.mjs || result=1
           node tests/qa/photo-perspective.mjs --browsers ${{ matrix.engine }} || result=1
           exit "$result"
@@ -129,6 +130,7 @@ jobs:
             tests/qa/.results/screen-recording.json
             tests/qa/.results/photo-perspective.json
             tests/qa/.results/pdf-editor-find.json
+            tests/qa/.results/editor-handoffs.json
             tests/qa/.results/editors-only.json
           if-no-files-found: error
           include-hidden-files: true

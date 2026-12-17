@@ -218,6 +218,19 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     ta.current?.blur();
     stage.current?.redraw();
   }, [commit, show, select]);
+  const closeEditor = () => {
+    if (!putBack) {
+      if (edit.current) endEdit();
+      // Leaving immediately after a crop or edit should make that exact state
+      // the recent picture, even if the normal debounce has not fired yet.
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = 0;
+        void save(docRef.current, name).catch(() => {});
+      }
+    }
+    onClose();
+  };
   const setTool = useCallback((tl: Tool) => {
     if (edit.current) endEdit();
     stage.current?.cancelPoly();
@@ -1273,7 +1286,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
   return createPortal(
     <div className="shot" data-phone={phone ? "1" : undefined} data-sheet={sheet ? "open" : "closed"} role="application" aria-label={t("Screenshot editor")}>
       <header className="shot-top">
-        <button type="button" className="shot-ib" onClick={onClose} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
+        <button type="button" className="shot-ib" onClick={closeEditor} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
         <div className="shot-title"><span className="shot-name">{name}</span><span className="shot-dim tabular" data-dim>{Math.round(v.c.w)} × {Math.round(v.c.h)}</span></div>
         <span className="shot-sep" />
         <button type="button" className="shot-ib" aria-label={t("Undo")} title={hist.undo ? t("Undo: {what} (Ctrl+Z)", { what: t(STEPS.find((x) => x === hist.undo) ?? hist.undo) }) : t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
