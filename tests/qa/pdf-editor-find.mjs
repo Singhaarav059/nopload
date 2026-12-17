@@ -48,7 +48,7 @@ try {
             const next = find.getByRole("button", { name: "Next match" });
             await next.focus();
             await next.press("d");
-            assert.equal(await editor.locator('[data-tool="edit"]').getAttribute("aria-pressed"), "true");
+            assert.equal(await editor.locator('.pe2-tools > button.pe2-tool[data-tool="edit"]').getAttribute("aria-pressed"), "true");
             await next.press("Control+f");
             assert.equal(await input.evaluate((el) => el === document.activeElement), true);
             await input.press("Enter");
