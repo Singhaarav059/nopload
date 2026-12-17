@@ -21,6 +21,7 @@ export function PhotoPerspective({ source, width, height, onApply, onCancel, bus
   const t = useKitT();
   const [quad, setQuad] = useState<Quad>(FULL_QUAD);
   const [active, setActive] = useState(0);
+  const pointer = useRef<{ id: number; dx: number; dy: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null), raw = useRef<HTMLCanvasElement>(null), result = useRef<HTMLCanvasElement>(null);
   const plan = useMemo(() => perspectivePlan(quad, width, height), [quad, width, height]);
   useEffect(() => {
@@ -44,9 +45,10 @@ export function PhotoPerspective({ source, width, height, onApply, onCancel, bus
   const bump = (i: number, x: number, y: number) => setQuad((old) =>
     [0, 1, 2, 3].map((j) => j === i ? [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))] as const : old[j]) as unknown as Quad);
   const move = (i: number, e: PointerEvent<HTMLButtonElement>) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId) || !stage.current) return;
+    const offset = pointer.current;
+    if (!offset || offset.id !== e.pointerId || !e.currentTarget.hasPointerCapture(e.pointerId) || !stage.current) return;
     const r = stage.current.getBoundingClientRect();
-    bump(i, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    bump(i, (e.clientX - r.left) / r.width + offset.dx, (e.clientY - r.top) / r.height + offset.dy);
   };
   const key = (i: number, e: KeyboardEvent<HTMLButtonElement>) => {
     const dir = ({ ArrowRight: [1,0], ArrowLeft: [-1,0], ArrowUp: [0,-1], ArrowDown: [0,1] } as Record<string, number[] | undefined>)[e.key];
@@ -72,7 +74,13 @@ export function PhotoPerspective({ source, width, height, onApply, onCancel, bus
             aria-label={t("Corner {n}", { n: i + 1 })}
             className="absolute z-10 grid size-11 -translate-x-1/2 -translate-y-1/2 touch-none cursor-move place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-sky-500"
             style={{ left: (100 * x) + "%", top: (100 * y) + "%", zIndex: active === i ? 20 : undefined }}
-            onPointerDown={(e) => { setActive(i); e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerDown={(e) => {
+              const r = stage.current?.getBoundingClientRect();
+              if (!r) return;
+              pointer.current = { id: e.pointerId, dx: x - (e.clientX - r.left) / r.width, dy: y - (e.clientY - r.top) / r.height };
+              setActive(i); e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onLostPointerCapture={(e) => { if (pointer.current?.id === e.pointerId) pointer.current = null; }}
             onPointerMove={(e) => move(i, e)} onKeyDown={(e) => key(i, e)} disabled={busy}>
             <span className="grid size-6 place-items-center rounded-full border-2 border-white bg-black text-xs font-semibold text-white">{i + 1}</span>
           </button>)}

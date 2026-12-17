@@ -30,6 +30,15 @@ try {
             const apply = panel.getByRole("button", {name:"Apply",exact:true});
             must(await apply.isDisabled(), "identity should not change the photo");
             const corner = (id) => panel.locator('[data-photo-corner="' + id + '"]');
+            await corner(1).scrollIntoViewIfNeeded();
+            const hit = await corner(1).boundingBox();
+            must(hit, "first corner has no pointer target");
+            await page.mouse.move(hit.x + hit.width / 2 + 6, hit.y + hit.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(hit.x + hit.width / 2 + 16, hit.y + hit.height / 2 + 8);
+            await page.mouse.up();
+            must(!(await apply.isDisabled()), "dragging a corner did not update the plan");
+            await panel.getByRole("button",{name:"Reset",exact:true}).click();
             const adjust = async () => {
               await corner(1).press("Shift+ArrowRight"); await corner(1).press("Shift+ArrowRight"); await corner(1).press("Shift+ArrowDown");
               await corner(2).press("Shift+ArrowLeft"); await corner(2).press("Shift+ArrowLeft"); await corner(2).press("Shift+ArrowDown");
@@ -45,7 +54,7 @@ try {
             await panel.waitFor({ state: "detached" });
             const saveAndRead = async () => {
               await page.getByRole("button", {name:"Save photo",exact:true}).click();
-              const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('main section[aria-live="polite"]').getByRole("button", {name:"Download",exact:true}).click()]);
+              const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('main [data-gallery-bar]').getByRole("button", {name:"Download",exact:true}).click()]);
               return loadImage(readFileSync(await dl.path()));
             };
             const img = await saveAndRead();
@@ -56,7 +65,7 @@ try {
             await page.getByRole("button",{name:"Undo",exact:true}).click();
             const original = await saveAndRead();
             must(original.width === 101 && original.height === 101, "undo did not restore source size");
-            return "keyboard, reset, 101 × 83 decoded PNG, projective center, undo";
+            return { ok: true, slug: "photo-editor", detail: "corner drag and keyboard, reset, decoded 101 × 83 projective PNG, undo" };
           } finally { await page.close(); }
         });
       }
