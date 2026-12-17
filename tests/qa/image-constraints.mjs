@@ -17,7 +17,10 @@ const square = (size) => sharp({ create: { width: size, height: size, channels: 
 const mirrorWidth = 7, mirrorHeight = 5;
 const mirrorPixel = (x, y) => {
   if ((x % 3 === 0) !== (y % 3 === 0)) return [0, 0, 0, 0];
-  return [28 + x * 30, 22 + y * 41, 180 - x * 19, (x + y) % 2 ? 255 : 128];
+  // Partial-alpha primary colours are exact despite browser premultiplication
+  // and unpremultiplication rounding; opaque pixels encode their coordinates.
+  if ((x + y) % 2 === 0) return [[255, 0, 0, 128], [0, 255, 0, 128], [0, 0, 255, 128]][(x + 2 * y) % 3];
+  return [28 + x * 30, 22 + y * 41, 180 - x * 19, 255];
 };
 const mirrorRgba = Buffer.from(Array.from({ length: mirrorWidth * mirrorHeight }, (_, i) => mirrorPixel(i % mirrorWidth, Math.floor(i / mirrorWidth))).flat());
 const files = {
