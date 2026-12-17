@@ -53,8 +53,8 @@ try {
         await run("json-formatter", "format, sort and ASCII", ["ind","sort","ascii"], async () => {
           const ws = await open("json-formatter");
           await ws.locator("#opt-ind").selectOption("t");
-          await ws.locator("#opt-sort").check();
-          await ws.locator("#opt-ascii").check();
+          await ws.getByRole("checkbox", { name: "Sort keys A to Z", exact: true }).check();
+          await ws.getByRole("checkbox", { name: /Escape non-English/ }).check();
           await setInput(ws, input);
           return readOutput("json-formatter", ws, pretty, "data.json");
         });
@@ -77,14 +77,14 @@ try {
         });
         await run("json-minifier", "minify, sort, escape, and drop null members", ["sort","nulls","escape"], async () => {
           const ws = await open("json-minifier");
-          for (const id of ["sort","nulls","escape"]) await ws.locator("#opt-" + id).check();
+          for (const name of [/Sort keys A to Z/, /Drop null values/, /Escape non-ASCII/]) await ws.getByRole("checkbox", { name }).check();
           await setInput(ws, input);
           return readOutput("json-minifier", ws, sorted, "data.min.json");
         });
         await run("json-formatter-dev", "beautify relaxed input", ["lenient","ind"], async () => {
           const ws = await open("json-formatter-dev");
           await ws.locator("#opt-ind").selectOption("2");
-          await ws.locator("#opt-lenient").check();
+          await ws.getByRole("checkbox", { name: /Accept comments/ }).check();
           await setInput(ws, "{/*x*/ i:9007199254740993, z:-0, text:'it\\'s fine', x:\"',}'\",}");
           return readOutput("json-formatter-dev", ws, "{\n  \"i\": 9007199254740993,\n  \"z\": -0,\n  \"text\": \"it's fine\",\n  \"x\": \"',}'\"\n}", "data.json");
         });
