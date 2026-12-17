@@ -382,7 +382,9 @@ export const VIDEO_TOOLS: KitTool[] = [
     opts: [sel("dir", "Flip", [["h", "Left ↔ right (mirror)"], ["v", "Upside down"], ["both", "Both"]], "h"), vfmt("vfmt", "same", [["same", "Same as the original"]]), vquality("vfmt", "very-high")],
     run: (c) => batch(c.files, c, async (f, p) => {
       const fmt = (c.o.vfmt === "same" ? sameFormat(f) : String(c.o.vfmt)) as VideoFormatId;
-      const r = await convert(f, { format: fmt, quality: c.o.vq as QualityLevel, flip: c.o.dir !== "v", ...(c.o.dir === "h" ? {} : { rotate: 180 as const }), ...(c.o.dir === "both" ? { flip: false } : {}), forceTranscode: true }, p, c.signal);
+      // The encoder's flip is horizontal. Combine it with a half-turn for
+      // vertical; a half-turn alone flips both axes.
+      const r = await convert(f, { format: fmt, quality: c.o.vq as QualityLevel, flip: c.o.dir !== "both", rotate: c.o.dir === "h" ? 0 : 180, forceTranscode: true }, p, c.signal);
       return [{ name: `${base(f.name)}-flipped.${extFor(fmt)}`, blob: r.blob, original: f }];
     }, "flipped-videos.zip") }),
 
