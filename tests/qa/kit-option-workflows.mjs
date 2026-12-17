@@ -229,6 +229,8 @@ try {
               await ws.locator('aside[data-sheet="open"]').waitFor();
             }
             for (const action of actions) await apply(ws, action);
+            const generate = ws.locator("[data-kit-run]");
+            if (await generate.count()) await generate.click();
             const output = ws.locator("section.kw-out");
             let mismatch;
             for (let attempt = 0; attempt < 24; attempt++) {
