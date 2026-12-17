@@ -27,6 +27,33 @@ const spec = {
         r.pageText.forEach((t, i) => must(of(i + 1).test(t), `page ${i + 1}: no "${i + 1} of 3"`));
       },
     },
+    "custom count starts at zero and only selected pages get printed": {
+      set: async (h) => {
+        await h.select("numberFormat", "custom");
+        await h.fill("template", "ZERO-{page}/{pages}");
+        await h.fill("startAt", "0");
+        await h.fill("pageRange", "1-2");
+        await h.toggle("freeMargin");
+        await h.select("font", "helvetica");
+      },
+      check: (r) => {
+        must(r.type === "pdf" && r.pages === 3, `${r.type} ${r.pages}p`);
+        must(r.pageText[0].includes("ZERO-0/1") && r.pageText[1].includes("ZERO-1/1") && !r.pageText[2].includes("ZERO-"), "selected pages did not receive exact zero-based labels");
+      },
+    },
+    "Bates accepts all twenty digits": {
+      set: async (h) => {
+        await h.select("numberFormat", "bates");
+        await h.fill("batesPrefix", "BOX");
+        await h.fill("batesDigits", "20");
+        await h.fill("startAt", "7");
+        await h.select("font", "helvetica");
+      },
+      check: (r) => {
+        must(r.type === "pdf" && r.pages === 3, `${r.type} ${r.pages}p`);
+        r.pageText.forEach((t, i) => must(t.includes(`BOX${String(7 + i).padStart(20, "0")}`), `page ${i + 1} lost Bates padding`));
+      },
+    },
     // Two files Bates-numbered as one set, with an exhibit index: the second
     // file's numbers start where the first's end.
     "bates set with index": {

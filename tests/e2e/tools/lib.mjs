@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root, fixtures } from "../kit.mjs";
+import { resizeNavigationFixture } from "../../lib/pdf-option-fixtures.mjs";
 
 // The workspace helpers one spec gets. `fx` resolves a fixture name: the
 // checked-in ones in tests/fixtures, or the ones makeFixtures() writes.
@@ -251,6 +252,8 @@ export async function makeFixtures(browser, dir) {
   blank.addPage([530, 700]).drawRectangle({ x: 3, y: 130, width: 9, height: 90 });
   blank.addPage([540, 700]);
   writeFileSync(join(dir, "organize-blank-presets.pdf"), await blank.save());
+
+  writeFileSync(join(dir, "organize-resize-navigation.pdf"), await resizeNavigationFixture());
 
   const report = readFileSync(join(fixtures, "report.pdf"));
   writeFileSync(join(dir, "truncated.pdf"), report.subarray(0, Math.floor(report.length * 0.6)));
