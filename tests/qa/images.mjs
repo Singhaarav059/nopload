@@ -62,18 +62,6 @@ const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); 
 const rgbaPng = (w, h, px) => { const raw = Buffer.alloc((w * 4 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) Buffer.from(px(x, y)).copy(raw, y * (w * 4 + 1) + 1 + x * 4); const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]); };
 writeFileSync(join(FX, "icon-a.png"), rgbaPng(100, 80, (x, y) => (x >= 10 && x < 50 && y >= 20 && y < 50 ? [255, 0, 0, 255] : [0, 0, 0, 0])));
 writeFileSync(join(FX, "icon-b.png"), rgbaPng(24, 24, () => [0, 0, 255, 255]));
-
-const mirrorWidth = 7, mirrorHeight = 5;
-const mirrorPixel = (x, y) => {
-  if ((x % 3 === 0) !== (y % 3 === 0)) return [0, 0, 0, 0];
-  return [28 + x * 30, 22 + y * 41, 180 - x * 19, (x + y) % 2 ? 255 : 128];
-};
-writeFileSync(join(FX, "mirror.png"), rgbaPng(mirrorWidth, mirrorHeight, mirrorPixel));
-const mirrorExpected = (x, y, side) => {
-  const rx = mirrorWidth - 1 - x, ry = mirrorHeight - 1 - y;
-  return mirrorPixel(side === "left" ? Math.min(x, rx) : side === "right" ? Math.max(x, rx) : x,
-    side === "top" ? Math.min(y, ry) : side === "bottom" ? Math.max(y, ry) : y);
-};
 // A photo with everything a camera writes: make, model, serial, software, artist, dates, GPS, a preview
 // thumbnail (IFD1) and an XMP copy. The EXIF block is built by hand (big-endian TIFF).
 ff("-f", "lavfi", "-i", "testsrc2=size=160x120:duration=1", "-frames:v", "1", "-q:v", "5", join(FX, "thumb.jpg"));
@@ -176,17 +164,6 @@ const psnrDb = (t) => +(t.match(/average:([\d.]+|inf)/)?.[1]?.replace("inf", "99
 const dims = (p) => p.map((x) => `${x.w}×${x.h}`).join(", ");
 
 const CASES = [
-  ...["left", "right", "top", "bottom"].map((side) => [`mirror alpha pixels ${side}`, "mirror-image", ["mirror.png"], { side, fmt: "png" }, (r, pictures) => {
-    const p = pictures[0];
-    must(p.w === mirrorWidth && p.h === mirrorHeight, dims(pictures));
-    const b = execFileSync("ffmpeg", ["-v", "error", "-f", "png_pipe", "-i", "pipe:0", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"], { input: p.buf });
-    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
-      const got = [...b.subarray((y * p.w + x) * 4, (y * p.w + x) * 4 + 4)], want = mirrorExpected(x, y, side);
-      must(got[3] === want[3] && (!want[3] || got.slice(0, 3).every((v, i) => Math.abs(v - want[i]) <= 1)),
-        `${side} (${x},${y}): RGBA ${got} expected ${want}`);
-    }
-    return `${p.w}×${p.h} · every decoded RGBA pixel (including centre and discarded half)`;
-  }]),
   ["crop 1:1 centred", "crop-image", ["wide.png"], { ratio: "1:1", anchor: "c" }, (r, p) => must(p[0].w === 800 && p[0].h === 800, dims(p))],
   ["crop free area", "crop-image", ["wide.png"], { ratio: "free", x: 10, y: 25, w: 50, h: 50 }, (r, p) => must(p[0].w === 600 && p[0].h === 400, dims(p))],
   ["crop 16:9 inside area", "crop-image", ["wide.png"], { ratio: "16:9", anchor: "t", x: 0, y: 0, w: 50, h: 100 }, (r, p) => { near(p[0].w, 600, 1, "width"); near(p[0].h, 338, 1, "height"); }],

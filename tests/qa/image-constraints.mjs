@@ -14,7 +14,14 @@ const rgba = Buffer.from(Array.from({ length: width * height * 4 }, (_, i) => {
   return i % 4 === 3 ? 255 : seq >>> 24;
 }));
 const square = (size) => sharp({ create: { width: size, height: size, channels: 4, background: "#ffffff" } }).png().toBuffer();
+const mirrorWidth = 7, mirrorHeight = 5;
+const mirrorPixel = (x, y) => {
+  if ((x % 3 === 0) !== (y % 3 === 0)) return [0, 0, 0, 0];
+  return [28 + x * 30, 22 + y * 41, 180 - x * 19, (x + y) % 2 ? 255 : 128];
+};
+const mirrorRgba = Buffer.from(Array.from({ length: mirrorWidth * mirrorHeight }, (_, i) => mirrorPixel(i % mirrorWidth, Math.floor(i / mirrorWidth))).flat());
 const files = {
+  "mirror.png": await sharp(mirrorRgba, { raw: { width: mirrorWidth, height: mirrorHeight, channels: 4 } }).png().toBuffer(),
   "noise.png": await sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer(),
   "small.png": await square(32),
   "large.png": await square(64),
@@ -80,6 +87,24 @@ try {
         must(declined, "large TIFF preview exceeded the pixel cap");
         return `Lossless TIFF, ${outputs[0]} B raw / ${outputs[1]} B Deflate; large preview declined`;
       });
+      for (const side of ["left", "right", "top", "bottom"]) {
+        await r.test(engine, `mirror alpha pixels ${side}`, async () => {
+          const out = await run("mirror-image", { files: ["mirror.png"], o: { side, fmt: "png" } });
+          must(out.files?.length === 1 && /\.png$/.test(out.files[0].name), JSON.stringify(out).slice(0, 180));
+          const { data, info } = await sharp(Buffer.from(out.files[0].b64, "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+          must(info.width === mirrorWidth && info.height === mirrorHeight, `wrong size ${info.width}×${info.height}`);
+          for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+            const rx = mirrorWidth - 1 - x, ry = mirrorHeight - 1 - y;
+            const want = mirrorPixel(side === "left" ? Math.min(x, rx) : side === "right" ? Math.max(x, rx) : x,
+              side === "top" ? Math.min(y, ry) : side === "bottom" ? Math.max(y, ry) : y);
+            const i = (y * info.width + x) * 4, got = [...data.subarray(i, i + 4)];
+            must(got[3] === want[3] && (!want[3] || got.slice(0, 3).every((v, c) => Math.abs(v - want[c]) <= 1)),
+              `${side} (${x},${y}): RGBA ${got} expected ${want}`);
+          }
+          return { ok: true, slug: "mirror-image", optionKeys: ["side", "fmt"], optionValues: { side, fmt: "png" },
+            detail: `${info.width}×${info.height} · every decoded RGBA pixel, including centre and discarded half` };
+        });
+      }
       await r.test(engine, "different source sizes are not pixel-identical after optional scaling", async () => {
         for (const align of ["actual", "scale"]) {
           const out = await run("compare-images", { files: ["small.png", "large.png"], o: { align, tol: 16 } });
