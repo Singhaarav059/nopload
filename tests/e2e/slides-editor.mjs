@@ -101,6 +101,7 @@ await suite(async ({ browser, test }) => {
         await show.waitFor({ state: "detached", timeout: 5000 });
         if (!(await start.evaluate((el) => el === document.activeElement))) throw new Error("Space on Stop didn't restore focus to Present");
 
+        await page.waitForFunction(() => !document.fullscreenElement && !document.webkitFullscreenElement);
         await start.press("Enter");
         await show.waitFor();
         await stop.press("Enter");

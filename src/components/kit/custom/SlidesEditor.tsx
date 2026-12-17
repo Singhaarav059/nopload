@@ -545,8 +545,8 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
   type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
   const fsNow = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
-  const backTo = useRef<HTMLElement | null>(null), showRoot = useRef<HTMLDivElement>(null), stop = useRef<HTMLButtonElement>(null);
-  const show = useDialog<HTMLDivElement>(present !== null, () => setPresent(null), { initialFocus: showRoot, trigger: backTo, portal: true });
+  const backTo = useRef<HTMLElement | null>(null), stop = useRef<HTMLButtonElement>(null);
+  const show = useDialog<HTMLDivElement>(present !== null, () => setPresent(null), { focusContainer: true, trigger: backTo, portal: true });
   const presentAt = (i: number, opener?: HTMLElement) => {
     const active = document.activeElement;
     backTo.current = opener ?? (active instanceof HTMLElement && active !== document.body ? active : stage.current);
@@ -712,7 +712,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
       </div>
 
       {present !== null && createPortal(
-        <div ref={(el) => { show.current = el; showRoot.current = el; }} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Presenting slide {n} of {total}", { n: present + 1, total: deck.slides.length })} className="sl-show fixed inset-0 z-[200] bg-black outline-none" onKeyDown={onShowKey}
+        <div ref={show} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Presenting slide {n} of {total}", { n: present + 1, total: deck.slides.length })} className="sl-show fixed inset-0 z-[200] bg-black outline-none" onKeyDown={onShowKey}
           onClick={(e) => { setBlack(false); step(e.clientX < innerWidth / 3 ? -1 : 1); }}
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (swipe.current === null) return; const dx = e.changedTouches[0].clientX - swipe.current; swipe.current = null; if (Math.abs(dx) > 40) { e.preventDefault(); step(dx < 0 ? 1 : -1); } }}>
           {!black && (
