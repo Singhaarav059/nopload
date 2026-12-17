@@ -207,6 +207,14 @@ await test("alternate and mix: fronts and reversed backs interleave", async () =
   eq(JSON.stringify(await pagesText(await bytesOf(plain.blob))), JSON.stringify(["A1", "Z", "A2", "A3"]), "uneven");
 });
 
+await test("mix: first/second block sizes and reversals do not apply to later PDFs", async () => {
+  const a = asFile(await labelled(4, (i) => `A${i}`));
+  const b = asFile(await labelled(3, (i) => `B${i}`));
+  const c = asFile(await labelled(4, (i) => `C${i}`));
+  const [out] = await runTool("mix", [a, b, c], { mixReverse: true, mixReverseFirst: true, mixStep: 2, mixStep2: 3 });
+  eq((await pagesText(await bytesOf(out.blob))).join(" "), "A4 A3 B3 B2 B1 C1 A2 A1 C2 C3 C4", "complete output order");
+});
+
 await test("resize: custom dimensions stay exact for every rotation and orientation setting", async () => {
   const src = await PDFDocument.create();
   for (const [w, h, angle] of [[595, 842, 0], [842, 595, 0], [842, 595, 90], [595, 842, 270]]) {

@@ -92,6 +92,29 @@ await test("metadata: creator, producer, created date and language are written; 
   }
 });
 
+await test("metadata: four-digit years and skipped local times are not silently changed", async () => {
+  const prev = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    const source = asFile(await report());
+    const opts = { mode: "edit", title: "", author: "", subject: "", keywords: "" };
+    const [out] = await st.editMetadata(source, { ...opts, created: "0099-04-23" });
+    const doc = await PDFDocument.load(await bytesOf(out.blob), { updateMetadata: false });
+    eq(doc.getCreationDate().getUTCFullYear(), 99, "the exported Info date's year");
+    ok(st.xmpOf(doc).includes("<xmp:CreateDate>0099-04-23"), "the exported XMP's year");
+    const [real] = await st.editMetadata(source, { ...opts, created: "2024-03-10 03:30" });
+    const after = await PDFDocument.load(await bytesOf(real.blob), { updateMetadata: false });
+    eq(after.getCreationDate().toISOString(), "2024-03-10T07:30:00.000Z", "valid time after the clock jumps");
+    try {
+      await st.editMetadata(source, { ...opts, created: "2024-03-10 02:30" });
+      throw new Error("the skipped local time was accepted");
+    } catch (e) { eq(e.code, "bad_date", "skipped local time"); }
+  } finally {
+    if (prev === undefined) delete process.env.TZ;
+    else process.env.TZ = prev;
+  }
+});
+
 await test("bookmarks: no headings keeps existing navigation; only Remove clears it", async () => {
   const src = await PDFDocument.create();
   src.addPage();

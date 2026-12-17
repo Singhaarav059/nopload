@@ -28,9 +28,14 @@ export type MetaOptions = { mode: string; title: string; author: string; subject
 export function metaDate(v: string): Date | null {
   const m = v.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
   if (!m) return null;
-  const [y, mo, d, h = "0", mi = "0"] = m.slice(1).map((x) => x ?? "0");
-  const date = new Date(+y, +mo - 1, +d, +h, +mi);
-  return date.getMonth() === +mo - 1 && date.getDate() === +d && +h < 24 && +mi < 60 ? date : null;
+  const [y, mo, d, h = "0", mi = "0"] = m.slice(1);
+  const two = (v: string) => v.padStart(2, "0");
+  // The numeric Date constructor remaps years 0–99 into 1900–1999. Parse the
+  // exact local wall time and reject a calendar rollover or skipped DST time.
+  const date = new Date(`${y}-${two(mo)}-${two(d)}T${two(h)}:${two(mi)}:00`);
+  return date.getFullYear() === +y && date.getMonth() === +mo - 1 && date.getDate() === +d
+    && date.getHours() === +h && date.getMinutes() === +mi
+    && date.getUTCFullYear() >= 0 && date.getUTCFullYear() <= 9999 ? date : null;
 }
 const INFO_KEYS = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"];
 

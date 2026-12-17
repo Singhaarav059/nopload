@@ -101,9 +101,7 @@ jobs:
         if: matrix.part == 'custom' && !cancelled()
         run: |
           result=0
-          if test -f tests/qa/kit-option-workflows.mjs; then
-            node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
-          fi
+          node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
           exit "$result"
       - name: Record the option inventory
         if: matrix.part == 'custom' && !cancelled()
@@ -117,6 +115,7 @@ jobs:
             tests/qa/.results/kit-*.json
             tests/qa/.results/gallery.json
             tests/qa/.results/image-constraints*.json
+            tests/qa/.results/video-only.json
             tests/qa/.results/editors-only.json
           if-no-files-found: error
           include-hidden-files: true

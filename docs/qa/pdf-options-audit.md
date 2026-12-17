@@ -9,3 +9,15 @@ Baseline: production release `fb70345`. Its [main CI run](https://github.com/Sin
 | Grayscale, preserve images | An indexed image and adjacent vector shared a palette. Disabling image conversion changed the image’s sampled color from RGB 0,255,0 to 150,150,150. Preserve the palette and image blending space; remap the vector color operators instead. Browser regression opens the output PDF and checks both retained image palette and converted vector operators. Engine regression renders pixels with the toggle on and off. |
 
 Do not count device camera/mic behavior, platform dialogs, every custom numerical input, or every combination as covered by these tests. The two regressions are production release candidates until their branch is independently checked and merged.
+
+## Option workflow expansion, December 17, 2026
+
+| Workflow | What the downloaded output must prove |
+|---|---|
+| Alternate & Mix | With three inputs, reverse the first two independently and use two- and three-page steps. The third input keeps its ordinary one-page step. Before the fix it inherited the first input's step, contrary to the option label. |
+| Edit PDF Metadata | Reopen the exported PDF and read both Info and XMP. An archival year such as 0099 remains 0099 rather than changing to 1999. A nonexistent local time during a spring clock change returns the existing date error instead of silently shifting an hour. |
+| PDF Booklet | Right binding on US Letter with custom one-sheet signatures yields landscape paper, the correct page in each physical left/right slot, and the correct empty slots. |
+| Remove Blank Pages | On a marked fixture, strict, normal, lenient, and custom zero with margin counting each retain the exact expected source pages. The width of each page identifies it independently of text or output length. |
+| PDF Bookmarks and Attachments | Verify the manual bookmark tree and its destinations, and compare the extracted JPEG to the original input byte for byte. |
+
+These are focused output checks, not a certification of every option combination. The standard PDF-tool browser runner exercises the new cases along with its other locale variants.

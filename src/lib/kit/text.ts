@@ -572,7 +572,19 @@ export const TEXT_TOOLS: KitTool[] = [
           if (o.whole) src = `(?<![\\p{L}\\p{N}_])(?:${src})(?![\\p{L}\\p{N}_])`;
           const re = new RegExp(src, (o.which === "first" ? "" : "g") + (o.ci ? "i" : "") + "u");
           const rep = r.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
-          s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });
+          if (o.regex) {
+            // Let JavaScript expand replacement tokens in one pass: $,           s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });,
+            // $1 through $99, and named groups, without re-expanding captured text.
+            const exec = re.exec.bind(re);
+            re.exec = (value) => {
+              const match = exec(value);
+              if (match) total++;
+              return match;
+            };
+            s = s.replace(re, rep);
+          } else {
+            s = s.replace(re, (m) => { total++; return shape(m, rep); });
+          }
         }
       } catch (e) { return { error: km("That pattern isn't valid: {why}", { why: (e as Error).message }) }; }
       return { parts: [{ stats: [[km("Replaced"), fmt(total)]] }, { text: s, name: "replaced.txt" }] };

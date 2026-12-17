@@ -16,7 +16,7 @@ const spec = {
     },
     extract: {
       files: ["@attached"],
-      check: (r) => must(r.type === "jpg" && r.bytes > 1000, `${r.type} ${r.bytes}B`),
+      check: (r, h) => must(r.type === "jpg" && readFileSync(r.path).equals(readFileSync(h.fx("photo.jpg"))), "extracted JPEG differs from the original attachment"),
     },
     remove: {
       files: ["@attached"],

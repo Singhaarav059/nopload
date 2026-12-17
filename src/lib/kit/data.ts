@@ -486,8 +486,12 @@ export const DATA_TOOLS: KitTool[] = [
     const t = T(text, { ...o, header: o.header !== false });
     const col = (v: unknown) => { const k = String(v ?? "").trim(); return /^\d+$/.test(k) ? +k - 1 : t.head.findIndex((h) => h.toLowerCase() === k.toLowerCase()); };
     const xi = col(o.x), yi = col(o.y);
-    if (xi < 0 || yi < 0) return { error: km("No column “{name}”. Columns: {cols}", { name: String(xi < 0 ? o.x : o.y), cols: t.head.join(", ") }) };
-    const pts = t.rows.map((r) => [toNum(r[xi] ?? ""), toNum(r[yi] ?? "")]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+    const invalid = (index: number) => index < 0 || index >= t.head.length;
+    if (invalid(xi) || invalid(yi)) return { error: km("No column “{name}”. Columns: {cols}", { name: String(invalid(xi) ? o.x : o.y), cols: t.head.join(", ") }) };
+    // A text code like "99px" is not a measurement of 99. Require the full
+    // cell to be numeric, while still accepting grouped numbers and exponents.
+    const strictNumber = (value = "") => isNum(value) ? Number(value.replace(/,/g, "")) : NaN;
+    const pts = t.rows.map((r) => [strictNumber(r[xi]), strictNumber(r[yi])]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
     const n = pts.length; if (n < 2) return { error: km("Need at least two rows where both columns hold numbers.") };
     const dp = Math.round(+o.dp);
     const pear = (P: number[][]) => { const mx = P.reduce((a, p) => a + p[0], 0) / n, my = P.reduce((a, p) => a + p[1], 0) / n; const sxy = P.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0), sxx = P.reduce((a, p) => a + (p[0] - mx) ** 2, 0), syy = P.reduce((a, p) => a + (p[1] - my) ** 2, 0); return { r: sxy / Math.sqrt(sxx * syy), b: sxy / sxx, a: my - (sxy / sxx) * mx, sxx, syy }; };
