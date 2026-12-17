@@ -3,6 +3,7 @@
 // BASE_URL and --browsers/--only work as in the other QA suites.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { extraCases, extraToggleKeys } from "./lib/kit-option-workflows-social.mjs";
 import { base, engines, ensureServer, launch, recorder, arg } from "./lib/common.mjs";
 
 const F = (key, value) => ["fill", key, value];
@@ -16,6 +17,7 @@ const table = (rows) => ({ rows });
 const error = (message) => ({ error: message });
 
 const toggleKeys = {
+  ...extraToggleKeys,
   "Whole words only": "whole", "^Keep the case": "keepCase", "^Regular expression": "regex",
   "^Descending": "desc", Descending: "desc", "Remove duplicates": "dedupe",
   "Lower case": "lower", "^Spell other alphabets": "translit", "Drop numbers": "nums",
@@ -25,6 +27,7 @@ const toggleKeys = {
 const colorKeys = { "value:First": "a", "value:Second": "b" };
 
 const cases = [
+  ...extraCases,
   test("find-replace", "Unicode whole words and matching case", [
     T("ÉTÉ été étéier Été"), F("find", "été"), F("replace", "hiver"), C("Whole words only", true),
   ], read("HIVER hiver étéier Hiver", { Replaced: "3" })),
@@ -187,18 +190,21 @@ async function observe(output) {
     pre: el.querySelector("pre")?.textContent,
     contents: [...el.querySelectorAll("textarea[readonly]")].map((tx) => tx.value).concat(el.textContent).join("\n"),
     background: el.querySelector(".checker > [style]")?.style.backgroundImage,
+    previewStyle: el.querySelector(".checker > [style]")?.style.cssText,
   }));
 }
 
 function verify(actual, expected) {
   if ("read" in expected) assert.equal(actual.read, expected.read, "result text");
   if (expected.stats) for (const [label, value] of Object.entries(expected.stats)) assert.equal(actual.stats[label], value, label);
+  for (const label of expected.absentStats ?? []) assert(!Object.hasOwn(actual.stats, label), label + " should not be displayed");
   if (expected.rows) assert.deepEqual(actual.rows, expected.rows, "rendered table rows");
   if (expected.error) assert.match(actual.error ?? "", expected.error, "visible tool error");
   if (expected.contains) for (const phrase of expected.contains) assert(actual.contents.includes(phrase), "output omitted " + phrase);
   if (expected.css) {
     for (const phrase of expected.css) assert(actual.pre?.includes(phrase), "copied CSS omitted " + phrase);
-    assert(actual.background?.includes("-gradient("), "browser rejected generated preview CSS");
+    if (expected.previewCss) assert(actual.previewStyle?.includes(expected.previewCss), "browser rejected generated preview CSS");
+    else assert(actual.background?.includes("-gradient("), "browser rejected generated preview CSS");
   }
 }
 
@@ -261,7 +267,7 @@ try {
             const optionKeys = actions.filter(([kind]) => kind !== "text")
               .map(([kind, key]) => kind === "check" ? toggleKeys[key.source ?? key] : colorKeys[key] ?? key);
             assert(optionKeys.every(Boolean), "missing option key in coverage record");
-            return { ok: true, slug, optionKeys: [...new Set(optionKeys)], detail: "independent expected output matched" };
+            return { ok: true, slug, viewport: width < 768 ? "phone" : "desktop", optionKeys: [...new Set(optionKeys)], detail: "independent expected output matched" };
           });
         } finally { await ctx.close(); }
       }
