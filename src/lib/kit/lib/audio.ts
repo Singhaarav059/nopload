@@ -2,9 +2,14 @@
 // and re-encode video in real time through a canvas and MediaRecorder.
 import { km } from "../msg";
 
-export async function decodeAudio(file: Blob): Promise<AudioBuffer> {
+export async function decodeAudio(file: Blob, sampleRate?: number): Promise<AudioBuffer> {
   const Ctx = (globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
-  const ac = new Ctx();
+  let ac: AudioContext;
+  try { ac = sampleRate ? new Ctx({ sampleRate }) : new Ctx(); }
+  catch (e) {
+    if (!sampleRate) throw e;
+    ac = new Ctx();
+  }
   try { return await ac.decodeAudioData(await file.arrayBuffer()); }
   catch { throw new Error(km("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work.")); }
   finally { void ac.close(); }

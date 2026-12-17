@@ -6,20 +6,19 @@ import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { editTimestamp } from "./lib/timestamps";
 import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
-// The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
-// browser's decoder resamples everything to its own rate, often 44.1 or 48 kHz.
+// Read the track metadata without decoding or allocating a copy of the file.
 async function fileRate(f: Blob): Promise<number | undefined> {
-  const u = new Uint8Array(await f.slice(0, 65536).arrayBuffer()), v = new DataView(u.buffer), s = (o: number, n: number) => String.fromCharCode(...u.subarray(o, o + n));
-  if (s(0, 4) === "RIFF" && s(8, 4) === "WAVE") for (let o = 12; o + 8 <= u.length; o += 8 + v.getUint32(o + 4, true) + (v.getUint32(o + 4, true) & 1)) if (s(o, 4) === "fmt ") return v.getUint32(o + 12, true);
-  if (s(0, 4) === "fLaC" && u.length > 21) return (u[18] << 12) | (u[19] << 4) | (u[20] >> 4);
-  if (s(0, 4) === "OggS") { const i = s(0, u.length).indexOf("\x01vorbis"); if (i >= 0) return v.getUint32(i + 12, true); if (s(0, u.length).includes("OpusHead")) return 48000; }
-  let o = s(0, 3) === "ID3" ? 10 + ((u[6] << 21) | (u[7] << 14) | (u[8] << 7) | u[9]) : 0;
-  for (; o + 4 < u.length; o++) if (u[o] === 0xff && (u[o + 1] & 0xe0) === 0xe0) {
-    const ver = (u[o + 1] >> 3) & 3, idx = (u[o + 2] >> 2) & 3;
-    if (ver === 1 || idx === 3) continue;
-    return [44100, 48000, 32000][idx] / (ver === 3 ? 1 : ver === 2 ? 2 : 4);
-  }
-  return undefined;
+  try {
+    const m = await import("mediabunny");
+    // A file picker is for self-contained media. Do not interpret playlists
+    // or follow references to remote segments while inspecting metadata.
+    const input = new m.Input({ source: new m.BlobSource(f), formats: m.ALL_FORMATS.filter((format) => format !== m.HLS) });
+    try {
+      const track = await input.getPrimaryAudioTrack();
+      const sampleRate = await track?.getSampleRate();
+      return sampleRate && Number.isSafeInteger(sampleRate) && sampleRate > 0 ? sampleRate : undefined;
+    } finally { input.dispose(); }
+  } catch { return undefined; }
 }
 
 const AUDIO = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.mov";
@@ -256,14 +255,22 @@ export const MEDIA_TOOLS: KitTool[] = [
     if (!files.length) return { error: km("Add a sound or video file.") };
     // One file that won't open doesn't stop the rest: it's named in the note.
     const done: { name: string; blob: Blob; original: Blob }[] = [], failed: Failure[] = [];
+    const fallbackRates: string[] = [];
     let stopped = 0;
     for (let i = 0; i < files.length; i++) {
       if (signal?.aborted) { stopped = files.length - i; break; }
       onFile?.(files[i], { state: "working" });
       try {
-        const b = await decodeAudio(files[i]);
-        const r = await tidy(await render(b, { rate: o.rate === "keep" ? undefined : +o.rate, channels: o.ch === "keep" ? undefined : +o.ch }), o);
+        const keep = o.rate === "keep";
+        const rate = keep ? await fileRate(files[i]) : undefined;
+        const b = await decodeAudio(files[i], rate);
+        const r = await tidy(await render(b, { rate: keep ? undefined : +o.rate, channels: o.ch === "keep" ? undefined : +o.ch }), o);
+        const asDecoded = keep && rate !== b.sampleRate ? km("{n} Hz (as decoded)", { n: fmt(b.sampleRate, 0) }) : undefined;
         const out = await audioOut(r, base(files[i].name), o);
+        if (asDecoded && typeof out === "object" && "audio" in out) {
+          out.note = [out.note, asDecoded].filter(Boolean).join(" · ");
+          fallbackRates.push(`${files[i].name}: ${asDecoded}`);
+        }
         if (files.length === 1) return out;
         if (typeof out === "object" && "error" in out) return out;
         if (typeof out === "object" && "audio" in out) { done.push({ name: out.name, blob: out.audio, original: files[i] }); onFile?.(files[i], { state: "done", outputs: 1 }); }
@@ -271,7 +278,7 @@ export const MEDIA_TOOLS: KitTool[] = [
       progress((i + 1) / files.length);
     }
     if (!done.length) return { error: stopped ? km("Stopped before any file was done.") : km("None of the {n} files could be read as sound.", { n: files.length }), failed };
-    return { files: done, zip: "converted-audio.zip", failed, note: [km("{n} converted", { n: done.length }), failed.length ? km("skipped {n} that couldn't be read: {names}", { n: failed.length, names: failed.slice(0, 5).map((x) => x.name).join(", ") }) : "", stopped ? km("Stopped: {n} not done", { n: stopped }) : ""].filter(Boolean).join(" · ") };
+    return { files: done, zip: "converted-audio.zip", failed, note: [km("{n} converted", { n: done.length }), failed.length ? km("skipped {n} that couldn't be read: {names}", { n: failed.length, names: failed.slice(0, 5).map((x) => x.name).join(", ") }) : "", stopped ? km("Stopped: {n} not done", { n: stopped }) : "", fallbackRates.slice(0, 5).join(", ")].filter(Boolean).join(" · ") };
   } }),
   me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part", featured: true, keywords: "video to audio mp4 to mp3 mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"], ["channel", "Keep one numbered channel"]]), { ...nm("channelNumber", "Channel number", 1, 1, 32), when: { key: "ch", is: ["channel"] } }, tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), ...bitsOpt], run: async ({ files, o }) => {
     let b: AudioBuffer; try { b = await decodeAudio(files[0]); } catch { return { error: km("This video has no sound track I can read (or it's silent).") }; }

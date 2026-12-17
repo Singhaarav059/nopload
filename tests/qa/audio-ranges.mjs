@@ -10,12 +10,17 @@ for (let i = 0; i < RATE * DURATION; i++) {
   pcm.writeInt16LE(Math.round(11000 * Math.sin(2 * Math.PI * f * t)), i * 4);
   pcm.writeInt16LE(Math.round(5500 * Math.sin(2 * Math.PI * f * t)), i * 4 + 2);
 }
-const wav = Buffer.alloc(44);
-wav.write("RIFF"); wav.writeUInt32LE(36 + pcm.length, 4); wav.write("WAVEfmt ", 8);
-wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(2, 22);
-wav.writeUInt32LE(RATE, 24); wav.writeUInt32LE(RATE * 4, 28);
-wav.writeUInt16LE(4, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(pcm.length, 40);
-const fixture = Buffer.concat([wav, pcm]);
+const wave = (data, rate) => {
+  const wav = Buffer.alloc(44);
+  wav.write("RIFF"); wav.writeUInt32LE(36 + data.length, 4); wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(2, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 4, 28);
+  wav.writeUInt16LE(4, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(data.length, 40);
+  return Buffer.concat([wav, data]);
+};
+const fixture = wave(pcm, RATE);
+const pcm441 = execFileSync("ffmpeg", ["-v", "error", "-f", "s16le", "-ar", String(RATE), "-ac", "2", "-i", "pipe:0", "-ar", "44100", "-f", "s16le", "pipe:1"], { input: pcm });
+const wav441 = wave(pcm441, 44100);
 const video = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=black:s=32x32:r=4:d=3", "-f", "s16le", "-ar", String(RATE), "-ac", "2", "-i", "pipe:0", "-c:v", "libvpx", "-c:a", "libopus", "-shortest", "-f", "webm", "pipe:1"], { input: pcm });
 const near = (actual, expected, tolerance, name) => must(Math.abs(actual - expected) <= tolerance, name + ": expected " + expected + " ± " + tolerance + ", got " + actual);
 const bytesOf = (result) => {
@@ -50,6 +55,20 @@ const hz = (audio, sec) => {
 };
 
 const cases = [
+  ...[["keeps 48 kHz", "controlled.wav", "keep", 48000], ["keeps 44.1 kHz", "rate441.wav", "keep", 44100],
+    ["keeps WebM audio at 48 kHz", "controlled.webm", "keep", 48000], ["honors explicit 16 kHz", "controlled.wav", "16000", 16000]].map(([label, fixtureName, rate, expected]) => [
+    "audio converter " + label, "audio-converter", { rate, ch: "keep", to: "wav" }, (r) => {
+      const a = decode(r); near(a.rate, expected, 0, "export sample rate"); near(hz(a, 1.5), 440, 14, "tone");
+      must(a.ch === 2 && !/as decoded/.test(r.note ?? ""), "known source or explicit rate should preserve channels and need no fallback");
+      return expected + " Hz · decoded stereo PCM";
+    }, fixtureName,
+  ]),
+  ["audio converter reports decoder rate fallback", "audio-converter", { rate: "keep", ch: "keep", to: "wav" }, (r) => {
+    const a = decode(r); near(hz(a, 1.5), 440, 14, "tone");
+    must(a.ch === 2 && /as decoded/.test(r.note ?? ""), "expected fallback to be visible in the result");
+    return a.rate + " Hz · fallback explicitly reported";
+  }, "controlled.wav", true],
+
   ["trim decimal range preserves stereo and applies both fades", "audio-trimmer", { from: "0:01.25", to: "2.25", fin: 0.2, fout: 0.2 }, (r) => {
     const a = decode(r);
     must(a.ch === 2, "trim unexpectedly dropped a stereo channel");
@@ -107,14 +126,23 @@ try {
       await ctx.route("**/__qa/harness", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Audio range QA</title>" }));
       await ctx.route("**/__qa/fx/controlled.wav", (route) => route.fulfill({ contentType: "audio/wav", body: fixture }));
       await ctx.route("**/__qa/fx/controlled.webm", (route) => route.fulfill({ contentType: "video/webm", body: video }));
+      await ctx.route("**/__qa/fx/rate441.wav", (route) => route.fulfill({ contentType: "audio/wav", body: wav441 }));
       const page = await ctx.newPage(); await page.goto(base + "/__qa/harness");
       await page.addScriptTag({ content: code });
       await page.waitForFunction(() => typeof window.QA?.blobs === "function");
-      for (const [name, slug, options, check] of cases) {
+      for (const [name, slug, options, check, fixtureName, rejectRate] of cases) {
         if (only && !only.test(name)) continue;
         await results.test(engine, name, async () => {
           const o = { ...options, afmt: "wav" };
-          const result = await page.evaluate(([slug, o]) => window.QA.blobs(slug, { o, files: [slug === "extract-audio-from-video" ? "controlled.webm" : "controlled.wav"] }), [slug, o]);
+          const result = await page.evaluate(async ([slug, o, name, rejectRate]) => {
+            const original = window.AudioContext;
+            if (rejectRate) window.AudioContext = new Proxy(original, { construct(target, args, newTarget) {
+              if (args[0]?.sampleRate) throw new DOMException("Sample rate unsupported by device", "NotSupportedError");
+              return Reflect.construct(target, args, newTarget);
+            } });
+            try { return await window.QA.blobs(slug, { o, files: [name] }); }
+            finally { if (rejectRate) window.AudioContext = original; }
+          }, [slug, o, fixtureName ?? (slug === "extract-audio-from-video" ? "controlled.webm" : "controlled.wav"), rejectRate]);
           return { ok: true, slug, optionKeys: Object.keys(o), optionValues: o, detail: check(result) };
         });
       }
