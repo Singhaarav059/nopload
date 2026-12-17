@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Download } from "lucide-react";
+import { Download, FileUp } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
 import { useI18n } from "../I18n";
 import { useSmartPlan } from "./splitHints";
 import { pageCount, thumbUrl } from "@/lib/pdf/thumbs";
 import { baseName, parseRanges } from "@/lib/pdf/common";
-import { defaultPartNames, editableSmartRanges, proposedReview, rangeLabel, rangesGroups, reviewPartNames, reviewedSmartPlan, runs, smartPartNames, type SmartReview } from "@/lib/pdf/split-plan";
+import { defaultPartNames, editableSmartRanges, proposedReview, rangeLabel, rangesGroups, readSplitNames, SPLIT_NAMES_MAX_BYTES, reviewPartNames, reviewedSmartPlan, runs, smartPartNames, type SmartReview } from "@/lib/pdf/split-plan";
 import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/pdf/pagehash";
 
 // Split PDF: the pages as they will be cut, one coloured box per file the
@@ -30,6 +30,8 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
   const [total, setTotal] = useState<number | null>(null);
   const [cutPage, setCutPage] = useState("");
   const namingId = useId();
+  const namesImport = useRef(0);
+  const [namesImportError, setNamesImportError] = useState("");
   useEffect(() => {
     let live = true;
     pageCount(file).then((n) => live && setTotal(n)).catch(() => {});
@@ -39,6 +41,7 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
   }, [file]);
   const mode = String(options.splitMode ?? "ranges");
   const smart = mode === "smart";
+  useEffect(() => () => { namesImport.current++; }, [file, mode]);
   const detected = useSmartPlan(file, smart, options.dropBlank === false);
   if (!total || total < 2) return null;
   const plan = detected && review ? reviewedSmartPlan(detected, review, total) : detected;
@@ -55,6 +58,21 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
   const dividers = [["split.review.omit", omitted], ["split.review.keep", kept]] as const;
   const pageIndex = Number(cutPage) - 1;
   const canAdd = !!draft && Number.isInteger(pageIndex) && pageIndex > 0 && pageIndex < total && !draft.cuts.includes(pageIndex) && !omitted.includes(pageIndex);
+  async function importNames(selected: File) {
+    const request = ++namesImport.current;
+    setNamesImportError("");
+    if (selected.size > SPLIT_NAMES_MAX_BYTES) {
+      setNamesImportError(t("ws.tooBig", { name: selected.name, mb: 1 }));
+      return;
+    }
+    try {
+      const value = await readSplitNames(selected);
+      // A slower read mustn't replace newer typing or a newer file choice.
+      if (request === namesImport.current) onNames(value);
+    } catch {
+      if (request === namesImport.current) setNamesImportError(t("ws.wrongType", { name: selected.name }));
+    }
+  }
   const savePlan = () => {
     if (naming.error) return;
     const report = [
@@ -136,8 +154,17 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
           <label className="grid gap-1.5 text-[13px] font-medium">
             {t("split.names.label")}
             <textarea className="field min-h-24 resize-y" rows={4} dir="auto" value={namesInput} aria-describedby={namingId}
-              aria-invalid={!!naming.error} onChange={(e) => onNames(e.target.value)} />
+              aria-invalid={!!naming.error} onChange={(e) => { namesImport.current++; setNamesImportError(""); onNames(e.target.value); }} />
           </label>
+          <label className="btn btn-quiet btn-sm min-h-11 w-fit cursor-pointer has-[:focus-visible]:outline-2">
+            <input className="sr-only" type="file" accept=".txt,text/plain" data-split-name-import onChange={(e) => {
+              const selected = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (selected) void importNames(selected);
+            }} />
+            <FileUp size={15} aria-hidden /> {t("ws.selectOne")} <span dir="ltr">(.txt)</span>
+          </label>
+          {namesImportError && <p role="alert" className="text-[13px] text-danger">{namesImportError}</p>}
           <p id={namingId} role="status" className={naming.error ? "text-[13px] text-danger" : "text-[13px] text-muted"}>
             {naming.error === "count" ? t("split.names.count", { want: groups.length, got: naming.supplied })
               : naming.error === "invalid" ? t("split.names.invalid") : t("split.names.help", { n: groups.length })}
