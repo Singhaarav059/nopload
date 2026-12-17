@@ -99,7 +99,7 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
   if (tool.custom) {
     const C = CUSTOM[tool.custom];
     return (
-      <div data-kit-tool={tool.slug} className="mx-auto max-w-[1080px]">
+      <div data-kit-tool={tool.slug} className="mx-auto w-full min-w-0 max-w-[1080px]">
         <KitWordsProvider value={{ s: strings, lang: locale }}>
           {/* The same skeleton, at the same height, while the screen's own code comes: nothing jumps in between. */}
           <Suspense fallback={<div className="kw-wait grid" aria-busy="true">{wait ?? <Loader2 className="animate-spin text-muted" />}</div>}>

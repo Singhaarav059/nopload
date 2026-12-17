@@ -43,7 +43,7 @@ async function save(page, fmt) {
   return Buffer.concat(chunks);
 }
 
-await suite(async ({ browser, test }) => {
+await suite(async ({ browser, test, name }) => {
   await test("Page setup is visible without opening toolbar overflow at phone and desktop widths", async () => {
     for (const width of [360, 900]) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 } });
@@ -116,6 +116,32 @@ await suite(async ({ browser, test }) => {
       await expect("<p>First</p><ul><li>SecondX</li></ul>", "typing before Enter is its own step");
       return "lists in place; undo, redo and the toolbar's Undo step one change at a time";
     } finally { await page.close(); }
+  });
+
+  await test("at 320px the editor fits and the Save button exports the typed document", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: name !== "firefox", acceptDownloads: true });
+    const page = await ctx.newPage();
+    try {
+      await open(page, "/en/document-editor");
+      const body = page.getByRole("textbox", { name: "Document text" });
+      await body.focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Narrow mobile document 320");
+      const bounds = await page.evaluate(() => {
+        const ed = document.querySelector(".ed.doc").getBoundingClientRect();
+        const save = document.querySelector(".ed-head button.btn-primary").getBoundingClientRect();
+        return { left: ed.left, right: ed.right, saveLeft: save.left, saveRight: save.right, width: document.documentElement.clientWidth };
+      });
+      // The page may hide overflow; a scrollWidth check alone missed a
+      // clipped 872px editor with the save button outside a 320px viewport.
+      if (bounds.left < -1 || bounds.right > bounds.width + 1 || bounds.saveLeft < -1 || bounds.saveRight > bounds.width + 1) {
+        throw new Error("mobile editor or Save extends beyond the viewport: " + JSON.stringify(bounds));
+      }
+      const zip = await JSZip.loadAsync(await save(page, "docx"));
+      const content = await zip.file("word/document.xml").async("string");
+      if (!content.includes("Narrow mobile document 320")) throw new Error("the downloaded Word document lost the typed content");
+      return "Save is reachable without sideways scrolling and Word retains the text";
+    } finally { await ctx.close(); }
   });
 
   await test("on a phone the page reflows to the screen", async () => {
