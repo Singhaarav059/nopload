@@ -86,7 +86,7 @@ jobs:
         run: |
           result=0
           node --test tests/data-launch.mjs || result=1
-          BASE_URL=http://localhost:3202 node tests/qa/video.mjs --browsers chromium --only 'slideshow|images to video|add audio' || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/video.mjs --browsers chromium --only 'slideshow|images to video|add audio|flip quadrants' || result=1
           BASE_URL=http://localhost:3202 node tests/qa/image-constraints.mjs --browsers chromium || result=1
           exit "$result"
       - name: Launch support and option controls
@@ -95,9 +95,19 @@ jobs:
           result=0
           node tests/qa/site.mjs --browsers ${{ matrix.engine }} --only '^contact page' || result=1
           node --test tests/qa/clock-defaults.mjs || result=1
-          node tests/qa/kit-option-plan.mjs || result=1
           node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
           exit "$result"
+      - name: Save focused option evidence
+        if: matrix.part == 'custom' && !cancelled()
+        run: |
+          result=0
+          if test -f tests/qa/kit-option-workflows.mjs; then
+            node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
+          fi
+          exit "$result"
+      - name: Record the option inventory
+        if: matrix.part == 'custom' && !cancelled()
+        run: node tests/qa/kit-option-plan.mjs
       - name: Save browser results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -106,6 +116,7 @@ jobs:
           path: |
             tests/qa/.results/kit-*.json
             tests/qa/.results/gallery.json
+            tests/qa/.results/image-constraints*.json
             tests/qa/.results/editors-only.json
           if-no-files-found: error
           include-hidden-files: true
@@ -128,4 +139,10 @@ jobs:
         with:
           pattern: kit-ui-${{ matrix.engine }}-*
           path: kit-evidence
-      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }}
+      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }} kit-coverage-${{ matrix.engine }}.json
+      - name: Save per-tool coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-coverage-${{ matrix.engine }}
+          path: kit-coverage-${{ matrix.engine }}.json
+          if-no-files-found: error

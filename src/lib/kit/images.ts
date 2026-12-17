@@ -1121,13 +1121,27 @@ export const IMAGE_TOOLS: KitTool[] = [
   im({ slug: "tint-image", name: "Colorize / Tint Image", desc: "Wash a photo with one colour", opts: [col("c", "Colour", "#0ea5e9"), rg("amt", "Strength", 0.4, 0, 1, 0.05), sel("mode", "Mode", [["color", "Colourize (keeps light and dark)"], ["overlay", "Overlay"]])], fn: (img, o) => { const c = draw(img), g = ctx(c); g.globalCompositeOperation = o.mode === "color" ? "color" : "overlay"; g.globalAlpha = +o.amt; g.fillStyle = String(o.c); g.fillRect(0, 0, c.width, c.height); return c; } }),
   im({ slug: "emboss-image", name: "Emboss and Edge Detect", desc: "Emboss, edge detection and outline effects", opts: [sel("k", "Effect", [["emboss", "Emboss"], ["edges", "Edges"], ["outline", "Outline sketch"]])], fn: (img, o) => { if (o.k === "emboss") return convolve(draw(img), [-2, -1, 0, -1, 1, 1, 0, 1, 2]); const e = convolve(draw(img), [-1, -1, -1, -1, 8, -1, -1, -1, -1]); if (o.k === "edges") return e; return withPixels(e, (d) => { for (let i = 0; i < d.length; i += 4) { const v = 255 - Math.min(255, (d[i] + d[i + 1] + d[i + 2]) * 1.2); d[i] = d[i + 1] = d[i + 2] = v; } }); } }),
   im({ slug: "mirror-image", name: "Mirror Effect", desc: "Symmetrical images: reflect the left, right, top or bottom half", opts: [sel("side", "Keep", [["left", "Left half"], ["right", "Right half"], ["top", "Top half"], ["bottom", "Bottom half"]])], fn: (img, o) => {
-    const c = draw(img), g = ctx(c), W = c.width, H = c.height, s = String(o.side);
-    g.save();
-    if (s === "left") { g.translate(W, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, W / 2, H, 0, 0, W / 2, H); }
-    if (s === "right") { g.translate(W, 0); g.scale(-1, 1); g.drawImage(img, W / 2, 0, W / 2, H, W / 2, 0, W / 2, H); }
-    if (s === "top") { g.translate(0, H); g.scale(1, -1); g.drawImage(img, 0, 0, W, H / 2, 0, 0, W, H / 2); }
-    if (s === "bottom") { g.translate(0, H); g.scale(1, -1); g.drawImage(img, 0, H / 2, W, H / 2, 0, H / 2, W, H / 2); }
-    g.restore(); return c;
+    const c = draw(img), g = ctx(c), W = c.width, H = c.height;
+    const horizontal = o.side === "left" || o.side === "right";
+    const keepStart = o.side === "left" || o.side === "top";
+    const span = horizontal ? W : H, half = Math.floor(span / 2);
+    if (!half) return c;
+    const source = keepStart ? 0 : span - half;
+    const destination = keepStart ? span - half : 0;
+    // Replace the other half, including its alpha. Odd sizes keep the
+    // middle pixel intact rather than resampling from a half-pixel seam.
+    if (horizontal) {
+      g.clearRect(destination, 0, half, H);
+      g.translate(W, 0);
+      g.scale(-1, 1);
+      g.drawImage(img, source, 0, half, H, source, 0, half, H);
+    } else {
+      g.clearRect(0, destination, W, half);
+      g.translate(0, H);
+      g.scale(1, -1);
+      g.drawImage(img, 0, source, W, half, 0, source, W, half);
+    }
+    return c;
   } }),
   im({ slug: "color-blind-image-simulator", name: "Color Blindness Image Simulator", desc: "See a photo or design as colour-blind viewers do", opts: [sel("t", "Type", CVD_TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as [string, string])), rg("sev", "Severity", 1, 0.1, 1, 0.05)], fn: (img, o) => withPixels(img, (d) => simulatePixels(d, String(o.t), +o.sev)) }),
   // ---- Frames, borders, shapes

@@ -42,8 +42,8 @@ try {
         page.setDefaultTimeout(12000);
         const errors = [];
         page.on("pageerror", (e) => errors.push(e.message));
-        const run = async (name, fn) => {
-          if (!only || only.test(name)) await R.test(engine, `${viewport.width}: ${name}`, fn);
+        const run = async (slug, name, fn) => {
+          if (!only || only.test(name)) await R.test(engine, `${viewport.width}: ${name}`, async () => ({ ok: true, slug, detail: await fn() }));
         };
         async function open(slug) {
           errors.length = 0;
@@ -78,14 +78,14 @@ try {
           ws = await open("case-converter");
           await ws.locator("textarea:not([readonly])").first().fill("café and NASA");
           for (const [mode, result] of caseModes) {
-            await run(`case converter ${mode}`, async () => {
+            await run("case-converter", `case converter ${mode}`, async () => {
               await ws.locator("#opt-kind").selectOption(mode);
               await outputIs("case-converter", result);
               assert.deepEqual(errors, []);
               return JSON.stringify(result);
             });
           }
-          await run("case converter accent toggle", async () => {
+          await run("case-converter", "case converter accent toggle", async () => {
             await ws.locator("#opt-kind").selectOption("snake");
             await ws.getByRole("checkbox", { name: /Remove accents/ }).uncheck();
             await outputIs("case-converter", "café_and_nasa");
@@ -93,7 +93,7 @@ try {
             await outputIs("case-converter", "cafe_and_nasa");
             return "accent toggle changes code output, not prose";
           });
-          await run("case converter title styles and acronym toggle", async () => {
+          await run("case-converter", "case converter title styles and acronym toggle", async () => {
             await ws.locator("#opt-kind").selectOption("title");
             const check = ws.getByRole("checkbox", { name: /Keep acronyms/ });
             await check.uncheck();
@@ -109,7 +109,7 @@ try {
         if (!only || unitModes.some(([mode]) => only.test(`unit converter ${mode}`))) {
           ws = await open("unit-converter");
           for (const [mode, from, to, input, result] of unitModes) {
-            await run(`unit converter ${mode}`, async () => {
+            await run("unit-converter", `unit converter ${mode}`, async () => {
               await ws.locator("#opt-kind").selectOption(mode);
               await ws.locator(`#opt-f_${mode}`).selectOption(from);
               await ws.locator(`#opt-t_${mode}`).selectOption(to);
@@ -124,7 +124,7 @@ try {
             });
           }
         }
-        await run("timezone converter default", async () => {
+        await run("timezone-converter", "timezone converter default", async () => {
           ws = await open("timezone-converter");
           const tz = await ws.locator("#opt-tz").inputValue();
           assert.equal(tz, "Asia/Kolkata", `dropdown uses ${JSON.stringify(tz)}, while results use Asia/Kolkata`);

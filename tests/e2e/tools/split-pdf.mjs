@@ -65,6 +65,25 @@ const spec = {
         must(r.type === "zip" && got === "Last page.pdf:1,First two.pdf:2", `${r.type}: ${got}`);
       },
     },
+    "import output names from a text file": {
+      set: async (h) => {
+        await h.fill("ranges", "3, 1-2");
+        const names = h.page.locator("main [data-split-names]");
+        await names.locator("summary").click();
+        const input = names.locator("[data-split-name-import]");
+        const upload = (buffer) => input.setInputFiles({name:"names.txt", mimeType:"text/plain", buffer});
+        await upload(Buffer.from("\uFEFFRésumé\r\nRÉSUMÉ.pdf\r\n"));
+        await names.locator("td").filter({ hasText: "RÉSUMÉ (2).pdf" }).waitFor();
+        // An unreadable list leaves the current names intact, including the preview.
+        await upload(Buffer.from([0xc0, 0x80]));
+        await names.getByRole("alert").waitFor();
+        must((await names.locator("textarea").inputValue()).startsWith("Résumé"), "import failure replaced the names");
+      },
+      check: (r) => {
+        const got = r.entries?.map((e) => `${e.name}:${e.pages}`).join();
+        must(r.type === "zip" && got === "Résumé.pdf:1,RÉSUMÉ (2).pdf:2", `${r.type}: ${got}`);
+      },
+    },
     "every page": {
       set: async (h) => {
         await h.select("splitMode", "every");

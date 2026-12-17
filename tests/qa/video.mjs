@@ -30,6 +30,7 @@ ff("-f", "lavfi", "-i", "testsrc2=size=800x500:rate=30:duration=2", "-vf", "crop
 ff("-f", "lavfi", "-i", "sine=frequency=660:duration=6", "-c:a", "libmp3lame", "-b:a", "128k", join(FX, "song.mp3"));
 ff("-f", "lavfi", "-i", "color=c=red:size=800x600", "-frames:v", "1", join(FX, "p1.png"));
 ff("-f", "lavfi", "-i", "color=c=blue:size=600x800", "-frames:v", "1", join(FX, "p2.png"));
+ff("-f", "lavfi", "-i", "color=c=black:s=640x360:r=8:d=1", "-vf", "drawbox=x=0:y=0:w=320:h=180:c=red:t=fill,drawbox=x=320:y=0:w=320:h=180:c=lime:t=fill,drawbox=x=0:y=180:w=320:h=180:c=blue:t=fill,drawbox=x=320:y=180:w=320:h=180:c=yellow:t=fill", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(FX, "quadrants.mp4"));
 writeFileSync(join(FX, "unreadable.mp3"), "Not an audio file");
 writeFileSync(join(FX, "subs.srt"), "1\n00:00:00,500 --> 00:00:02,000\nHello there\n\n2\n00:00:02,500 --> 00:00:03,500\nSecond line\n");
 
@@ -125,8 +126,17 @@ const CASES = [
   ["loop rejects unfinished times", "loop-video", ["a.mp4"], { by: "len", len: "1oops", vfmt: "same" }, (r) => must(/positive length/.test(r.error ?? ""), r.error)],
   ["loop can export a silent whole repeat", "loop-video", ["a.mp4"], { by: "times", times: 1, vsound: "drop", vfmt: "same" }, (r, p) => { must(!p[0].a, "sound removed"); near(p[0].dur, 4, 0.08, "one pass"); }],
   ["loop h264 into webm says why", "loop-video", ["a.mp4"], { vfmt: "webm" }, (r) => must(/can't hold/.test(r.error ?? ""), r.error)],
-  ["flip", "flip-video", ["a.mp4"], { dir: "h", vfmt: "same" }, (r, p) => must(p[0].v.w === 640, `${p[0].v.w}`)],
-  ["flip upside down", "flip-video", ["a.mp4"], { dir: "v", vfmt: "mp4" }, (r, p) => must(p[0].v.w === 640, `${p[0].v.w}`)],
+  ...[["h", [1, 0, 3, 2]], ["v", [2, 3, 0, 1]], ["both", [3, 2, 1, 0]]].map(([dir, layout]) => [`flip quadrants ${dir}`, "flip-video", ["quadrants.mp4"], { dir, vfmt: "mp4" }, (r, p) => {
+    must(p[0]?.v?.w === 640 && p[0]?.v?.h === 360, "flip must not change size");
+    const colours = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]];
+    const coords = [[160, 90], [480, 90], [160, 270], [480, 270]];
+    coords.forEach(([x, y], i) => {
+      const got = videoPixel(r, 0.5, x, y), want = colours[layout[i]];
+      must(got.every((v, channel) => Math.abs(v - want[channel]) < 32), `${dir} quadrant ${i + 1}: ${got}, expected ${want}`);
+    });
+    return { ok: true, slug: "flip-video", optionKeys: ["dir", "vfmt"], optionValues: { dir, vfmt: "mp4" },
+      detail: `decoded four quadrant colours in expected ${dir} order` };
+  }]),
   ["resize 9:16 fill", "resize-video", ["a.mp4"], { to: "1080x1920", fit: "cover", vfmt: "mp4" }, (r, p) => must(p[0].v.w === 1080 && p[0].v.h === 1920, `${p[0].v.w}x${p[0].v.h}`)],
   ["resize custom", "resize-video", ["a.mp4", "b.mov"], { to: "320x240", vfmt: "webm" }, (r, p) => { must(r.files.length === 2, "two files"); p.forEach((x) => must(x.v.w === 320 && x.v.h === 240, `${x.v.w}x${x.v.h}`)); }],
   ["resize bad size says why", "resize-video", ["a.mp4"], { to: "big" }, (r) => must(/1600x900/.test(r.error ?? ""), r.error)],
@@ -174,7 +184,8 @@ for (const engine of engines()) {
       if (r.stats) { check(r, []); return r.stats.slice(5, 9).map(([k, v]) => `${k}: ${v}`).join(" · "); }
       const probes = (r.files ?? []).filter((f) => !/gif$/.test(f.type)).map((f) => probe(Buffer.from(f.b64, "base64"), f.name));
       if (process.env.QA_DEBUG) console.log(name, r.error ?? r.note, (r.files ?? []).map((f) => f.size));
-      check(r, probes);
+      const semantic = check(r, probes);
+      if (semantic?.slug) return semantic;
       return r.error ? `says: ${r.error.slice(0, 90)}` : `${r.files.length} file(s) · ${probes.map((x) => `${x.fmt.split(",")[0]} ${x.v ? `${x.v.codec} ${x.v.w}x${x.v.h} ${x.v.frames}f` : ""}${x.a ? ` +${x.a.codec}` : ""} ${x.dur}s`).join(" | ")} · ${r.ms} ms`;
     });
   }

@@ -113,8 +113,18 @@ async function splitImage(page) {
   must((await dialog.innerText()).includes("1 / 3"), "lightbox position");
   await page.keyboard.press("ArrowRight");
   must((await dialog.innerText()).includes("2 / 3"), "arrow key didn't step");
-  await page.keyboard.press("Escape");
+  const firstControl = dialog.getByRole("checkbox");
+  const lastControl = dialog.locator("button").last();
+  await lastControl.focus();
+  await page.keyboard.press("Tab");
+  must(await firstControl.evaluate((el) => el === document.activeElement), "Tab escaped the lightbox");
+  await page.keyboard.press("Shift+Tab");
+  must(await lastControl.evaluate((el) => el === document.activeElement), "Shift+Tab did not wrap to the last control");
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await close.press("Space");
   await dialog.waitFor({ state: "detached", timeout: 5000 });
+  must(await preview.evaluate((el) => el === document.activeElement), "Space on Close did not restore focus to the originating tile");
+  must(/^1\D/.test(await count(page)), "Space on Close changed the result selection");
   // Naming template: the names shown are the names zipped; off again gives the tool's own.
   const own = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
   await page.getByRole("button", { name: "All", exact: true }).click();
@@ -271,6 +281,11 @@ async function compare(page) {
   await page.locator("[data-gallery-item]").first().locator("button").first().click();
   const dialog = page.getByRole("dialog");
   must(await dialog.locator("[data-compare=slider]").count() === 1, "slider view missing");
+  const slider = dialog.getByRole("slider");
+  const split = Number(await slider.inputValue());
+  await slider.press("ArrowRight");
+  must(Number(await slider.inputValue()) > split, "the lightbox took the comparison slider’s arrow key");
+  must((await dialog.innerText()).includes("1 / 2"), "adjusting the slider switched results");
   must(/\d+% (smaller|larger)/.test(await dialog.locator("[data-size-delta]").innerText()), "size change missing");
   await dialog.locator("[data-compare-mode=side]").click();
   must(await dialog.locator("[data-compare=side] img").count() === 2, "side by side needs two pictures");
@@ -340,11 +355,18 @@ async function rotateWhileReading(page) {
     must(angles.join(",") === "90,90,90", `wrong download pages or rotation: ${JSON.stringify(angles)}`);
     const pages = page.locator("[data-pdf-pages='3']");
     await pages.locator(":scope > button").click();
-    await pages.getByRole("button", { name: "Page 3", exact: true }).click();
+    const pageThree = pages.getByRole("button", { name: "Page 3", exact: true });
+    await pageThree.press("Enter");
     const viewer = page.getByRole("dialog");
     must((await viewer.innerText()).includes("3 / 3"), "page viewer position");
     await viewer.locator('[data-page-view] [data-pdf-thumb="ready"] img').waitFor();
-    return "blocked while reading · 3 downloaded 90° pages · page 3 drawn";
+    await viewer.locator("button:visible:not(:disabled)").last().focus();
+    await page.keyboard.press("Tab");
+    must(await viewer.evaluate((el) => el.contains(document.activeElement)), "Tab escaped PDF page preview");
+    await page.keyboard.press("Escape");
+    await viewer.waitFor({ state: "detached" });
+    must(await pageThree.evaluate((el) => el === document.activeElement), "PDF preview did not restore focus to page 3");
+    return "blocked while reading · 3 downloaded 90° pages · page 3 drawn · modal keyboard focus contained and restored";
   } finally { release(); }
 }
 
