@@ -265,7 +265,9 @@ export async function removeBlank(file: File, o: { level: string; inkPercent?: n
 export async function mix(files: File[], o: { reverse: boolean; reverseFirst?: boolean; step?: number; step2?: number }): Promise<Output[]> {
   const counts: number[] = [];
   for (const f of files) counts.push((await loadPdf(f, f.name)).getPageCount());
-  const steps = files.map((_, fi) => Math.max(1, Math.floor((fi === 1 ? o.step2 : o.step) ?? 1)));
+  // The named controls apply to precisely the first two files. PDFs later in
+  // the list still contribute one page per round.
+  const steps = files.map((_, fi) => Math.max(1, Math.floor((fi === 0 ? o.step : fi === 1 ? o.step2 : 1) ?? 1)));
   const back = (fi: number) => (fi === 0 ? !!o.reverseFirst : fi === 1 && o.reverse);
   const next = files.map(() => 0);
   const plan: { file: number; page: number; rotate: number }[] = [];
