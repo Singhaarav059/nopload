@@ -12,6 +12,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -300,6 +301,53 @@ async function compare(page) {
   return "slider, side by side, result · first-file preview · 3 PDF pages";
 }
 
+// The fast path used to allow export before the page plan existed. A slow
+// first worker load makes that deterministic, rather than depending on CI load.
+async function rotateWhileReading(page) {
+  let release;
+  let requested;
+  const hold = new Promise((resolve) => { release = resolve; });
+  const workerStarted = new Promise((resolve) => { requested = resolve; });
+  await page.route("**/pdf.worker.min.mjs", async (route) => {
+    requested();
+    await hold;
+    await route.continue();
+  });
+  try {
+    await page.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
+    await page.waitForFunction(() => {
+      const input = document.querySelector('main input[type="file"]');
+      return input && Object.keys(input).some((key) => key.startsWith("__reactProps"));
+    });
+    await page.locator('main input[type="file"]').first().setInputFiles({
+      name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()),
+    });
+    const run = page.locator("[data-sticky-action]").getByRole("button", { name: "Rotate PDF", exact: true });
+    await run.waitFor({ timeout: 30000 });
+    let timeout;
+    try {
+      await Promise.race([workerStarted, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("PDF worker request not seen")), 30000);
+      })]);
+    } finally { clearTimeout(timeout); }
+    must(await run.isDisabled(), "Rotate PDF can export before it knows which pages to keep");
+    must(await page.locator("#ws-plan-status").isVisible(), "reading state isn't visible");
+    release();
+
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), run.click()]);
+    const doc = await PDFDocument.load(readFileSync(await download.path()));
+    const angles = doc.getPages().map((p) => p.getRotation().angle);
+    must(angles.join(",") === "90,90,90", `wrong download pages or rotation: ${JSON.stringify(angles)}`);
+    const pages = page.locator("[data-pdf-pages='3']");
+    await pages.locator(":scope > button").click();
+    await pages.getByRole("button", { name: "Page 3", exact: true }).click();
+    const viewer = page.getByRole("dialog");
+    must((await viewer.innerText()).includes("3 / 3"), "page viewer position");
+    await viewer.locator('[data-page-view] [data-pdf-thumb="ready"] img').waitFor();
+    return "blocked while reading · 3 downloaded 90° pages · page 3 drawn";
+  } finally { release(); }
+}
+
 // Settings polish: one setting's Reset, undo and redo (buttons and Ctrl+Z), a saved
 // preset, the shortcut list; and Stop part-way through a batch keeps what's done.
 async function polish(page) {
@@ -396,6 +444,7 @@ const CASES = [
   ["tray phone", tray, { width: 360, height: 700 }],
   ["compare desktop", compare, { width: 1280, height: 900 }],
   ["compare phone", compare, { width: 360, height: 700 }],
+  ["rotate phone waits for page plan", rotateWhileReading, { width: 360, height: 700 }],
   ["polish desktop", polish, { width: 1280, height: 900 }],
   ["polish phone", polish, { width: 360, height: 700 }],
   ["video-frames desktop", videoFrames, { width: 1280, height: 900 }],
@@ -406,7 +455,7 @@ for (const engine of engines()) {
   const browser = await launch(engine);
   for (const [name, fn, viewport] of CASES.filter(([n]) => !only || only.test(n))) {
     await R.test(engine, name, async () => {
-      const ctx = await browser.newContext({ viewport, ...(viewport.width < 500 ? { isMobile: engine !== "firefox", hasTouch: true } : {}) });
+      const ctx = await browser.newContext({ viewport, ...(fn === rotateWhileReading ? { serviceWorkers: "block" } : {}), ...(viewport.width < 500 ? { isMobile: engine !== "firefox", hasTouch: true } : {}) });
       const errors = [];
       ctx.on("page", (tab) => tab.on("pageerror", (e) => errors.push(e.message.slice(0, 160))));
       const page = await ctx.newPage();

@@ -160,6 +160,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [pages, setPages] = useState<PageItem[]>([]);
   // The pages as the files list them, for the board's Reset.
   const [original, setOriginal] = useState<PageItem[]>([]);
+  // A new intake can briefly render beside the old plan. Never export until
+  // the plan was built for this exact file list, including any just-added files.
+  const [plannedItems, setPlannedItems] = useState<Item[] | null>(null);
+  const pagePlanReady = tool.mode !== "pages" || plannedItems === items;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [url, setUrl] = useState("");
   const [caps, setCaps] = useState<Caps | null>(null);
@@ -406,6 +410,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         const byKey = new Map([...prev, ...kept].map((p) => [p.key, p]));
         return [...order.map((k) => byKey.get(k)!), ...fresh];
       });
+      setPlannedItems(items);
     })();
     return () => {
       live = false;
@@ -420,6 +425,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     setSavedReview(null);
     setSavedNames(null);
     setPages([]);
+    setPlannedItems(null);
     setSelected(new Set());
     setOutputs([]);
     setError(null);
@@ -581,6 +587,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }, [resumed]);
 
   const start = () => {
+    if (!pagePlanReady) return;
     const problem = validate();
     if (problem) {
       setError({ text: problem });
@@ -952,9 +959,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <span aria-hidden className="tk-grab-bar" />{t("ws.options")}<span aria-hidden className="tk-grab-chev" />
           </button>
         )}
+        {!pagePlanReady && <p id="ws-plan-status" role="status" className="mb-2 text-sm text-muted">{t("listen.loading")}</p>}
         {/* becomes the progress bar while it works, then Download (Processing.tsx, Results.tsx) */}
         <ViewTransition name="ws-act" share="m-morph" default="none">
-          <button className="btn btn-primary btn-lg w-full" onClick={start}>
+          <button className="btn btn-primary btn-lg w-full" disabled={!pagePlanReady} aria-describedby={!pagePlanReady ? "ws-plan-status" : undefined} onClick={start}>
             {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
           </button>
         </ViewTransition>
