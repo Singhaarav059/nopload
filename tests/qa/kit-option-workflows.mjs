@@ -220,7 +220,15 @@ try {
             const nav = await page.goto(base + "/en/" + slug, { waitUntil: "domcontentloaded", timeout: 45000 });
             assert.equal(nav.status(), 200);
             const ws = page.locator('[data-kit-tool="' + slug + '"]').first();
+            // The exported markup is visible before React attaches change/click
+            // handlers. Wait for a real workspace control before acting on it.
             await ws.waitFor();
+            await page.waitForFunction((slug) => {
+              const root = document.querySelector('[data-kit-tool="' + slug + '"]');
+              return [...(root?.querySelectorAll("input,select,textarea,button") ?? [])].some(
+                (el) => Object.keys(el).some((key) => key.startsWith("__reactProps")),
+              );
+            }, slug);
             // Keep untouched settings for each witness, while reusing browser caches.
             // Each field change uses the real control and triggers the production tool.
             if (width < 768) {
@@ -239,8 +247,12 @@ try {
             }
             if (mismatch) throw mismatch;
             if (expected.download) {
-              if (width < 768) await ws.locator("button.tk-grab").click();
+              if (width < 768) {
+                await ws.locator("button.tk-grab").click();
+                await ws.locator('aside[data-sheet="shut"]').waitFor();
+              }
               const downloadButton = output.getByRole("button", { name: "Save", exact: true }).last();
+              await downloadButton.scrollIntoViewIfNeeded();
               const [download] = await Promise.all([page.waitForEvent("download", { timeout: 12000 }), downloadButton.click()]);
               assert.equal(download.suggestedFilename(), expected.download.name);
               assert.equal(readFileSync(await download.path(), "utf8").replace(/\r\n/g, "\n"), expected.download.body);
