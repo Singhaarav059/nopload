@@ -685,6 +685,10 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
      A result arriving mid-tap must not push the Settings handle down. */
   .kw[data-live-settings] > .kw-main { display: contents !important; }
   .kw[data-live-settings] > .kw-main > * { order: 3; }
+  /* Keep live text inputs and format controls first, but never let the
+     preview or transient status insert itself above a pressed handle. */
+  .kw[data-live-text-settings] > .kw-main { display: contents !important; }
+  .kw[data-live-text-settings] > .kw-main > :is(.kw-out, [data-kit-progress], [data-machine-slot]) { order: 3; }
   .kw-panel[data-sheet="shut"] > :not(.tk-grab, .kw-go-row) { display: none !important; }
   .kw-panel[data-sheet="open"] { display: flex; flex-direction: column; max-height: 72dvh; overflow: clip; }
   .kw-panel[data-sheet="open"] > .kw-panel-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }

@@ -672,21 +672,26 @@ function wantSize(W: number, H: number, o: Vals): [number, number, boolean] {
 function resizeTo(img: Src, o: Vals, size?: [number, number, boolean]): Cv {
   const W = img.width, H = img.height, method = (o.method as Method) || "smooth", m = Math.max(0, Math.round(num(o.mult, 0)));
   const snap = (v: number) => Math.max(1, m > 1 ? Math.max(m, Math.round(v / m) * m) : Math.round(v));
-  const want = size ?? wantSize(W, H, o), fits = want[2];
-  let [w, h] = want;
-  if ((o.noUp && (w > W || h > H)) || (o.noDown && (w < W || h < H))) return draw(img);
-  const shrink = w < W && h < H;
-  const finish = (c: Cv) => (o.sharp && shrink ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], 0.25) : c);
-  if (fits && o.fit !== "stretch") {
-    w = snap(w); h = snap(h);
-    if (o.fit === "contain") { const s = Math.min(w / W, h / H); return finish(resizeWith(img, snap(W * s), snap(H * s), method)); }
+  const [targetW, targetH, fits] = size ?? wantSize(W, H, o);
+  const w = snap(targetW), h = snap(targetH);
+  let actualW = w, actualH = h;
+  const scaleToFit = fits && o.fit !== "stretch";
+  if (scaleToFit) {
     const s = o.fit === "cover" ? Math.max(w / W, h / H) : Math.min(w / W, h / H);
-    const big = resizeWith(img, W * s, H * s, method), c = canvas(w, h), g = ctx(c);
-    if (o.fit === "pad") { g.fillStyle = String(o.padc); g.fillRect(0, 0, w, h); }
-    g.drawImage(big, Math.round((w - big.width) / 2), Math.round((h - big.height) / 2));
-    return finish(c);
+    const round = o.fit === "contain" ? snap : (n: number) => Math.max(1, Math.round(n));
+    actualW = round(W * s); actualH = round(H * s);
   }
-  return finish(resizeWith(img, snap(w), snap(h), method));
+  // Fit can crop or pad the destination without scaling up on both axes.
+  // Judge the image pixels after calculating fit and rounding, not the box.
+  if ((o.noUp && (actualW > W || actualH > H)) || (o.noDown && (actualW < W || actualH < H))) return draw(img);
+  const shrink = actualW < W && actualH < H;
+  const finish = (c: Cv) => (o.sharp && shrink ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], 0.25) : c);
+  const resized = resizeWith(img, actualW, actualH, method);
+  if (!scaleToFit || o.fit === "contain") return finish(resized);
+  const c = canvas(w, h), g = ctx(c);
+  if (o.fit === "pad") { g.fillStyle = String(o.padc); g.fillRect(0, 0, w, h); }
+  g.drawImage(resized, Math.round((w - resized.width) / 2), Math.round((h - resized.height) / 2));
+  return finish(c);
 }
 
 const RATIOS: [string, string][] = [["free", "Free (use the numbers)"], ["1:1", "Square 1:1"], ["4:5", "Portrait 4:5"], ["3:4", "3:4"], ["2:3", "2:3"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["4:3", "4:3"], ["3:2", "3:2"], ["21:9", "Ultrawide 21:9"]];

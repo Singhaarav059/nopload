@@ -171,7 +171,7 @@ async function atStage(label, run) {
   catch (error) { throw new Error(label + ": " + String(error?.message ?? error).split("\n")[0], { cause: error }); }
 }
 
-async function setPhoneSettings(page, ws, slug, open) {
+async function setPhoneSettings(page, ws, slug, open, initialResultRace = false) {
   const handle = ws.locator("button.tk-grab");
   await atStage("Settings handler did not hydrate", () => page.waitForFunction((slug) => {
     const root = document.querySelector('[data-kit-tool="' + slug + '"]');
@@ -182,7 +182,23 @@ async function setPhoneSettings(page, ws, slug, open) {
   }, slug));
   const wanted = open ? "true" : "false";
   if (await handle.getAttribute("aria-expanded") !== wanted) {
-    await atStage("Settings button pointer click failed", () => handle.click());
+    if (initialResultRace) {
+      // Hold the existing initial live debounce, then let the real result
+      // render between trusted pointerdown and pointerup on Settings.
+      await handle.click({ trial: true });
+      const { x, y, width, height } = await handle.boundingBox();
+      const point = { x: x + width / 2, y: y + height / 2 };
+      await page.mouse.move(point.x, point.y);
+      await page.mouse.down();
+      try {
+        await page.evaluate(() => window.__releaseKitLiveResult());
+        await ws.locator(".kw-out textarea[readonly]").first().waitFor();
+        assert(await handle.evaluate((button, p) => button.contains(document.elementFromPoint(p.x, p.y)), point),
+          "initial live result displaced Settings while pressed");
+      } finally { await page.mouse.up(); }
+    } else {
+      await atStage("Settings button pointer click failed", () => handle.click());
+    }
   }
   const state = open ? "open" : "shut";
   try {
@@ -246,19 +262,41 @@ try {
         try {
           const page = await ctx.newPage();
           page.setDefaultTimeout(12000);
+          if (engine === "webkit" && width < 768) await page.addInitScript(() => {
+            if (!new URL(location.href).searchParams.has("qa-live-settings")) return;
+            const native = window.setTimeout;
+            let pending = new Set();
+            window.setTimeout = function (fn, delay, ...args) {
+              if (!pending || delay !== 120 || typeof fn !== "function") return native.call(this, fn, delay, ...args);
+              const id = native.call(this, () => {}, 0);
+              pending.add({ id, call: () => fn(...args) });
+              return id;
+            };
+            const clear = window.clearTimeout;
+            window.clearTimeout = function (id) {
+              for (const item of pending ?? []) if (item.id === id) pending.delete(item);
+              return clear.call(this, id);
+            };
+            window.__releaseKitLiveResult = () => {
+              const jobs = pending;
+              pending = null;
+              for (const job of jobs ?? []) job.call();
+            };
+          });
           const errors = [];
           page.on("pageerror", (e) => errors.push(e.message));
           for (const { slug, name, actions, expected } of active) await R.test(engine, width + ": " + slug + " " + name, async () => {
             errors.length = 0;
             // Keep the browser cache, but do not leak a prior witness’s settings.
             await page.evaluate(() => { try { localStorage.clear(); } catch {} });
-            const nav = await page.goto(base + "/en/" + slug, { waitUntil: "domcontentloaded", timeout: 45000 });
+            const initialResultRace = engine === "webkit" && width < 768 && slug === "find-replace" && name.startsWith("named groups");
+            const nav = await page.goto(base + "/en/" + slug + (initialResultRace ? "?qa-live-settings" : ""), { waitUntil: "domcontentloaded", timeout: 45000 });
             assert.equal(nav.status(), 200);
             const ws = page.locator('[data-kit-tool="' + slug + '"]').first();
             // The exported markup is visible before React attaches change/click
             // handlers. Wait for a real workspace control before acting on it.
             await atStage("Workspace did not become visible", () => ws.waitFor());
-            if (width < 768) await setPhoneSettings(page, ws, slug, true);
+            if (width < 768) await setPhoneSettings(page, ws, slug, true, initialResultRace);
             else await atStage("Workspace controls did not hydrate", () => page.waitForFunction((slug) => {
               const root = document.querySelector('[data-kit-tool="' + slug + '"]');
               return [...(root?.querySelectorAll("input,select,textarea,button") ?? [])].some(

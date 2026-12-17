@@ -40,3 +40,32 @@ test("huge indentation expansion stops with an actionable error while compact ou
   assert.throws(() => f(json, { indent: 4 }), { name: "RangeError", message: /less indentation or minify/ });
   assert.equal(f("[[0]]", { indent: 4 }), "[\n    [\n        0\n    ]\n]");
 });
+
+const collate = (order, nested, arrays) => {
+  const collator = new Intl.Collator(undefined, { numeric: order === "natural" });
+  return { compare: (a, b) => (order === "desc" ? -1 : 1) * collator.compare(a, b), nested, arrays };
+};
+const sortingInput = '{"item2":{"b":-0,"a":1E+400},"item10":[9007199254740995,9007199254740993],"dupe":7,"\\u0064upe":8,"mixed":[{"item2":2,"item10":10},"item2","item10"]}';
+test("JSON Sort Keys ascending, descending and natural preserve exact tokens and duplicate order", () => {
+  assert.equal(f(sortingInput, { organize: collate("asc", true, false) }), '{"dupe":7,"\\u0064upe":8,"item10":[9007199254740995,9007199254740993],"item2":{"a":1E+400,"b":-0},"mixed":[{"item10":10,"item2":2},"item2","item10"]}');
+  assert.equal(f(sortingInput, { organize: collate("desc", true, false) }), '{"mixed":[{"item2":2,"item10":10},"item2","item10"],"item2":{"b":-0,"a":1E+400},"item10":[9007199254740995,9007199254740993],"dupe":7,"\\u0064upe":8}');
+  assert.equal(f(sortingInput, { organize: collate("natural", true, true) }), '{"dupe":7,"\\u0064upe":8,"item2":{"a":1E+400,"b":-0},"item10":[9007199254740993,9007199254740995],"mixed":[{"item2":2,"item10":10},"item2","item10"]}');
+});
+test("shallow mode keeps nested objects untouched, but can sort an immediate or root plain array", () => {
+  assert.equal(f(sortingInput, { organize: collate("asc", false, true) }), '{"dupe":7,"\\u0064upe":8,"item10":[9007199254740993,9007199254740995],"item2":{"b":-0,"a":1E+400},"mixed":[{"item2":2,"item10":10},"item2","item10"]}');
+  assert.equal(f('[{"z":1,"a":2},["item2","item10"]]', { organize: collate("asc", false, true) }), '[{"z":1,"a":2},["item2","item10"]]');
+  assert.equal(f('["item2","item10","\\u0061",1e400,-0]', { organize: collate("asc", false, true) }), '[-0,1e400,"\\u0061","item10","item2"]');
+});
+test("textual numeric keys follow requested order instead of JS integer-key enumeration", () => {
+  assert.equal(f('{"2":0,"10":0}', { organize: collate("asc", false, false), indent: 2 }), '{\n  "10": 0,\n  "2": 0\n}');
+  assert.equal(f('{"2":0,"10":0}', { organize: collate("natural", false, false), indent: "\t" }), '{\n\t"2": 0,\n\t"10": 0\n}');
+  assert.equal(f('{"2":0,"10":0}', { organize: collate("desc", false, false), indent: 4 }), '{\n    "2": 0,\n    "10": 0\n}');
+});
+
+test("opt-in plain arrays collate numeric spellings as text, rather than String(parsedValue)", () => {
+  const input = "[1e2,100,0,-0]";
+  assert.equal(f(input, { organize: collate("asc", true, true) }), "[-0,0,100,1e2]");
+  assert.equal(f(input, { organize: collate("desc", true, true) }), "[1e2,100,0,-0]");
+  assert.equal(f(input, { organize: collate("natural", true, true) }), "[-0,0,1e2,100]");
+  assert.equal(f(input, { organize: collate("asc", true, false) }), input);
+});
