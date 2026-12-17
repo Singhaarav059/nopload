@@ -5,7 +5,32 @@ type Scalar = { token: string };
 type Entry = { key: string; rawKey: string; node: Node };
 type Node = Scalar | { array: Node[] } | { entries: Entry[] };
 
-export type JsonPrintOptions = { indent?: string | number; sort?: boolean; dropNulls?: boolean; ascii?: boolean };
+type JsonSortOptions = { compare: (a: string, b: string) => number; nested: boolean; arrays: boolean };
+export type JsonPrintOptions = { indent?: string | number; sort?: boolean; dropNulls?: boolean; ascii?: boolean; organize?: JsonSortOptions };
+
+function sortJsonNodes(root: Node, { compare, nested, arrays }: JsonSortOptions) {
+  const work = [root];
+  const plainText = ({ token }: Scalar) => token.startsWith('"') ? JSON.parse(token) as string : token;
+  while (work.length) {
+    const node = work.pop()!;
+    if ("entries" in node) {
+      if (nested || node === root) {
+        // The stable sort preserves the effective last occurrence for duplicate keys.
+        node.entries.sort((a, b) => compare(a.key, b.key));
+        for (const entry of node.entries) work.push(entry.node);
+      }
+    } else if ("array" in node) {
+      // Only arrays entirely made of plain values are sorted. Decode strings
+      // for collation, but compare numbers by their exact source spelling.
+      if (arrays && node.array.every((child): child is Scalar => "token" in child)) {
+        node.array = node.array.map((child) => ({ child, text: plainText(child) }))
+          .sort((a, b) => compare(a.text, b.text)).map(({ child }) => child);
+      } else if (nested) {
+        for (const child of node.array) work.push(child);
+      }
+    }
+  }
+}
 
 export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): string {
   JSON.parse(source);
@@ -40,6 +65,7 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
       if (!("token" in child)) pending.push(child);
     }
   }
+  if (o.organize) sortJsonNodes(root, o.organize);
   const step = typeof o.indent === "string" ? o.indent.slice(0, 10) : " ".repeat(Math.max(0, Math.min(10, Math.floor(o.indent ?? 0) || 0)));
   const isNull = (node: Node) => "token" in node && node.token === "null";
   const sortedEntries = (source: Entry[]) => {
