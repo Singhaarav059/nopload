@@ -2992,6 +2992,7 @@
    "Pick a part inside the recording (it lasts {len}).",
    "mono",
    "stereo",
+   "This browser can't play that video. MP4 (H.264) and WebM work everywhere.",
    "Enter a valid start time, such as 12.5 or 0:12.5.",
    "Enter a valid end time, such as 12.5 or 0:12.5.",
    "The end must come after the start.",

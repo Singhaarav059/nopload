@@ -113,6 +113,7 @@ jobs:
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/image-resize-fit.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/video-frame-content.mjs --browsers ${{ matrix.engine }} || result=1
           node --test tests/json-format.mjs || result=1
           node tests/qa/json-format.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/json-sort-keys.mjs --browsers ${{ matrix.engine }} || result=1
@@ -135,6 +136,7 @@ jobs:
             tests/qa/.results/screen-recording.json
             tests/qa/.results/rounded-corners.json
             tests/qa/.results/image-resize-fit.json
+            tests/qa/.results/video-frame-content.json
             tests/qa/.results/json-format.json
             tests/qa/.results/json-sort-keys.json
             tests/qa/.results/photo-perspective.json
