@@ -100,12 +100,18 @@ try {
             const page = await context.newPage();
             await syntheticDevices(page);
             await page.goto(base + "/en/screen-recorder");
-            const supported = await page.evaluate(() => !!navigator.mediaDevices && !!window.AudioContext &&
-              !!HTMLCanvasElement.prototype.captureStream && typeof MediaRecorder !== "undefined" &&
-              ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].some((mime) => MediaRecorder.isTypeSupported(mime)));
-            const report = { slug: "screen-recorder", optionKeys: ["quality", "sysAudio", "withMic"], optionValues: { quality: "480", sysAudio: system, withMic: mic }};
-            if (!supported && engine === "webkit") return { ...report, ok: "skip", scope: "engine-limitation", detail: "headless WebKit lacks a required canvas/audio/recording API" };
-            must(supported, "headless browser lacks the synthetic recording APIs");
+            const missing = await page.evaluate(() => {
+              const missingApis = [];
+              if (!navigator.mediaDevices) missingApis.push("mediaDevices");
+              if (!window.AudioContext) missingApis.push("AudioContext");
+              if (!HTMLCanvasElement.prototype.captureStream) missingApis.push("canvas.captureStream");
+              if (typeof MediaRecorder === "undefined") missingApis.push("MediaRecorder");
+              else if (!["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].some((mime) => MediaRecorder.isTypeSupported(mime))) missingApis.push("a supported WebM/MP4 recording format");
+              return missingApis;
+            });
+            const report = { viewport: viewport.width < 500 ? "phone" : "desktop", slug: "screen-recorder", optionKeys: ["quality", "sysAudio", "withMic"], optionValues: { quality: "480", sysAudio: system, withMic: mic }};
+            if (missing.length && engine === "webkit") return { ...report, ok: "skip", scope: "engine-limitation", detail: "headless WebKit lacks " + missing.join(", ") };
+            must(!missing.length, "headless browser lacks " + missing.join(", "));
             const app = page.locator('[data-kit-tool="screen-recorder"]'), start = app.getByRole("button", { name: "Start recording", exact: true });
             await start.waitFor();
             await page.waitForFunction(() => {

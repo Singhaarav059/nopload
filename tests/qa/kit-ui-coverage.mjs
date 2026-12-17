@@ -68,15 +68,23 @@ if (reportPath) {
     throw new Error("Option plan and tested Kit registry do not match");
   }
   // Do not inherit another browser’s evidence or infer tool coverage from test labels.
-  const suites = ["kit-option-workflows.json", "mirror-image.json", "image-constraints.json", "image-constraints-only.json", "video-only.json", "photo-perspective.json", "audio-ranges.json"];
+  const suites = ["kit-option-workflows.json", "mirror-image.json", "image-constraints.json", "image-constraints-only.json", "video-only.json", "photo-perspective.json", "audio-ranges.json", "screen-recording.json"];
   if (engine === "chromium") suites.push("kit-option-oracles.json");
   const focused = suites.flatMap((suite) => existsSync(join(dir, step, suite)) ? read(step, suite) : []);
   const cases = new Map();
+  const limitations = new Map();
   for (const row of focused) {
     if (row.browser !== engine) throw new Error("Wrong engine in focused option results");
     // Untagged historic harnesses are desktop; never infer phone from a title.
-    if (row.ok !== true || !row.slug || (row.viewport ?? "desktop") !== viewport) continue;
+    if (!row.slug || (row.viewport ?? "desktop") !== viewport) continue;
+    if (row.ok !== true && !(row.ok === "skip" && row.scope === "engine-limitation")) continue;
     if (!bySlug.has(row.slug)) throw new Error("Unknown tool in focused option result: " + row.slug);
+    if (row.ok === "skip") {
+      const prior = limitations.get(row.slug) ?? [];
+      prior.push({ test: row.test, detail: row.detail });
+      limitations.set(row.slug, prior);
+      continue;
+    }
     const prior = cases.get(row.slug) ?? [];
     prior.push({ test: row.test, optionKeys: row.optionKeys ?? [], ...(row.optionValues ? { optionValues: row.optionValues } : {}) });
     cases.set(row.slug, prior);
@@ -89,6 +97,7 @@ if (reportPath) {
       declaredFields: tool.fields.length,
       plannedWitnesses: reachable.reduce((sum, field) => sum + field.witnesses.length, 0),
       focusedPasses: cases.get(slug) ?? [],
+      ...(limitations.has(slug) ? { focusedLimitations: limitations.get(slug) } : {}),
     };
   });
   writeFileSync(reportPath, JSON.stringify({
