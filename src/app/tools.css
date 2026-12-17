@@ -497,6 +497,13 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 /* The workspace box around a full editor fills its column, so the editor's width never follows
    what's in it (a long toolbar, a wide page). */
 .kw-slot > :has(> .ed){ width: 100%; min-width: 0; }
+/* The standalone editor lives in the tactile flex column, not .kw-slot.
+   On a phone its centered child must take the column's width instead of the
+   editor's intrinsic width, or the header can be clipped even when the
+   document reports no horizontal overflow. Keep the desktop sizing. */
+@media (max-width: 767px) {
+  .tk-bare .tk-work > :has(> .ed) { width: 100%; min-width: 0; }
+}
 /* (inline-size containment: however long the row, it never widens the column around the editor.) */
 .ed-bar { flex: none; position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; contain: inline-size; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .ed-bar-row { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; }
