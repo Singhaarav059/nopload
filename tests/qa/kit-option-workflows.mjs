@@ -166,6 +166,35 @@ assert(active.length, "No option cases matched");
 const R = recorder("kit-option-workflows");
 const server = await ensureServer();
 
+async function atStage(label, run) {
+  try { return await run(); }
+  catch (error) { throw new Error(label + ": " + String(error?.message ?? error).split("\n")[0], { cause: error }); }
+}
+
+async function setPhoneSettings(page, ws, slug, open) {
+  const handle = ws.locator("button.tk-grab");
+  await atStage("Settings handler did not hydrate", () => page.waitForFunction((slug) => {
+    const root = document.querySelector('[data-kit-tool="' + slug + '"]');
+    const button = root?.querySelector("button.tk-grab");
+    if (!button) return false;
+    const props = Object.keys(button).find((key) => key.startsWith("__reactProps"));
+    return props && typeof button[props]?.onClick === "function";
+  }, slug));
+  const wanted = open ? "true" : "false";
+  if (await handle.getAttribute("aria-expanded") !== wanted) {
+    await atStage("Settings button pointer click failed", () => handle.click());
+  }
+  const state = open ? "open" : "shut";
+  try {
+    await ws.locator('aside[data-sheet="' + state + '"]').waitFor();
+    assert.equal(await handle.getAttribute("aria-expanded"), wanted);
+  } catch (error) {
+    const aria = await handle.getAttribute("aria-expanded", { timeout: 1000 }).catch(() => null);
+    const sheet = await ws.locator("aside.kw-panel").getAttribute("data-sheet", { timeout: 1000 }).catch(() => null);
+    throw new Error("Settings did not reach " + state + " (aria-expanded=" + aria + ", data-sheet=" + sheet + "): " + String(error?.message ?? error).split("\n")[0], { cause: error });
+  }
+}
+
 async function apply(ws, [kind, key, value]) {
   let control;
   if (kind === "text") control = ws.locator('textarea[id^="area-"]').first();
@@ -228,20 +257,15 @@ try {
             const ws = page.locator('[data-kit-tool="' + slug + '"]').first();
             // The exported markup is visible before React attaches change/click
             // handlers. Wait for a real workspace control before acting on it.
-            await ws.waitFor();
-            await page.waitForFunction((slug) => {
+            await atStage("Workspace did not become visible", () => ws.waitFor());
+            if (width < 768) await setPhoneSettings(page, ws, slug, true);
+            else await atStage("Workspace controls did not hydrate", () => page.waitForFunction((slug) => {
               const root = document.querySelector('[data-kit-tool="' + slug + '"]');
               return [...(root?.querySelectorAll("input,select,textarea,button") ?? [])].some(
                 (el) => Object.keys(el).some((key) => key.startsWith("__reactProps")),
               );
-            }, slug);
-            // Keep untouched settings for each witness, while reusing browser caches.
+            }, slug));
             // Each field change uses the real control and triggers the production tool.
-            if (width < 768) {
-              const handle = ws.locator("button.tk-grab");
-              if (await handle.getAttribute("aria-expanded") !== "true") await handle.click();
-              await ws.locator('aside[data-sheet="open"]').waitFor();
-            }
             for (const action of actions) await apply(ws, action);
             const generate = ws.locator("[data-kit-run]");
             if (await generate.count()) await generate.click();
@@ -253,10 +277,7 @@ try {
             }
             if (mismatch) throw mismatch;
             if (expected.download) {
-              if (width < 768) {
-                await ws.locator("button.tk-grab").click();
-                await ws.locator('aside[data-sheet="shut"]').waitFor();
-              }
+              if (width < 768) await setPhoneSettings(page, ws, slug, false);
               const downloadButton = output.getByRole("button", { name: "Save", exact: true }).last();
               await downloadButton.scrollIntoViewIfNeeded();
               const [download] = await Promise.all([page.waitForEvent("download", { timeout: 12000 }), downloadButton.click()]);
