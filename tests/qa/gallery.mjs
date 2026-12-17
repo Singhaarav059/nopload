@@ -456,7 +456,89 @@ async function csvSplitPhone(page) {
   return "three ordered CSV files downloaded with the phone settings open";
 }
 
+// A live calculator paints a default result asynchronously. A user who
+// presses Settings while that happens must not end up releasing over the result.
+async function workingDaysPhoneSettings(page) {
+  await page.addInitScript(() => {
+    if (!location.pathname.endsWith("/working-days")) return;
+    const timeout = window.setTimeout.bind(window);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let open = false;
+    window.__allowWorkingDaysResult = () => { open = true; release(); };
+    window.setTimeout = (fn, delay, ...args) => !open && delay === 120 && typeof fn === "function"
+      ? timeout(() => void held.then(() => fn(...args)), delay)
+      : timeout(fn, delay, ...args);
+  });
+  await page.goto(base + "/en/working-days", { waitUntil: "domcontentloaded" });
+  const tool = page.locator('[data-kit-tool="working-days"]');
+  const handle = tool.locator("button.tk-grab");
+  const outcome = tool.locator("section.kw-out dl");
+  await handle.waitFor();
+  await page.waitForFunction(() => {
+    const b = document.querySelector('[data-kit-tool="working-days"] button.tk-grab');
+    const key = b && Object.keys(b).find((p) => p.startsWith("__reactProps"));
+    return key && typeof b[key]?.onClick === "function";
+  });
+  must(await outcome.count() === 0, "default result was not held");
+  const before = await handle.boundingBox();
+  must(before, "settings handle has no box before the result");
+  await page.evaluate(() => window.__allowWorkingDaysResult());
+  await outcome.waitFor();
+  const after = await handle.boundingBox();
+  const center = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  // Test the actual target coordinates before triggering any input. The old
+  // layout displaced this button by ~190px, redirecting an in-flight click.
+  must(after && Math.abs(after.y - before.y) < 2, "live output moved the Settings handle: " + before.y + " → " + after?.y);
+  must(after && center.x >= after.x && center.x < after.x + after.width, "live output moved the Settings handle horizontally");
+  // Route reveal animations can postpone hit testing even after hydration.
+  // Let the resulting control become actionable, then click the original point.
+  await handle.click({ trial: true });
+  const originHit = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest("button.tk-grab"), center);
+  must(originHit, "the original Settings point does not hit the control");
+  await page.mouse.click(center.x, center.y);
+  const state = async (open) => {
+    await tool.locator(open ? 'aside[data-sheet="open"]' : 'aside[data-sheet="shut"]').waitFor();
+    must(await handle.getAttribute("aria-expanded") === String(open), "settings ARIA state disagreed with the sheet");
+  };
+  await state(true);
+  await handle.tap();
+  await state(false);
+  await handle.tap();
+  await state(true);
+  await handle.press("Enter");
+  await state(false);
+  await handle.press("Space");
+  await state(true);
+  await tool.locator("#opt-a").fill("2026-12-14");
+  await tool.locator("#opt-b").fill("2026-12-21");
+  await tool.getByRole("checkbox", { name: "Saturday is a working day" }).check();
+  await page.waitForFunction(() => {
+    const stats = document.querySelector('[data-kit-tool="working-days"] .kw-out dl');
+    const days = [...(stats?.querySelectorAll("dt") ?? [])].find((el) => el.textContent === "Working days");
+    return days?.nextElementSibling?.textContent === "7";
+  });
+  const panel = await tool.locator("aside.kw-panel").boundingBox();
+  const result = await outcome.boundingBox();
+  must(panel && result && result.y >= panel.y + panel.height, "mobile result overlaps settings");
+  return "settings stay put across delayed output · pointer, touch and keyboard · 7 working days";
+}
+
+async function workingDaysDesktopSettings(page) {
+  await page.goto(base + "/en/working-days", { waitUntil: "domcontentloaded" });
+  const tool = page.locator('[data-kit-tool="working-days"]');
+  const preview = tool.locator("section.kw-out dl");
+  await preview.waitFor();
+  const panel = await tool.locator("aside.kw-panel").boundingBox();
+  const result = await preview.boundingBox();
+  must(panel && result && panel.x >= result.x + result.width, "desktop settings no longer sit beside the result");
+  must(await tool.locator("#opt-a").isVisible(), "desktop fields are not visible");
+  return "desktop settings stay visible beside the result";
+}
+
 const CASES = [
+  ["Working Days phone settings stay put as results render", workingDaysPhoneSettings, { width: 390, height: 850 }],
+  ["Working Days desktop settings stay beside results", workingDaysDesktopSettings, { width: 1280, height: 850 }],
   ["CSV split phone download with settings open", csvSplitPhone, { width: 390, height: 844 }],
   ["split-image desktop", splitImage, { width: 1280, height: 900 }],
   ["split-image phone", splitImage, { width: 360, height: 700 }],

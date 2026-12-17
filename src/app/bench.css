@@ -680,6 +680,11 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   /* Once files are ready, settings stay open in the page rather than sitting
      on top of the gallery and intercepting its download controls. */
   .kw:has(.kw-out [data-result-gallery]) .kw-panel[data-sheet] { position: relative; bottom: auto; z-index: auto; }
+  /* Live calculators have no input area above the controls. Restore the
+     settings-before-result order that the home workspace flex rule overrides.
+     A result arriving mid-tap must not push the Settings handle down. */
+  .kw[data-live-settings] > .kw-main { display: contents !important; }
+  .kw[data-live-settings] > .kw-main > * { order: 3; }
   .kw-panel[data-sheet="shut"] > :not(.tk-grab, .kw-go-row) { display: none !important; }
   .kw-panel[data-sheet="open"] { display: flex; flex-direction: column; max-height: 72dvh; overflow: clip; }
   .kw-panel[data-sheet="open"] > .kw-panel-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
