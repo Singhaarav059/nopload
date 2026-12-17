@@ -1,6 +1,6 @@
 // Every kit tool page of the static build, through its real UI.
 //
-//   node tests/qa/kit-ui.mjs [--browsers chromium,webkit] [--only <slug regex>] [--shard <index>/<count>]
+//   node tests/qa/kit-ui.mjs [--browsers chromium,webkit] [--viewport desktop|phone] [--only <slug regex>] [--shard <index>/<count>]
 //
 // Opens /en/<slug>, waits for hydration, gives file tools their default
 // fixture through the file input, presses Run/Generate where the tool has
@@ -8,7 +8,9 @@
 // title, a result (or the exact expected validation message) appears, no uncaught page
 // errors, no console errors, no CSP violations and no request leaves the
 // origin. Custom screens are only checked for rendering here (kit-custom.mjs
-// drives them). Results: tests/qa/.results/kit-ui-<browser>.json.
+// drives them). This is default-workflow evidence, not exhaustive option or
+// output-equivalence verification. Phone uses a 360 × 700 touch context and
+// separate kit-ui-phone[-<shard>]-coverage.json evidence; it doesn't replace desktop.
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -46,6 +48,9 @@ const strict = process.argv.includes("--strict");
 const recycle = Number(arg("recycle", "25"));
 if (!Number.isSafeInteger(recycle) || recycle < 1) throw new Error("Use a positive --recycle count.");
 const only = arg("only") ? new RegExp(arg("only")) : null;
+const viewport = arg("viewport", "desktop");
+if (!["desktop", "phone"].includes(viewport)) throw new Error("Use --viewport desktop or phone.");
+const phone = viewport === "phone";
 const shard = arg("shard", "1/1");
 const [part, total] = shard.split("/").map(Number);
 if (!/^\d+\/\d+$/.test(shard) || part < 1 || total < 1 || part > total || total > 64) throw new Error("Use --shard <index>/<count>, starting at 1");
@@ -53,7 +58,8 @@ await makeFixtures();
 const server = await ensureServer();
 const KIT = await kitForNode();
 const MAIN = new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([a-z0-9-]+)"/g)].map((m) => m[1]));
-const name = total > 1 ? `kit-ui-${part}-of-${total}` : "kit-ui";
+const prefix = phone ? "kit-ui-phone" : "kit-ui";
+const name = total > 1 ? `${prefix}-${part}-of-${total}` : prefix;
 const R = recorder(name);
 let interrupted = false;
 const selected = KIT.filter((t, i) => (!only || only.test(t.slug)) && i % total === part - 1);
@@ -76,7 +82,9 @@ for (const engine of browserNames) {
     // browser storage or preferences. Each shard still runs the real worker.
     if (i % recycle === 0) {
       if (ctx) await ctx.close();
-      ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      ctx = await browser.newContext(phone
+        ? { viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: engine !== "firefox" }
+        : { viewport: { width: 1280, height: 900 } });
       await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== workOrigin, (r) => { foreign.push(r.request().url()); return r.abort(); });
     }
     let rateLimited = false;
@@ -96,6 +104,31 @@ for (const engine of browserNames) {
       page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 160)));
       page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 404/.test(m.text())) consoleErr.push(m.text().slice(0, 160)); });
       foreign.length = 0;
+      // Use the layout viewport, not innerWidth: a mobile browser can widen
+      // innerWidth to fit an overflowing page, masking the horizontal scroll.
+      async function checkPhoneWidth(where) {
+        if (!phone) return;
+        const { width, scroll } = await page.evaluate(() => ({
+          width: document.documentElement.clientWidth,
+          scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        }));
+        if (width > 361 || scroll - width > 1) throw new Error(`horizontal overflow at ${where}: ${scroll}px of content in a ${width}px layout viewport (360px device)`);
+      }
+      async function inPhoneSettings(workspace, control, action) {
+        if (!phone || !(await control.evaluate((el) => !!el.closest(".kw-panel")))) return action();
+        const handle = workspace.locator(".kw-panel .tk-grab").first();
+        if (!(await handle.isVisible()) || await handle.getAttribute("aria-expanded") === "true") return action();
+        await handle.click();
+        await workspace.locator('.kw-panel .tk-grab[aria-expanded="true"]').waitFor({ timeout: 5000 });
+        await checkPhoneWidth("open settings");
+        try {
+          return await action();
+        } finally {
+          // A tool can remove a settings panel as its options change, so
+          // only close a sheet we opened and which is still available.
+          if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "true") await handle.click();
+        }
+      }
       async function checkDiagnostics() {
         const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
         if (assets.length) throw new Error("asset: " + assets[0]);
@@ -114,11 +147,13 @@ for (const engine of browserNames) {
         const title = await page.title();
         if (h1.replace(/\s/g, "") !== t.name.replace(/\s/g, "")) throw new Error(`h1 "${h1}" ≠ "${t.name}"`);
         if (!title.includes(t.name)) throw new Error(`title "${title}"`);
+        await checkPhoneWidth("loaded workspace");
         if (t.custom) {
           const custom = page.locator(`[data-kit-tool="${t.slug}"]`);
           const controls = custom.locator("button, input, textarea, select");
           const alert = custom.getByRole("alert");
           await controls.or(alert).first().waitFor({ state: "attached", timeout: 20000 });
+          await checkPhoneWidth("custom workspace");
           if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; custom screen not counted" };
           const n = await controls.count();
           if (!n) return { ok: "warn", detail: `custom screen shows only a message: ${(await alert.first().innerText()).slice(0, 140)}` };
@@ -133,15 +168,24 @@ for (const engine of browserNames) {
         const source = t.opts?.find((o) => o.key === t.convert?.from)?.default;
         const pairFixture = PAIR_FIXTURES[t.under]?.[source];
         if (t.slug === "base64-to-file") await workspace.locator("textarea:not([readonly])").first().fill("data:text/plain;base64,SGVsbG8sIEtpdCE=");
-        if (t.slug === "exif-editor") await workspace.getByLabel("Author", { exact: true }).fill("AllKit QA");
-        if (t.slug === "encrypt-file" || t.slug === "encrypt-text") await workspace.locator("input[type=password]").first().fill("testing-only-river-moon-4725");
+        if (t.slug === "exif-editor") {
+          const author = workspace.getByLabel("Author", { exact: true });
+          await inPhoneSettings(workspace, author, () => author.fill("AllKit QA"));
+        }
+        if (t.slug === "encrypt-file" || t.slug === "encrypt-text") {
+          const password = workspace.locator("input[type=password]").first();
+          await inPhoneSettings(workspace, password, () => password.fill("testing-only-river-moon-4725"));
+        }
         if (t.slug === "apply-lut") {
-          await workspace.locator("input[data-from-file=cube]").setInputFiles({ name: "invert.cube", mimeType: "text/plain", buffer: Buffer.from("LUT_1D_SIZE 2\n1 1 1\n0 0 0\n") });
-          await page.waitForFunction(() => document.querySelector('[data-kit-tool="apply-lut"] textarea')?.value.startsWith("LUT_1D_SIZE 2"));
+          const lut = workspace.locator("input[data-from-file=cube]");
+          await inPhoneSettings(workspace, lut, async () => {
+            await lut.setInputFiles({ name: "invert.cube", mimeType: "text/plain", buffer: Buffer.from("LUT_1D_SIZE 2\n1 1 1\n0 0 0\n") });
+            await page.waitForFunction(() => document.querySelector('[data-kit-tool="apply-lut"] textarea')?.value.startsWith("LUT_1D_SIZE 2"));
+          });
         }
         if (t.slug === "video-splitter") {
           const mode = workspace.locator("select").filter({ has: page.locator('option[value="parts"]') });
-          await mode.selectOption("parts", { timeout: 10000 });
+          await inPhoneSettings(workspace, mode, () => mode.selectOption("parts", { timeout: 10000 }));
         }
         // Converter pairs can be text tools in the registry but open with a
         // real file tray when their selected source format is a file.
@@ -184,7 +228,12 @@ for (const engine of browserNames) {
         phase = "run";
         // The main button (in the settings panel since the side-panel layout), or an older top-level one.
         const btn = page.locator(`[data-kit-tool="${t.slug}"] button.kw-go, [data-kit-tool="${t.slug}"] > div > button.btn-primary`);
-        if (await btn.count()) await btn.first().click({ timeout: 15000 });
+        if (await btn.count()) {
+          const run = btn.first();
+          const click = () => run.click({ timeout: 15000 });
+          if (phone && !(await run.isVisible())) await inPhoneSettings(workspace, run, click);
+          else await click();
+        }
         phase = "result";
         // Video and audio take longer; an AI tool runs its model on the CPU (WebAssembly), longer still.
         const media = /audio|video/.test(t.accept ?? "");
@@ -209,6 +258,7 @@ for (const engine of browserNames) {
           return { kind: kinds.join("+") || "other", broken, len: text.length, dims, files };
         }, t.slug, { timeout: media ? 60000 : /^ai-/.test(t.slug) ? 120000 : 25000, polling: 250 }).then((h) => h.jsonValue());
         if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; output not counted" };
+        await checkPhoneWidth("result");
         await checkDiagnostics();
         if (pairFixture) {
           const from = await workspace.locator("[data-kit-convert] select").first().inputValue({ timeout: 5000 });
@@ -341,11 +391,11 @@ for (const engine of browserNames) {
 }
 if (server) server.kill();
 const failed = R.finish();
-console.log("QA_SUMMARY " + JSON.stringify({ scope: "kit UI", shard, registryTools: KIT.length, selectedTools: selected.length, attemptedCases: R.results.length,
+console.log("QA_SUMMARY " + JSON.stringify({ scope: "kit UI default workflows", viewport, shard, registryTools: KIT.length, selectedTools: selected.length, attemptedCases: R.results.length,
   passed: R.results.filter((r) => r.ok === true).length, warnings: R.results.filter((r) => r.ok === "warn").length,
   skipped: R.results.filter((r) => r.ok === "skip").length, failed, interrupted }));
 const warnings = R.results.filter((r) => r.ok === "warn").length;
 const coverageMissing = R.results.length !== selected.length * browserNames.length;
 const unexpectedSkip = R.results.some((r) => r.ok === "skip" && !["custom-round-trip", "main-route"].includes(r.scope) && !(r.browser === "webkit" && r.test === "video-speed-changer" && r.scope === "engine-limitation"));
-save(`${name}-coverage${only ? "-only" : ""}.json`, { shard, registry, browsers: browserNames, interrupted, results: R.results });
+save(`${name}-coverage${only ? "-only" : ""}.json`, { viewport, shard, registry, browsers: browserNames, interrupted, results: R.results });
 process.exitCode = failed || interrupted || coverageMissing || !selected.length || (strict && (warnings || unexpectedSkip)) ? 1 : 0;
