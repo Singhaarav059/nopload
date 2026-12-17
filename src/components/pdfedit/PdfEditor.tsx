@@ -838,6 +838,13 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
             <input type="range" min={20} max={Math.max(40, (viewOf(editing.page)?.box[2] ?? 600) - (viewOf(editing.page)?.box[0] ?? 0))} step={1} value={editing.layout.width}
               onChange={(ev) => relayout({ width: parseFloat(ev.target.value) })} />
           </label>
+          {/* Late font and line-layout notes must not move a pressed action
+              in the scrollable phone inspector. */}
+          <div className="pe2-row">
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
+            {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
+            <button type="button" className="btn btn-sm" onClick={() => void finishEditing(true)}>{t("pe2.done")}</button>
+          </div>
           {borrowedHere.length > 0 && <p className="pe2-note" data-borrowed>{t("pe2.borrowed", { chars: borrowedHere.join(" "), font: fontLabel(editStyle?.font) })}</p>}
           {cantDraw.length > 0 && <p className="pe2-note pe2-warn" role="status">{t("pe2.cantDraw", { chars: cantDraw.join(" ") })}</p>}
           {editing.para && laidOut(editing, measure).length > editing.para.lines.length && (
@@ -846,11 +853,6 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               <button type="button" className="btn btn-sm" data-push onClick={() => void finishEditing(true, true)}>{t("pe2.pushBelow")}</button>
             </div>
           )}
-          <div className="pe2-row">
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
-            {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
-            <button type="button" className="btn btn-sm" onClick={() => void finishEditing(true)}>{t("pe2.done")}</button>
-          </div>
         </section>
       ) : pickedImage ? (
         <section aria-label={t("pe2.objImage")}>
