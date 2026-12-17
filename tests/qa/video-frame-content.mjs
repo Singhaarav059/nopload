@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { base, engines, launch, must, recorder } from "./lib/common.mjs";
-import { bundleKit } from "./lib/bundle.mjs";
+import { bundleKit, moduleForNode } from "./lib/bundle.mjs";
 
 const R = recorder("video-frame-content");
 const dir = mkdtempSync(join(tmpdir(), "allkit-video-frame-"));
@@ -79,6 +79,10 @@ try {
             must(r.files?.length === 2, r.error ?? JSON.stringify(r.failed));
             return r.files.map(f => checkGif(f, 480, 360, 30, 3, [3, 13, 23])).join(" | ");
           });
+          await run("GIF custom start, width, speed, 15 fps and no dither", "video-to-gif", ["colors.mp4"], { ...opts, from: "0:00.5", len: 2, w: 160, fps: "15", speed: 2, dither: false }, r => {
+            must(r.files?.length === 1, r.error ?? JSON.stringify(r.failed));
+            return checkGif(r.files[0], 160, 120, 30, 1, [3, 14, 27]);
+          });
           await run("50-percent lossless thumbnail shows the middle source color", "video-thumbnail", ["colors.mov"], { at: "50%", w: "160", fmt: "png" }, async r => {
             must(r.files?.length === 1 && r.files[0].type === "image/png", r.error ?? JSON.stringify(r.failed));
             return image(r.files[0], 160, 120, [[80, 60]], ["green"]);
@@ -99,5 +103,25 @@ try {
       }
     } finally { await browser.close(); }
   }
+  await R.test("node", "Shared GIF palette preserves late colors beside transparency", async () => {
+    const { encodeGif } = await moduleForNode("src/lib/kit/lib/gif.ts", "video-frame-gif");
+    const w = 160, h = 120;
+    const rgba = [[255, 0, 0, 255], [0, 128, 0, 255], [0, 0, 255, 255]].map(color => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = w / 2; x < w; x++) data.set(color, 4 * (y * w + x));
+      return data;
+    });
+    const path = join(dir, "transparent.gif");
+    const blob = encodeGif(Array.from({ length: 30 }, (_, i) => ({ data: rgba[i < 8 ? 0 : i < 23 ? 1 : 2], w, h, delay: 40 })));
+    writeFileSync(path, Buffer.from(await blob.arrayBuffer()));
+    const px = ff("-xerror", "-i", path, "-vf", "select=eq(n\\,3)+eq(n\\,14)+eq(n\\,27)", "-vsync", "0", "-pix_fmt", "rgba", "-threads", "1", "-f", "rawvideo", "pipe:1");
+    must(px.length === w * h * 4 * 3, `decoded ${px.length} bytes`);
+    const right = colors.map((_, i) => {
+      const p = (i * w * h + 60 * w) * 4;
+      must(px[p + 20 * 4 + 3] === 0 && px[p + 120 * 4 + 3] === 255, `alpha changed at frame ${i}`);
+      return rgb(px, p + 120 * 4);
+    });
+    return `${assertColors(right, colors)}; left half clear, right half opaque`;
+  });
 } finally { rmSync(dir, { recursive: true, force: true }); }
 process.exitCode = R.finish() ? 1 : 0;
