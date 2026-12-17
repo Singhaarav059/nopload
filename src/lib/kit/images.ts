@@ -1168,8 +1168,13 @@ export const IMAGE_TOOLS: KitTool[] = [
     const path = (g: G, x: number, y: number, ww: number, hh: number, rr: number) => { const k = (b: boolean) => (b ? Math.min(rr, ww / 2, hh / 2) : 0); const [a, b2, c2, d2] = [k(on.tl), k(on.tr), k(on.br), k(on.bl)]; g.beginPath(); g.moveTo(x + a, y); g.lineTo(x + ww - b2, y); g.arcTo(x + ww, y, x + ww, y + b2, b2); g.lineTo(x + ww, y + hh - c2); g.arcTo(x + ww, y + hh, x + ww - c2, y + hh, c2); g.lineTo(x + d2, y + hh); g.arcTo(x, y + hh, x, y + hh - d2, d2); g.lineTo(x, y + a); g.arcTo(x, y, x + a, y, a); g.closePath(); };
     const c = canvas(W, H), g = ctx(c);
     if (o.bgk === "color" || o.fmt === "jpeg") { g.fillStyle = String(o.bg || "#ffffff"); g.fillRect(0, 0, W, H); }
-    g.save(); path(g, 0, 0, W, H, r); g.clip(); g.drawImage(img, 0, 0); g.restore();
-    const bw = num(o.bw, 0); if (bw > 0) { g.lineWidth = bw; g.strokeStyle = String(o.bc || "#111111"); path(g, bw / 2, bw / 2, W - bw, H - bw, Math.max(0, r - bw / 2)); g.stroke(); }
+    // Clip both the source and the border to the very same outer corners.
+    // Leave two centre pixels across the short side so an inside border
+    // never covers the entire picture or inverts the inset path.
+    const bw = Math.max(0, Math.min(num(o.bw, 0), (Math.min(W, H) - 2) / 2));
+    g.save(); path(g, 0, 0, W, H, r); g.clip(); g.drawImage(img, 0, 0);
+    if (bw > 0) { g.lineWidth = bw; g.strokeStyle = String(o.bc || "#111111"); path(g, bw / 2, bw / 2, W - bw, H - bw, Math.max(0, r - bw / 2)); g.stroke(); }
+    g.restore();
     return c;
   } }),
   im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures, or a squircle, hexagon, star, heart and more, with a ring, soft edge and a see-through or coloured background", keywords: "profile picture avatar round shape crop hexagon heart star squircle", opts: [
