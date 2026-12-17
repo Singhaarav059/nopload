@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Deze indeling kan het oorspronkelijke geluid niet behouden zonder het opnieuw te coderen. Kies een andere indeling, verwijder het geluid of kort in tot de gewenste duur.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "De gekozen indeling kan beeld en geluid niet allebei behouden. Kies een andere indeling of verwijder het geluid expliciet.",
 "Target {target}; exported {actual}": "Gewenste duur: {target}; geëxporteerd: {actual}",
-"re-encoded for this export": "opnieuw gecodeerd voor deze export"
+"re-encoded for this export": "opnieuw gecodeerd voor deze export",
+ "Perspective correction": "Perspectiefcorrectie",
+ "Match the four corners to the object. You can also use the arrow keys.": "Lijn de vier hoeken uit met de randen van het object. Je kunt ook de pijltoetsen gebruiken.",
+ "Corner {n}": "Hoek {n}",
+ "Arrange the corners without crossing the sides.": "Plaats de hoeken zo dat de zijden elkaar niet kruisen."
 }

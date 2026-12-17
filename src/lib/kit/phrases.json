@@ -813,6 +813,7 @@
    "Straighten (degrees)",
    "Turns the photo and enlarges it just enough that no blank corners show.",
    "Apply straighten",
+   "Perspective correction",
    "Font",
    "Size",
    "Colour",
@@ -838,7 +839,13 @@
    "Open another",
    "{x} value",
    "Reset {x}",
-   "Reset"
+   "Reset",
+   "Match the four corners to the object. You can also use the arrow keys.",
+   "Corner {n}",
+   "Preview",
+   "Arrange the corners without crossing the sides.",
+   "Apply",
+   "Cancel"
   ],
   "playground": [
    "{x} code",

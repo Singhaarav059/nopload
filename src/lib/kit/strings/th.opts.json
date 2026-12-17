@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "รูปแบบนี้เก็บเสียงต้นฉบับโดยไม่เข้ารหัสใหม่ไม่ได้ เปลี่ยนรูปแบบ นำเสียงออก หรือตัดตามความยาวที่ต้องการ",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "รูปแบบที่เลือกเก็บทั้งภาพและเสียงไว้พร้อมกันไม่ได้ เปลี่ยนรูปแบบหรือเลือกนำเสียงออก",
 "Target {target}; exported {actual}": "ความยาวที่ต้องการ {target}; ส่งออกแล้ว {actual}",
-"re-encoded for this export": "เข้ารหัสใหม่สำหรับการส่งออกครั้งนี้"
+"re-encoded for this export": "เข้ารหัสใหม่สำหรับการส่งออกครั้งนี้",
+ "Perspective correction": "แก้เพอร์สเปกทีฟ",
+ "Match the four corners to the object. You can also use the arrow keys.": "จัดมุมทั้งสี่ให้ตรงกับขอบวัตถุ ใช้แป้นลูกศรเพื่อปรับได้เช่นกัน",
+ "Corner {n}": "มุม {n}",
+ "Arrange the corners without crossing the sides.": "จัดมุมให้ด้านต่าง ๆ ไม่ตัดกัน"
 }

@@ -56,6 +56,9 @@ jobs:
       - name: Exercise Kit routes
         if: matrix.part != 'custom'
         run: node tests/qa/kit-ui.mjs --browsers ${{ matrix.engine }} --strict --shard ${{ matrix.part }}/4
+      - name: Exercise Kit routes at phone width
+        if: matrix.part != 'custom' && !cancelled()
+        run: node tests/qa/kit-ui.mjs --viewport phone --browsers ${{ matrix.engine }} --strict --shard ${{ matrix.part }}/4
       - name: Exercise dedicated workspaces
         if: matrix.part == 'custom'
         run: node tests/qa/kit-custom.mjs --browsers ${{ matrix.engine }}
@@ -80,6 +83,9 @@ jobs:
           E2E_ONLY='^device voices:' node tests/e2e/tts-voices.mjs ${{ matrix.engine }} || result=1
           node tests/qa/editors.mjs --browsers ${{ matrix.engine }} --only '^image editor: (Pixels|Blur) still obscures' || result=1
           node tests/qa/gallery.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/pdf-editor-find.mjs --browsers ${{ matrix.engine }} || result=1
+          node --test tests/photo-perspective.mjs || result=1
+          node tests/qa/photo-perspective.mjs --browsers ${{ matrix.engine }} || result=1
           exit "$result"
       - name: Option output regressions
         if: matrix.part == 'custom' && matrix.engine == 'chromium' && !cancelled()
@@ -94,7 +100,7 @@ jobs:
         run: |
           result=0
           node tests/qa/site.mjs --browsers ${{ matrix.engine }} --only '^contact page' || result=1
-          node --test tests/qa/clock-defaults.mjs || result=1
+          node --test tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
           node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
           exit "$result"
       - name: Save focused option evidence
@@ -113,19 +119,32 @@ jobs:
           name: kit-ui-${{ matrix.engine }}-${{ matrix.part }}
           path: |
             tests/qa/.results/kit-*.json
+            !tests/qa/.results/kit-ui-phone-*.json
             tests/qa/.results/gallery.json
             tests/qa/.results/image-constraints*.json
             tests/qa/.results/video-only.json
+            tests/qa/.results/photo-perspective.json
+            tests/qa/.results/pdf-editor-find.json
             tests/qa/.results/editors-only.json
           if-no-files-found: error
           include-hidden-files: true
 
+      - name: Save phone route results
+        if: matrix.part != 'custom' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-ui-${{ matrix.engine }}-phone-${{ matrix.part }}
+          path: tests/qa/.results/kit-ui-phone-*.json
+          if-no-files-found: error
+          include-hidden-files: true
+
   coverage:
-    name: Kit UI coverage (${{ matrix.engine }})
+    name: Kit UI coverage (${{ matrix.engine }}, ${{ matrix.viewport }})
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        viewport: [desktop, phone]
     needs: browser
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -138,10 +157,10 @@ jobs:
         with:
           pattern: kit-ui-${{ matrix.engine }}-*
           path: kit-evidence
-      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }} kit-coverage-${{ matrix.engine }}.json
+      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }} kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json ${{ matrix.viewport }}
       - name: Save per-tool coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: kit-coverage-${{ matrix.engine }}
-          path: kit-coverage-${{ matrix.engine }}.json
+          name: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}
+          path: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json
           if-no-files-found: error

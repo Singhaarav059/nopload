@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Umbizo hili haliwezi kuhifadhi sauti asili bila kuisimba upya. Chagua umbizo jingine, ondoa sauti au kata video hadi muda uliowekwa.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Umbizo lililochaguliwa halikuweza kuhifadhi picha pamoja na sauti. Chagua umbizo jingine au chagua kuondoa sauti.",
 "Target {target}; exported {actual}": "Muda uliowekwa: {target}; muda uliohamishwa: {actual}",
-"re-encoded for this export": "imesimbwa upya kwa ajili ya uhamishaji huu"
+"re-encoded for this export": "imesimbwa upya kwa ajili ya uhamishaji huu",
+ "Perspective correction": "Kurekebisha mtazamo",
+ "Match the four corners to the object. You can also use the arrow keys.": "Linganisha pembe nne na kingo za kitu. Unaweza pia kutumia vitufe vya mishale.",
+ "Corner {n}": "Pembe {n}",
+ "Arrange the corners without crossing the sides.": "Panga pembe ili pande zisikatane."
 }

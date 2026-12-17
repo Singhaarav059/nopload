@@ -132,7 +132,10 @@ const CASES = [
     const coords = [[160, 90], [480, 90], [160, 270], [480, 270]];
     coords.forEach(([x, y], i) => {
       const got = videoPixel(r, 0.5, x, y), want = colours[layout[i]];
-      must(got.every((v, channel) => Math.abs(v - want[channel]) < 32), `${dir} quadrant ${i + 1}: ${got}, expected ${want}`);
+      // Browser RGB→YUV encoding and FFmpeg's RGB output can transfer a
+      // bright channel below 255 (green was 214). Keep bright and dark
+      // ranges disjoint so all four quadrant colours remain distinguishable.
+      must(got.every((v, channel) => want[channel] === 255 ? v > 150 : v < 90), `${dir} quadrant ${i + 1}: ${got}, expected ${want}`);
     });
     return { ok: true, slug: "flip-video", optionKeys: ["dir", "vfmt"], optionValues: { dir, vfmt: "mp4" },
       detail: `decoded four quadrant colours in expected ${dir} order` };

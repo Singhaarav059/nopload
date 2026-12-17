@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "در این قالب نمی‌توان صدای اصلی را بدون کدگذاری دوباره حفظ کرد. قالب دیگری انتخاب کنید، صدا را حذف کنید یا ویدیو را تا مدت دلخواه ببرید.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "قالب انتخابی نتوانست هم تصویر و هم صدا را حفظ کند. قالب دیگری انتخاب کنید یا به‌طور مشخص گزینهٔ حذف صدا را بزنید.",
 "Target {target}; exported {actual}": "مدت دلخواه: {target}؛ مدت فایل خروجی: {actual}",
-"re-encoded for this export": "برای این خروجی دوباره کدگذاری شد"
+"re-encoded for this export": "برای این خروجی دوباره کدگذاری شد",
+ "Perspective correction": "اصلاح پرسپکتیو",
+ "Match the four corners to the object. You can also use the arrow keys.": "چهار گوشه را با لبه‌های سوژه هم‌تراز کنید. می‌توانید از کلیدهای جهت‌نما هم استفاده کنید.",
+ "Corner {n}": "گوشهٔ {n}",
+ "Arrange the corners without crossing the sides.": "گوشه‌ها را طوری قرار دهید که ضلع‌ها از روی هم عبور نکنند."
 }

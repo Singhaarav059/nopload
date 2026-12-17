@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Η μορφή αυτή δεν μπορεί να διατηρήσει τον αρχικό ήχο χωρίς νέα κωδικοποίηση. Επιλέξτε άλλη μορφή, αφαιρέστε τον ήχο ή περικόψτε στην επιθυμητή διάρκεια.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Η επιλεγμένη μορφή δεν διατήρησε και την εικόνα και τον ήχο. Επιλέξτε άλλη μορφή ή αφαιρέστε ρητά τον ήχο.",
 "Target {target}; exported {actual}": "Επιθυμητή διάρκεια: {target}· διάρκεια εξαγωγής: {actual}",
-"re-encoded for this export": "έγινε νέα κωδικοποίηση για αυτή την εξαγωγή"
+"re-encoded for this export": "έγινε νέα κωδικοποίηση για αυτή την εξαγωγή",
+ "Perspective correction": "Διόρθωση προοπτικής",
+ "Match the four corners to the object. You can also use the arrow keys.": "Ευθυγραμμίστε τις τέσσερις γωνίες με τα άκρα του αντικειμένου. Μπορείτε επίσης να χρησιμοποιήσετε τα πλήκτρα βέλους.",
+ "Corner {n}": "Γωνία {n}",
+ "Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές."
 }

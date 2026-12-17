@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Този формат не може да запази оригиналния звук без прекодиране. Изберете друг формат, премахнете звука или изрежете до зададената продължителност.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Избраният формат не успя да запази едновременно картината и звука. Изберете друг формат или изрично премахнете звука.",
 "Target {target}; exported {actual}": "Зададено: {target}; експортирано: {actual}",
-"re-encoded for this export": "прекодирано при експортиране"
+"re-encoded for this export": "прекодирано при експортиране",
+ "Perspective correction": "Корекция на перспективата",
+ "Match the four corners to the object. You can also use the arrow keys.": "Нагласете четирите ъгъла по краищата на обекта. Можете да използвате и клавишите със стрелки.",
+ "Corner {n}": "Ъгъл {n}",
+ "Arrange the corners without crossing the sides.": "Подредете ъглите така, че страните да не се пресичат."
 }

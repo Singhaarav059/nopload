@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "या फॉरमॅटमध्ये पुन्हा एन्कोड केल्याशिवाय मूळ आवाज ठेवता येत नाही. दुसरा फॉरमॅट निवडा, आवाज काढा किंवा ठरलेल्या कालावधीनुसार कापा.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "निवडलेल्या फॉरमॅटमध्ये दृश्य आणि आवाज दोन्ही ठेवता आले नाहीत. दुसरा फॉरमॅट निवडा किंवा आवाज काढण्याचा पर्याय निवडा.",
 "Target {target}; exported {actual}": "लक्ष्य: {target}; एक्सपोर्टचा कालावधी: {actual}",
-"re-encoded for this export": "या एक्सपोर्टसाठी पुन्हा एन्कोड केले"
+"re-encoded for this export": "या एक्सपोर्टसाठी पुन्हा एन्कोड केले",
+ "Perspective correction": "दृष्टिकोन दुरुस्ती",
+ "Match the four corners to the object. You can also use the arrow keys.": "चारही कोपरे वस्तूच्या कडांशी जुळवा. बाणांच्या कळाही वापरू शकता.",
+ "Corner {n}": "कोपरा {n}",
+ "Arrange the corners without crossing the sides.": "बाजू एकमेकांना छेदणार नाहीत अशा प्रकारे कोपरे लावा."
 }

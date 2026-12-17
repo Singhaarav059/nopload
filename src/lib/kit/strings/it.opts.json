@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Questo formato non può mantenere l’audio originale senza ricodificarlo. Cambia formato, rimuovi l’audio o taglia alla durata desiderata.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Il formato selezionato non ha mantenuto sia le immagini sia l’audio. Scegli un altro formato o rimuovi esplicitamente l’audio.",
 "Target {target}; exported {actual}": "Durata desiderata: {target}; durata esportata: {actual}",
-"re-encoded for this export": "ricodificato per l’esportazione"
+"re-encoded for this export": "ricodificato per l’esportazione",
+ "Perspective correction": "Correzione della prospettiva",
+ "Match the four corners to the object. You can also use the arrow keys.": "Allinea i quattro angoli ai bordi dell’oggetto. Puoi usare anche i tasti freccia.",
+ "Corner {n}": "Angolo {n}",
+ "Arrange the corners without crossing the sides.": "Disponi gli angoli senza incrociare i lati."
 }

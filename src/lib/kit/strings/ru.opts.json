@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Этот формат не сохраняет исходный звук без перекодирования. Выберите другой формат, отключите звук или обрежьте видео до заданной длительности.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "В выбранном формате не удалось сохранить и изображение, и звук. Выберите другой формат или явно отключите звук.",
 "Target {target}; exported {actual}": "Задано: {target}; экспортировано: {actual}",
-"re-encoded for this export": "перекодировано при экспорте"
+"re-encoded for this export": "перекодировано при экспорте",
+ "Perspective correction": "Коррекция перспективы",
+ "Match the four corners to the object. You can also use the arrow keys.": "Совместите четыре угла с краями объекта. Можно также использовать клавиши со стрелками.",
+ "Corner {n}": "Угол {n}",
+ "Arrange the corners without crossing the sides.": "Разместите углы так, чтобы стороны не пересекались."
 }

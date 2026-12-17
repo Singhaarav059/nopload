@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "لا يستطيع هذا التنسيق الاحتفاظ بالصوت الأصلي من دون إعادة ترميز. اختر تنسيقًا آخر أو أزل الصوت أو قصّ الفيديو عند المدة المطلوبة.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "تعذّر على التنسيق المحدد الاحتفاظ بالصورة والصوت معًا. اختر تنسيقًا آخر أو اختر إزالة الصوت صراحةً.",
 "Target {target}; exported {actual}": "المدة المطلوبة: {target}؛ مدة الملف المُصدَّر: {actual}",
-"re-encoded for this export": "أُعيد ترميزه لهذا التصدير"
+"re-encoded for this export": "أُعيد ترميزه لهذا التصدير",
+ "Perspective correction": "تصحيح المنظور",
+ "Match the four corners to the object. You can also use the arrow keys.": "طابق الزوايا الأربع مع حدود العنصر. يمكن أيضًا استخدام مفاتيح الأسهم.",
+ "Corner {n}": "الزاوية {n}",
+ "Arrange the corners without crossing the sides.": "رتّب الزوايا بحيث لا تتقاطع الأضلاع."
 }

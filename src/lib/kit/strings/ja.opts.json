@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "この形式では、再エンコードせずに元の音声を残せません。別の形式を選ぶか、音声を削除するか、指定の長さで切ってください。",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "選んだ形式では映像と音声を両方残せませんでした。別の形式を選ぶか、音声を削除する設定にしてください。",
 "Target {target}; exported {actual}": "目標：{target}、書き出し結果：{actual}",
-"re-encoded for this export": "書き出し時に再エンコード済み"
+"re-encoded for this export": "書き出し時に再エンコード済み",
+ "Perspective correction": "遠近補正",
+ "Match the four corners to the object. You can also use the arrow keys.": "四隅を対象物の端に合わせます。矢印キーでも調整できます。",
+ "Corner {n}": "角 {n}",
+ "Arrange the corners without crossing the sides.": "辺が交差しないように角を配置してください。"
 }

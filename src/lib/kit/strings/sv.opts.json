@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Formatet kan inte behålla originalljudet utan omkodning. Välj ett annat format, ta bort ljudet eller korta till önskad längd.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Det valda formatet kunde inte behålla både bild och ljud. Välj ett annat format eller välj att ta bort ljudet.",
 "Target {target}; exported {actual}": "Önskad längd: {target}; exporterad längd: {actual}",
-"re-encoded for this export": "omkodat för den här exporten"
+"re-encoded for this export": "omkodat för den här exporten",
+ "Perspective correction": "Perspektivkorrigering",
+ "Match the four corners to the object. You can also use the arrow keys.": "Passa in de fyra hörnen längs objektets kanter. Du kan också använda piltangenterna.",
+ "Corner {n}": "Hörn {n}",
+ "Arrange the corners without crossing the sides.": "Placera hörnen så att sidorna inte korsar varandra."
 }

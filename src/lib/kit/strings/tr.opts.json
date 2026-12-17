@@ -5766,5 +5766,9 @@
 "This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.": "Bu biçim, orijinal sesi yeniden kodlamadan koruyamıyor. Başka bir biçim seçin, sesi kaldırın veya videoyu hedef sürede kesin.",
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Seçilen biçim hem görüntüyü hem sesi koruyamadı. Başka bir biçim seçin veya sesi kaldırın.",
 "Target {target}; exported {actual}": "Hedef: {target}; dışa aktarılan: {actual}",
-"re-encoded for this export": "bu dışa aktarma için yeniden kodlandı"
+"re-encoded for this export": "bu dışa aktarma için yeniden kodlandı",
+ "Perspective correction": "Perspektif düzeltme",
+ "Match the four corners to the object. You can also use the arrow keys.": "Dört köşeyi nesnenin kenarlarıyla hizalayın. Ok tuşlarını da kullanabilirsiniz.",
+ "Corner {n}": "Köşe {n}",
+ "Arrange the corners without crossing the sides.": "Köşeleri kenarlar kesişmeyecek şekilde yerleştirin."
 }
