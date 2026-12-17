@@ -596,6 +596,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .ed-side[data-open] { transform: none; visibility: visible; transition: transform 300ms var(--ease-out, ease); }
   .ed-side-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin-inline: -16px; padding: 10px 10px 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .ed-pop, .ed-pop-wide { position: fixed; z-index: 61; inset-inline: 0; top: auto; bottom: 0; width: auto; max-height: 62dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  /* The result sheet already scrolls. A sticky gallery footer here can cover its own file controls. */
+  .ed-out [data-gallery-bar] { position: static; }
   .ed-hide-phone { display: none !important; }
 }
 

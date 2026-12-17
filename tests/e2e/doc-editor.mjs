@@ -140,7 +140,21 @@ await suite(async ({ browser, test, name }) => {
       const zip = await JSZip.loadAsync(await save(page, "docx"));
       const content = await zip.file("word/document.xml").async("string");
       if (!content.includes("Narrow mobile document 320")) throw new Error("the downloaded Word document lost the typed content");
-      return "Save is reachable without sideways scrolling and Word retains the text";
+      // The bulk controls sit below the file, inside the sheet's scroll area,
+      // not over its single-file download button. Use those controls normally too.
+      const saved = page.locator(".ed-out");
+      const rowSelect = saved.getByRole("checkbox", { name: "Select Document.docx", exact: true });
+      const packButton = saved.locator("[data-gallery-zip]");
+      await rowSelect.tap();
+      if (!(await packButton.isDisabled())) throw new Error("touch did not clear the only selected file");
+      await rowSelect.tap();
+      const [pack] = await Promise.all([page.waitForEvent("download"), packButton.tap()]);
+      const parts = [];
+      for await (const part of await pack.createReadStream()) parts.push(part);
+      const bundle = await JSZip.loadAsync(Buffer.concat(parts));
+      const bundled = await JSZip.loadAsync(await bundle.file("Document.docx").async("uint8array"));
+      if ((await bundled.file("word/document.xml").async("string")) !== content) throw new Error("the ZIP download changed the Word document");
+      return "Save fits; downloaded Word retains the text; gallery ZIP contains the same document";
     } finally { await ctx.close(); }
   });
 
