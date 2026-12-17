@@ -4,7 +4,7 @@ import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { editTimestamp } from "./lib/timestamps";
-import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
+import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, reencode, recorderMime } from "./lib/audio";
 
 // Read the track metadata without decoding or allocating a copy of the file.
 async function fileRate(f: Blob): Promise<number | undefined> {
@@ -102,14 +102,52 @@ const edges = (b: AudioBuffer, s = 0.01) => gain(b, (t) => Math.min(1, t / s, (b
 
 const DTMF: Record<string, [number, number]> = { "1": [697, 1209], "2": [697, 1336], "3": [697, 1477], A: [697, 1633], "4": [770, 1209], "5": [770, 1336], "6": [770, 1477], B: [770, 1633], "7": [852, 1209], "8": [852, 1336], "9": [852, 1477], C: [852, 1633], "*": [941, 1209], "0": [941, 1336], "#": [941, 1477], D: [941, 1633] };
 
-async function frames(file: File, times: number[], w: number, progress: (p: number) => void) {
-  const { v, url } = await videoEl(file);
+function waitFrameEvent(v: HTMLVideoElement, event: string, signal?: AbortSignal, start?: () => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const close = () => { v.removeEventListener(event, reached); v.removeEventListener("error", failed); signal?.removeEventListener("abort", aborted); };
+    const reached = () => { close(); resolve(); };
+    const failed = () => { close(); reject(new Error(km("This browser can't play that video. MP4 (H.264) and WebM work everywhere."))); };
+    const aborted = () => { close(); reject(signal?.reason ?? new DOMException("Aborted", "AbortError")); };
+    if (signal?.aborted) { aborted(); return; }
+    v.addEventListener(event, reached);
+    v.addEventListener("error", failed);
+    signal?.addEventListener("abort", aborted, { once: true });
+    try { start?.(); } catch (e) { close(); reject(e); }
+  });
+}
+
+async function frames(file: File, plan: (v: HTMLVideoElement) => { times: number[]; width: number }, progress: (p: number) => void, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const v = document.createElement("video"), url = URL.createObjectURL(file);
   try {
-    const h = Math.round((w * v.videoHeight) / v.videoWidth), c = document.createElement("canvas"); c.width = w; c.height = h;
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.tabIndex = -1;
+    v.setAttribute("aria-hidden", "true"); v.inert = true;
+    v.setAttribute("data-video-frame-source", "");
+    // WebKit needs a viewport render surface for canvas reads. A physically
+    // offscreen/detached/suppressed video yields transparent pixels even
+    // after seeked. This fixed, zero-opacity pixel neither takes layout
+    // space nor accepts pointer, keyboard or accessibility interaction.
+    v.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
+    document.body.append(v);
+    await waitFrameEvent(v, "loadedmetadata", signal, () => { v.src = url; });
+    if (!Number.isFinite(v.duration)) {
+      await waitFrameEvent(v, "seeked", signal, () => { v.currentTime = 1e9; });
+      await waitFrameEvent(v, "seeked", signal, () => { v.currentTime = 0; });
+    }
+    if (v.readyState < 2) await waitFrameEvent(v, "loadeddata", signal);
+    const { times, width: w } = plan(v), h = Math.round(w * v.videoHeight / v.videoWidth);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
     const g = c.getContext("2d", { willReadFrequently: true })!, out: ImageData[] = [];
-    for (let i = 0; i < times.length; i++) { await seek(v, times[i]); g.drawImage(v, 0, 0, w, h); out.push(g.getImageData(0, 0, w, h)); progress((i + 1) / times.length); }
-    return { out, v, w, h, c, g };
-  } finally { URL.revokeObjectURL(url); }
+    for (let i = 0; i < times.length; i++) {
+      signal?.throwIfAborted();
+      const t = Math.min(Math.max(0, times[i]), Math.max(0, v.duration - 0.001));
+      if (v.seeking || v.currentTime !== t) await waitFrameEvent(v, "seeked", signal, () => { v.currentTime = t; });
+      g.drawImage(v, 0, 0, w, h); out.push(g.getImageData(0, 0, w, h)); progress((i + 1) / times.length);
+    }
+    return { out, w, h };
+  } finally {
+    v.pause(); v.removeAttribute("src"); v.load(); v.remove(); URL.revokeObjectURL(url);
+  }
 }
 
 // ---- Time-stretch (WSOLA): change speed without changing pitch.
@@ -364,29 +402,34 @@ export const MEDIA_TOOLS: KitTool[] = [
     return { parts: [{ stats: [[km("Voice"), v?.name ?? km("Default")], [km("Voices on this device"), voices.length], ...(note ? [[km("Translation"), note] as [string, string]] : []), [km("Saving"), km("Browsers can't save speech to a file; use Voice Recorder or Read PDF Aloud.")]] }, ...(note ? [say] : [])] };
   } }),
   // ---- Video
-  me({ slug: "video-to-gif", name: "Video to GIF", desc: "Turn a clip into a GIF: pick the part, size and frame rate", featured: true, accept: VIDEO, live: false, opts: [tx("from", "Start (m:ss)", "0:00"), rg("len", "Length", 3, 0.5, 20, 0.5, "s"), nm("w", "Width", 480, 64, 1280, 1, "px"), own(sel("fps", "Frame rate", [["10", "10 fps"], ["15", "15 fps"], ["20", "20 fps"], ["8", "8 fps (smaller)"]]), { kind: "number", min: 1, max: 60, unit: "fps", default: "12" }), tog("dither", "Dither", true), rg("speed", "Speed", 1, 0.25, 4, 0.25, "×")], run: async ({ files, o, progress }) => {
-    const { v: v0, url } = await videoEl(files[0]); const dur = v0.duration; URL.revokeObjectURL(url);
+  me({ slug: "video-to-gif", name: "Video to GIF", desc: "Turn a clip into a GIF: pick the part, size and frame rate", featured: true, accept: VIDEO, live: false, opts: [tx("from", "Start (m:ss)", "0:00"), rg("len", "Length", 3, 0.5, 20, 0.5, "s"), nm("w", "Width", 480, 64, 1280, 1, "px"), own(sel("fps", "Frame rate", [["10", "10 fps"], ["15", "15 fps"], ["20", "20 fps"], ["8", "8 fps (smaller)"]]), { kind: "number", min: 1, max: 60, unit: "fps", default: "12" }), tog("dither", "Dither", true), rg("speed", "Speed", 1, 0.25, 4, 0.25, "×")], run: async ({ files, o, progress, signal }) => {
     const a = parseTime(String(o.from)), fps = +o.fps;
-    if (a >= dur) return { error: km("The video is only {len} long.", { len: fmtTime(dur) }) };
     // Browsers play GIF delays under 20 ms at 100 ms, so at high speed keep every k-th frame instead.
     const d0 = 1000 / fps / +o.speed, k = Math.max(1, Math.ceil(20 / d0 - 1e-9)), d = d0 * k;
-    // Stop at the end of the video rather than repeating its last frame.
-    const n = Math.max(1, Math.min(Math.round((+o.len * fps) / k), Math.ceil(((dur - a) * fps) / k - 1e-9)));
-    const { out, w, h } = await frames(files[0], Array.from({ length: n }, (_, i) => a + (i * k) / fps), +o.w, (p) => progress(p * 0.7));
+    const { out, w, h } = await frames(files[0], (v) => {
+      const dur = v.duration;
+      if (a >= dur) throw new Error(km("The video is only {len} long.", { len: fmtTime(dur) }));
+      // Stop at the end of the video rather than repeating its last frame.
+      const n = Math.max(1, Math.min(Math.round((+o.len * fps) / k), Math.ceil(((dur - a) * fps) / k - 1e-9)));
+      return { times: Array.from({ length: n }, (_, i) => a + (i * k) / fps), width: +o.w };
+    }, (p) => progress(p * 0.7), signal);
     const { encodeGif } = await import("./lib/gif");
     // GIF delays are whole centiseconds: round the running total, so 15 fps doesn't drift to 70 ms a frame.
     const blob = encodeGif(out.map((x, i) => ({ data: x.data, w, h, delay: (Math.round(((i + 1) * d) / 10) - Math.round((i * d) / 10)) * 10 })), { dither: !!o.dither });
     progress(1);
-    return { image: blob, name: `${base(files[0].name)}.gif`, note: [km("{n|one:# frame|other:# frames}", { n }), `${w}×${h}`, bytes(blob.size)].join(" · ") };
+    return { image: blob, name: `${base(files[0].name)}.gif`, note: [km("{n|one:# frame|other:# frames}", { n: out.length }), `${w}×${h}`, bytes(blob.size)].join(" · ") };
   } }),
   me({ slug: "video-frame-extractor", name: "Video to Images", desc: "Save frames from a video as JPG, PNG, WebP, AVIF and more: scrub and grab, every N seconds or frames, keyframes, scene changes or chosen times, then pick which to keep", keywords: "video screenshots frames extract stills", accept: VIDEO, custom: "vframes" }),
-  me({ slug: "video-thumbnail", name: "Video Thumbnail Grabber", desc: "A full-size still from any moment of a video, as JPG, PNG or WebP", accept: VIDEO, opts: [tx("at", "Time (m:ss, or 50% for the middle)", "0:01"), own(sel("w", "Width", [["0", "Full size"], ["1920", "1920 px"], ["1280", "1280 px (YouTube thumbnail)"], ["640", "640 px"]]), { kind: "number", min: 16, max: 7680, unit: "px", default: "1080" }), sel("fmt", "Format", [["jpeg", "JPG"], ["png", "PNG (lossless)"], ["webp", "WebP"]]), { ...rg("q", "Quality", 92, 40, 100, 1, "%"), when: { key: "fmt", is: ["jpeg", "webp"] } }], run: async ({ files, o, progress }) => {
-    const { v, url } = await videoEl(files[0]); const vw = v.videoWidth, dur = v.duration; URL.revokeObjectURL(url);
-    const at = /%$/.test(String(o.at).trim()) ? (parseFloat(String(o.at)) / 100) * dur : parseTime(String(o.at));
-    if (!Number.isFinite(at) || at < 0) return { error: km("Write the time like 1:05, 65 or 50%.") };
-    if (Number.isFinite(dur) && at > dur) return { error: km("The video is only {len} long.", { len: fmtTime(dur) }) };
-    const w = +o.w && +o.w < vw ? +o.w : vw;
-    const { out, w: ow, h } = await frames(files[0], [Math.min(at, Math.max(0, dur - 0.05))], w, progress); const c = new OffscreenCanvas(ow, h); c.getContext("2d")!.putImageData(out[0], 0, 0);
+  me({ slug: "video-thumbnail", name: "Video Thumbnail Grabber", desc: "A full-size still from any moment of a video, as JPG, PNG or WebP", accept: VIDEO, opts: [tx("at", "Time (m:ss, or 50% for the middle)", "0:01"), own(sel("w", "Width", [["0", "Full size"], ["1920", "1920 px"], ["1280", "1280 px (YouTube thumbnail)"], ["640", "640 px"]]), { kind: "number", min: 16, max: 7680, unit: "px", default: "1080" }), sel("fmt", "Format", [["jpeg", "JPG"], ["png", "PNG (lossless)"], ["webp", "WebP"]]), { ...rg("q", "Quality", 92, 40, 100, 1, "%"), when: { key: "fmt", is: ["jpeg", "webp"] } }], run: async ({ files, o, progress, signal }) => {
+    let at = 0;
+    const { out, w: ow, h } = await frames(files[0], (v) => {
+      const vw = v.videoWidth, dur = v.duration;
+      at = /%$/.test(String(o.at).trim()) ? (parseFloat(String(o.at)) / 100) * dur : parseTime(String(o.at));
+      if (!Number.isFinite(at) || at < 0) throw new Error(km("Write the time like 1:05, 65 or 50%."));
+      if (Number.isFinite(dur) && at > dur) throw new Error(km("The video is only {len} long.", { len: fmtTime(dur) }));
+      return { times: [Math.min(at, Math.max(0, dur - 0.05))], width: +o.w && +o.w < vw ? +o.w : vw };
+    }, progress, signal);
+    const c = new OffscreenCanvas(ow, h); c.getContext("2d")!.putImageData(out[0], 0, 0);
     const ext = o.fmt === "jpeg" ? "jpg" : String(o.fmt);
     return { image: await c.convertToBlob({ type: `image/${o.fmt}`, quality: +o.q / 100 }), name: `${base(files[0].name)}-${fmtTime(at).replace(/:/g, "-")}.${ext}`, note: km("{w} × {h} at {time}", { w: ow, h, time: fmtTime(at) }) };
   } }),
@@ -492,10 +535,14 @@ export const MEDIA_TOOLS: KitTool[] = [
     const ext = b.type.includes("mp4") ? "mp4" : "webm";
     return { video: b, name: `${base(files[0].name)}.${ext}`, note: `${bytes(files[0].size)} → ${bytes(b.size)}${o.fmt === "mp4" && ext !== "mp4" ? ` · ${km("this browser can only record WebM")}` : ""}` };
   } }),
-  me({ slug: "video-contact-sheet", name: "Video Thumbnails Sheet", desc: "A grid of evenly spaced stills from a video, with timestamps", keywords: "contact sheet storyboard video thumbnails preview", accept: VIDEO, opts: [nm("cols", "Columns", 4, 1, 10), nm("rows", "Rows", 4, 1, 12), nm("w", "Thumbnail width", 320, 80, 960, 10, "px"), tog("time", "Show timestamps", true), tog("head", "Title and details on top", true)], run: async ({ files, o, progress }) => {
-    const { v, url } = await videoEl(files[0]); const dur = v.duration, vw = v.videoWidth, vh = v.videoHeight; URL.revokeObjectURL(url);
-    const n = +o.cols * +o.rows, times = Array.from({ length: n }, (_, i) => (dur * (i + 0.5)) / n);
-    const { out, w, h } = await frames(files[0], times, +o.w, progress);
+  me({ slug: "video-contact-sheet", name: "Video Thumbnails Sheet", desc: "A grid of evenly spaced stills from a video, with timestamps", keywords: "contact sheet storyboard video thumbnails preview", accept: VIDEO, opts: [nm("cols", "Columns", 4, 1, 10), nm("rows", "Rows", 4, 1, 12), nm("w", "Thumbnail width", 320, 80, 960, 10, "px"), tog("time", "Show timestamps", true), tog("head", "Title and details on top", true)], run: async ({ files, o, progress, signal }) => {
+    let dur = 0, vw = 0, vh = 0, times: number[] = [];
+    const n = +o.cols * +o.rows;
+    const { out, w, h } = await frames(files[0], (v) => {
+      dur = v.duration; vw = v.videoWidth; vh = v.videoHeight;
+      times = Array.from({ length: n }, (_, i) => (dur * (i + 0.5)) / n);
+      return { times, width: +o.w };
+    }, progress, signal);
     const gap = 8, top = o.head ? 56 : gap, c = new OffscreenCanvas(+o.cols * (w + gap) + gap, top + +o.rows * (h + gap)), g = c.getContext("2d")!;
     g.fillStyle = "#111827"; g.fillRect(0, 0, c.width, c.height);
     if (o.head) { g.fillStyle = "#f9fafb"; g.font = "600 18px system-ui, sans-serif"; g.fillText(files[0].name.slice(0, 80), gap + 4, 26); g.fillStyle = "#9ca3af"; g.font = "13px system-ui, sans-serif"; g.fillText(`${fmtTime(dur)} · ${vw}×${vh} · ${bytes(files[0].size)}`, gap + 4, 46); }
