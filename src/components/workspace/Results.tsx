@@ -27,6 +27,7 @@ import type { RunEgress } from "@/lib/egress";
 export const prepareResults = () => import("@/lib/zipstream");
 
 const NEXT: ToolId[] = ["compress", "merge", "split", "pageNumbers", "watermark", "protect", "sign", "organize", "rotate", "pdfToWord", "ocr", "edit"];
+const AFTER_EDIT: ToolId[] = ["ocr", "redact", "forms", "sign"];
 
 function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -105,7 +106,8 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   }, [outputs, summary]);
 
   const next = useMemo(
-    () => NEXT.filter((id) => id !== tool.id).map((id) => TOOLS.find((x) => x.id === id)!).slice(0, 8),
+    () => [...new Set(tool.id === "edit" ? [...AFTER_EDIT, ...NEXT] : NEXT)]
+      .filter((id) => id !== tool.id).slice(0, 8).map((id) => TOOLS.find((x) => x.id === id)!),
     [tool.id],
   );
 

@@ -26,6 +26,10 @@ function setup(t, engine) {
   })));
   put("kit-ui-" + engine + "-custom/kit-option-workflows.json", [{ browser: engine, test: "split grid", slug: "split-image", ok: true, optionKeys: ["parts"] },
     { browser: engine, test: "phone split rows", slug: "split-image", viewport: "phone", ok: true, optionKeys: ["axis"], optionValues: { axis: "rows" } }]);
+  put("kit-ui-" + engine + "-custom/screen-recording.json", [
+    { browser: engine, test: "record transfer", slug: "split-image", viewport: "phone", ok: "skip", scope: "engine-limitation", detail: "no matching API" },
+    { browser: engine, test: "not in this fixture", slug: "split-image", viewport: "phone", ok: "skip", detail: "arbitrary skip" },
+  ]);
   const shard = (part, variant, reported = variant) => {
     const p = variant === "phone" ? "-phone" : "";
     const doc = {
@@ -54,6 +58,7 @@ test("desktop artifacts and positional report path still work", (t) => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /"viewport":"desktop".*"accounted":3.*"dedicatedRoundTrips":1/);
   assert.equal(r.report.rows.find((row) => row.slug === "split-image").focusedPasses.length, 1);
+  assert.equal(r.report.rows.find((row) => row.slug === "split-image").focusedLimitations, undefined);
   assert.equal(r.report.rows.find((row) => row.slug === "decrypt-file").evidence, "dedicated-round-trip");
 });
 
@@ -67,6 +72,7 @@ for (const engine of ["chromium", "webkit"]) test(engine + " phone evidence is s
   assert.equal(r.report.viewport, "phone");
   assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedPasses, [{ test: "phone split rows", optionKeys: ["axis"], optionValues: { axis: "rows" } }]);
   assert.equal(r.report.rows.find((row) => row.slug === "decrypt-file").evidence, "desktop-round-trip-not-exercised-on-phone");
+  assert.deepEqual(r.report.rows.find((row) => row.slug === "split-image").focusedLimitations, [{ test: "record transfer", detail: "no matching API" }]);
   shard(2, "phone", "desktop");
   const wrong = run("phone");
   assert.notEqual(wrong.status, 0);

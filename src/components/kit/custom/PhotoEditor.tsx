@@ -313,9 +313,21 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     try {
       await new Promise((r) => setTimeout(r, 20));
       const full = render(tilt ? straighten(base, tilt) : base, adj, strokes, 1, texts), side = Math.max(full.width, full.height);
-      const c = maxSide && side > maxSide ? resample(full, Math.max(1, Math.round((full.width * maxSide) / side)), Math.max(1, Math.round((full.height * maxSide) / side))) : full, f = fmt === "same" ? (/png|gif|svg|bmp/i.test(file.type) ? "png" : /webp/.test(file.type) ? "webp" : "jpeg") : fmt;
-      const blob = await encode(c, f, q / 100);
-      setOut({ image: blob, name: rename(file.name, extOf(f), "-edited"), note: `${c.width} × ${c.height} px` });
+      const c = maxSide && side > maxSide ? resample(full, Math.max(1, Math.round((full.width * maxSide) / side)), Math.max(1, Math.round((full.height * maxSide) / side))) : full;
+      const isAvif = /^image\/avif$/i.test(file.type) || /\.avif$/i.test(file.name);
+      const requested = fmt === "same" ? (isAvif ? "avif" : /png|gif|svg|bmp/i.test(file.type) ? "png" : /webp/.test(file.type) ? "webp" : "jpeg") : fmt;
+      let actual = requested, blob: Blob;
+      try {
+        blob = await encode(c, requested, q / 100);
+      } catch (error) {
+        if (requested !== "avif") throw error;
+        // PNG can preserve the cropped alpha; never silently flatten to JPG.
+        actual = "png";
+        blob = await encode(c, actual);
+      }
+      const size = `${c.width} × ${c.height} px`;
+      const note = actual === requested ? size : `${t("The AVIF encoder failed on this picture.")} ${t("Save as")}: PNG · ${size}`;
+      setOut({ image: blob, name: rename(file.name, extOf(actual), "-edited"), note });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
