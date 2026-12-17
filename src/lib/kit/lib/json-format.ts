@@ -53,16 +53,35 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
     return o.sort ? entries.slice().sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0) : entries;
   };
   const chunks: string[] = [];
+  // Indentation grows quadratically with depth. Bound only new expansion,
+  // not already-large inputs or compact output that do not need extra memory.
+  const prettyLimit = Math.max(source.length, 32 * 1024 * 1024);
+  let length = 0;
+  const check = (size: number) => {
+    if (step && length + size > prettyLimit) {
+      throw new RangeError("Formatted JSON is too large. Use less indentation or minify it.");
+    }
+  };
+  const write = (...parts: string[]) => {
+    const size = parts.reduce((n, p) => n + p.length, 0);
+    check(size);
+    length += size;
+    chunks.push(...parts);
+  };
+  const newline = (depth: number) => {
+    check(1 + depth * step.length);
+    write("\n", step.repeat(depth));
+  };
   const work: ({ array: Node[]; at: number } | { entries: Entry[]; at: number })[] = [];
   const emit = (node: Node) => {
-    if ("token" in node) chunks.push(node.token);
+    if ("token" in node) write(node.token);
     else if ("array" in node) {
-      if (!node.array.length) chunks.push("[]");
-      else { chunks.push("["); work.push({ array: node.array, at: 0 }); }
+      if (!node.array.length) write("[]");
+      else { write("["); work.push({ array: node.array, at: 0 }); }
     } else {
       const entries = sortedEntries(node.entries);
-      if (!entries.length) chunks.push("{}");
-      else { chunks.push("{"); work.push({ entries, at: 0 }); }
+      if (!entries.length) write("{}");
+      else { write("{"); work.push({ entries, at: 0 }); }
     }
   };
   emit(root);
@@ -70,17 +89,17 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
     const t = work[work.length - 1], n = "array" in t ? t.array.length : t.entries.length;
     if (t.at === n) {
       work.pop();
-      if (step) chunks.push("\n", step.repeat(work.length));
-      chunks.push("array" in t ? "]" : "}");
+      if (step) newline(work.length);
+      write("array" in t ? "]" : "}");
       continue;
     }
-    if (t.at) chunks.push(",");
-    if (step) chunks.push("\n", step.repeat(work.length));
+    if (t.at) write(",");
+    if (step) newline(work.length);
     const i = t.at++;
     if ("array" in t) emit(t.array[i]);
     else {
       const e = t.entries[i];
-      chunks.push(e.rawKey, step ? ": " : ":");
+      write(e.rawKey, step ? ": " : ":");
       emit(e.node);
     }
   }

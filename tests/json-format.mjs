@@ -33,3 +33,10 @@ test("compact transform does not add a smaller JavaScript recursion depth limit"
   const json = "[".repeat(11000) + "9007199254740993" + "]".repeat(11000);
   assert.equal(f(json), json);
 });
+
+test("huge indentation expansion stops with an actionable error while compact output stays unchanged", () => {
+  const json = "[".repeat(5200) + "0" + "]".repeat(5200);
+  assert.equal(f(json), json);
+  assert.throws(() => f(json, { indent: 4 }), { name: "RangeError", message: /less indentation or minify/ });
+  assert.equal(f("[[0]]", { indent: 4 }), "[\n    [\n        0\n    ]\n]");
+});

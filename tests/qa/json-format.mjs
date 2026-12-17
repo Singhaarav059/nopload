@@ -64,7 +64,7 @@ try {
           const result = ws.locator("section.kw-out");
           await page.waitForFunction(() => {
             const out = document.querySelector('[data-kit-tool="json-formatter"] section.kw-out');
-            return out?.getAttribute("aria-busy") !== "true" && /line 3|position|unexpected|expected/i.test(out?.textContent ?? "");
+            return out?.getAttribute("aria-busy") !== "true" && /isn.t valid JSON|line 3|position|unexpected|expected/i.test(out?.textContent ?? "");
           });
           assert.equal(await result.getByRole("button", {name:"Save",exact:true}).count(), 0);
           return "syntax error shown, no Save button";
