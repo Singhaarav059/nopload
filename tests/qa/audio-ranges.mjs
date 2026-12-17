@@ -1,5 +1,8 @@
 // Decoded audio contracts. Run against a local AllKit build, as in audio.mjs.
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { bundleKit } from "./lib/bundle.mjs";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
 
@@ -30,12 +33,20 @@ const bytesOf = (result) => {
 };
 const decode = (result) => {
   const bytes = bytesOf(result);
-  const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate", "-of", "json", "-i", "pipe:0"], { input: bytes })).streams[0];
-  const raw = execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", "pipe:0", "-f", "f32le", "pipe:1"], { input: bytes, maxBuffer: 4 * 1024 * 1024 });
-  const ch = info.channels, rate = Number(info.sample_rate), frames = raw.length / (ch * 4);
-  const sample = (index, channel = 0) => raw.readFloatLE((index * ch + channel) * 4);
-  must(info.codec_name === "pcm_s16le" && Number.isInteger(frames), "decodable WAV PCM expected");
-  return { ch, rate, seconds: frames / rate, sample, frames };
+  // ffprobe may exit after obtaining the stream header instead of draining a
+  // large stdin buffer. Both tools get the same complete, private fixture.
+  const dir = mkdtempSync(join(tmpdir(), "allkit-audio-oracle-")), file = join(dir, "output.wav");
+  try {
+    writeFileSync(file, bytes, { flag: "wx", mode: 0o600 });
+    const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate", "-of", "json", "-i", file])).streams[0];
+    const raw = execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-xerror", "-i", file, "-f", "f32le", "pipe:1"], { maxBuffer: 4 * 1024 * 1024 });
+    const ch = info.channels, rate = Number(info.sample_rate), frames = raw.length / (ch * 4);
+    const sample = (index, channel = 0) => raw.readFloatLE((index * ch + channel) * 4);
+    must(info.codec_name === "pcm_s16le" && Number.isInteger(frames), "decodable WAV PCM expected");
+    return { ch, rate, seconds: frames / rate, sample, frames };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 };
 const framesAround = ({ frames, rate }, sec, span) => {
   const a = Math.max(0, Math.round((sec - span / 2) * rate));

@@ -48,7 +48,7 @@ try {
             const next = find.getByRole("button", { name: "Next match" });
             await next.focus();
             await next.press("d");
-            assert.equal(await editor.locator('[data-tool="edit"]').getAttribute("aria-pressed"), "true");
+            assert.equal(await editor.locator('.pe2-tools > button.pe2-tool[data-tool="edit"]').getAttribute("aria-pressed"), "true");
             await next.press("Control+f");
             assert.equal(await input.evaluate((el) => el === document.activeElement), true);
             await input.press("Enter");
@@ -79,14 +79,15 @@ try {
             assert.equal(await editor.getByRole("button", { name: "Undo", exact: true }).isDisabled(), true);
             const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), editor.locator("[data-save]").click()]);
             const bytes = new Uint8Array(await readFile(await download.path()));
-            const pdf = await getDocument({ data: bytes, verbosity: 0 }).promise;
+            const loaded = getDocument({ data: bytes, verbosity: 0 });
             try {
+              const pdf = await loaded.promise;
               assert.equal(pdf.numPages, text.length);
               for (const [i, expected] of text.entries()) {
                 const content = await (await pdf.getPage(i + 1)).getTextContent();
                 assert.equal(content.items.filter((item) => "str" in item).map((item) => item.str).join(""), expected);
               }
-            } finally { await pdf.destroy(); }
+            } finally { await loaded.destroy(); }
             return "case, whole words, offscreen result, forward/backward wrap, no match, focus return, unchanged exported pages";
           } finally { await context.close(); }
         });
