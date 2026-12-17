@@ -136,11 +136,16 @@ jobs:
       - name: Batch folders, selective retry and phone settings
         if: matrix.browser == 'chromium' && (success() || failure())
         run: node tests/qa/batch-workspace.mjs chromium
-      - name: Document Editor page setup placement
+      - name: Document Editor page setup and narrow-phone export
         if: success() || failure()
         run: node tests/e2e/doc-editor.mjs ${{ matrix.browser }}
         env:
-          E2E_ONLY: "^Page setup is visible"
+          E2E_ONLY: "^(Page setup is visible|at 320px the editor fits)"
+      - name: Slides presentation keyboard focus and export
+        if: success() || failure()
+        run: node tests/e2e/slides-editor.mjs ${{ matrix.browser }}
+        env:
+          E2E_ONLY: "^present keyboard at "
       - name: Read aloud
         if: success() || failure()
         run: npm run test:e2e:listen -- ${{ matrix.browser }}
