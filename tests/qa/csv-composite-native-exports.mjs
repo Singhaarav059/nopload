@@ -9,6 +9,7 @@ const test=[
  {slug:'full',join:'full',dupes:'review',right, name:'joined.csv',out:'account,period,invoice,paid\nA,Jan,12,11\nA,Feb,30,29\nB,Jan,6,\nA,Mar,,2'},
  {slug:'first',join:'inner',dupes:'first',right:'month,id,paid\nFeb,A,29\nFeb,A,28\nJan,A,11',name:'joined.csv',out:'account,period,invoice,paid\nA,Jan,12,11\nA,Feb,30,29'},
  {slug:'review',join:'inner',dupes:'review',right:'month,id,paid\nFeb,A,29\nFeb,A,28',name:'join-conflicts.csv',out:'File,Key,Problem,Matches,Candidate keys\npaid.csv,"[""A"",""Feb""]",Duplicate matching key,2,"[""A"",""Feb""] · [""A"",""Feb""]"'},
+ {slug:'normalized',join:'inner',dupes:'review',match:'normalized',right:'month,id,paid\nFéb.,a,29\nJAN,a,11',name:'joined.csv',out:'account,period,invoice,paid\nA,Jan,12,11\nA,Feb,30,29'},
  {slug:'fuzzy',join:'inner',dupes:'review',right,match:'fuzzy',error:'Multiple key columns need Exact keys or normalized matching.'},
  {slug:'mismatched',join:'inner',dupes:'review',right,rightKeys:'month\npaid',error:'Enter additional key columns in matching order.'},
 ];
