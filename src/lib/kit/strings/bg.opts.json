@@ -992,6 +992,7 @@
 "Histogram bins": "Интервали на хистограмата",
 "Compare columns (empty = all)": "Сравняване на колони (празно = всички)",
 "Rows without duplicates": "Редове без дубликати",
+"Keep last matching row": "Запази последния съвпадащ ред",
 "Only the duplicates": "Само дубликатите",
 "Then": "След това",
 "Just report": "Само отчет",

@@ -992,6 +992,7 @@
 "Histogram bins": "Κλάσεις ιστογράμματος",
 "Compare columns (empty = all)": "Σύγκριση στηλών (κενό = όλες)",
 "Rows without duplicates": "Γραμμές χωρίς διπλότυπα",
+"Keep last matching row": "Διατήρηση τελευταίας γραμμής που ταιριάζει",
 "Only the duplicates": "Μόνο τα διπλότυπα",
 "Then": "Μετά",
 "Just report": "Μόνο αναφορά",

@@ -992,6 +992,7 @@
 "Histogram bins": "Vikapu vya histogramu",
 "Compare columns (empty = all)": "Linganisha safu wima (tupu = zote)",
 "Rows without duplicates": "Safu mlalo bila nakala",
+"Keep last matching row": "Hifadhi safu mlalo ya mwisho inayolingana",
 "Only the duplicates": "Nakala tu",
 "Then": "Kisha",
 "Just report": "Ripoti tu",

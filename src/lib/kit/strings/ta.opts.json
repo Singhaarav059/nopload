@@ -992,6 +992,7 @@
 "Histogram bins": "ஹிஸ்டோகிராம் தொட்டிகள்",
 "Compare columns (empty = all)": "ஒப்பிட வேண்டிய நெடுவரிசைகள் (காலி = அனைத்தும்)",
 "Rows without duplicates": "நகல்கள் இல்லாத வரிசைகள்",
+"Keep last matching row": "கடைசியாகப் பொருந்திய வரிசையை வைத்திரு",
 "Only the duplicates": "நகல்கள் மட்டும்",
 "Then": "பிறகு",
 "Just report": "அறிக்கை மட்டும்",

@@ -1,6 +1,6 @@
 import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, num, rg, tx, own, jsonProblem, batchSome, pairOf } from "./types";
 import { km } from "./msg";
-import { table, toCsv, parseCsv, inspectCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
+import { table, toCsv, duplicateRows, parseCsv, inspectCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
 import { flatten, DATA_FORMAT_TOOLS } from "./developer";
@@ -37,7 +37,7 @@ function joinFiles(files: File[], ts: Table[], o: Vals): Out {
   const match = String(o.keyMatch ?? (o.fuzzy ? "fuzzy" : "exact")), duplicates = String(o.duplicates ?? (o.all ? "all" : "review"));
   for (let i = 1; i < ts.length; i++) {
     const spec = String(o.key2).trim(), k2 = spec ? colAt(ts[i], spec) : colAt(ts[i], acc.head[k1]);
-    if (k2 < 0) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
+    if (k2 < 0 || k2 >= ts[i].head.length) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
     const j = joinTables(acc, ts[i], {
       key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full",
       exact: match === "exact", fuzzy: match === "fuzzy", threshold: Math.min(1, Math.max(0.5, num(o.confidence, 84) / 100)),
@@ -270,7 +270,7 @@ export const DATA_TOOLS: KitTool[] = [
     let rows = t.rows.map((r) => (o.trim ? r.map((x) => x.trim().replace(/\s{2,}/g, " ")) : r));
     if (o.empty) rows = rows.filter((r) => r.some((x) => x.trim()));
     if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = r.join("\u0001"); if (seen.has(k)) return false; seen.add(k); return true; }); }
-    let head = t.head.map((h) => (o.snake ? h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : h.trim()));
+    let head = t.head.map((h, i) => (o.snake ? (h.trim().normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_|_$/g, "") || `column_${i + 1}`) : h.trim()));
     if (o.emptyCols) { const keep = head.map((_, i) => rows.some((r) => r[i]?.trim())); head = head.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
     return { parts: [{ stats: [[km("Rows before"), t.rows.length], [km("Rows after"), rows.length]] }, ...([tableOut({ head, rows }, "clean.csv")] as Out[])] };
   } }),
@@ -281,15 +281,11 @@ export const DATA_TOOLS: KitTool[] = [
     const xi = colIndex(t, String(o.x));
     return { svg: chart(String(o.kind), t.rows.map((r) => r[xi]), ys.map((i) => ({ name: t.head[i], values: t.rows.map((r) => toNum(r[i] ?? "") || 0) })), String(o.title), { w: +o.w, h: +o.h }), name: "chart.svg" };
   } }),
-  c({ slug: "csv-duplicates", name: "CSV Duplicate Finder", desc: "Find and remove duplicate rows, by all or chosen columns", opts: [delimOpt, tx("cols", "Compare columns (empty = all)", "name,city"), sel("keep", "Output", [["unique", "Rows without duplicates"], ["dupes", "Only the duplicates"]])], run: ({ text, o }) => {
+  c({ slug: "csv-duplicates", name: "CSV Duplicate Finder", desc: "Find and remove duplicate rows, by all or chosen columns", opts: [delimOpt, tx("cols", "Compare columns (empty = all)", "name,city"), sel("keep", "Output", [["unique", "Rows without duplicates"], ["last", "Keep last matching row"], ["dupes", "Only the duplicates"]])], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const idx = String(o.cols).trim() ? String(o.cols).split(",").map((s) => colIndex(t, s)) : t.head.map((_, i) => i);
-    const count = new Map<string, number>();
-    const key = (r: string[]) => idx.map((i) => (r[i] ?? "").trim().toLowerCase()).join("\u0001");
-    for (const r of t.rows) count.set(key(r), (count.get(key(r)) ?? 0) + 1);
-    const seen = new Set<string>();
-    const rows = o.keep === "dupes" ? t.rows.filter((r) => count.get(key(r))! > 1) : t.rows.filter((r) => { const k = key(r); if (seen.has(k)) return false; seen.add(k); return true; });
-    return { parts: [{ stats: [[km("Rows"), t.rows.length], [km("Duplicate rows"), t.rows.length - count.size]] }, tableOut({ head: t.head, rows }, "deduped.csv")] };
+    const { rows, duplicates } = duplicateRows(t.rows, idx, o.keep);
+    return { parts: [{ stats: [[km("Rows"), t.rows.length], [km("Duplicate rows"), duplicates]] }, tableOut({ head: t.head, rows }, "deduped.csv")] };
   } }),
   c({ slug: "csv-missing", name: "CSV Missing Values", desc: "Find empty cells, and fill or drop them", opts: [delimOpt, sel("act", "Then", [["report", "Just report"], ["drop", "Drop rows with gaps"], ["fill", "Fill with a value"], ["mean", "Fill numbers with the column mean"]]), tx("fill", "Fill value", "N/A")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });

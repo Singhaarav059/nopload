@@ -992,6 +992,7 @@
 "Histogram bins": "हिस्टोग्राम बिन",
 "Compare columns (empty = all)": "तुलना करायचे स्तंभ (रिकामे = सर्व)",
 "Rows without duplicates": "पुनरावृत्तीशिवाय ओळी",
+"Keep last matching row": "जुळणारी शेवटची ओळ ठेवा",
 "Only the duplicates": "फक्त पुनरावृत्ती",
 "Then": "त्यानंतर",
 "Just report": "फक्त अहवाल द्या",

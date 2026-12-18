@@ -992,6 +992,7 @@
 "Histogram bins": "Intervalos del histograma",
 "Compare columns (empty = all)": "Comparar columnas (vacío = todas)",
 "Rows without duplicates": "Filas sin duplicados",
+"Keep last matching row": "Conservar la última fila coincidente",
 "Only the duplicates": "Solo los duplicados",
 "Then": "Después",
 "Just report": "Solo informar",

@@ -992,6 +992,7 @@
 "Histogram bins": "హిస్టోగ్రామ్ బిన్‌లు",
 "Compare columns (empty = all)": "పోల్చాల్సిన కాలమ్‌లు (ఖాళీ = అన్నీ)",
 "Rows without duplicates": "నకిలీలు లేని వరుసలు",
+"Keep last matching row": "సరిపోలిన చివరి వరుసను ఉంచండి",
 "Only the duplicates": "నకిలీలు మాత్రమే",
 "Then": "ఆ తర్వాత",
 "Just report": "నివేదిక మాత్రమే",

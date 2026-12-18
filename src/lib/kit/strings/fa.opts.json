@@ -992,6 +992,7 @@
 "Histogram bins": "بازه‌های هیستوگرام",
 "Compare columns (empty = all)": "ستون‌های مقایسه (خالی = همه)",
 "Rows without duplicates": "ردیف‌ها بدون تکراری‌ها",
+"Keep last matching row": "آخرین ردیف منطبق را نگه دارید",
 "Only the duplicates": "فقط تکراری‌ها",
 "Then": "سپس",
 "Just report": "فقط گزارش",

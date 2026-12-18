@@ -992,6 +992,7 @@
 "Histogram bins": "จำนวนช่วงฮิสโตแกรม",
 "Compare columns (empty = all)": "คอลัมน์ที่เปรียบเทียบ (ว่าง = ทั้งหมด)",
 "Rows without duplicates": "แถวที่ไม่ซ้ำ",
+"Keep last matching row": "เก็บแถวสุดท้ายที่ตรงกัน",
 "Only the duplicates": "เฉพาะแถวที่ซ้ำ",
 "Then": "จากนั้น",
 "Just report": "รายงานอย่างเดียว",

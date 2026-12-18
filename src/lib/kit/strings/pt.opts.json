@@ -992,6 +992,7 @@
 "Histogram bins": "Classes do histograma",
 "Compare columns (empty = all)": "Comparar colunas (vazio = todas)",
 "Rows without duplicates": "Linhas sem duplicatas",
+"Keep last matching row": "Manter a última linha correspondente",
 "Only the duplicates": "Só as duplicatas",
 "Then": "Depois",
 "Just report": "Só relatar",

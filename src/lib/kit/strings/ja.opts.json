@@ -992,6 +992,7 @@
 "Histogram bins": "ヒストグラムの階級数",
 "Compare columns (empty = all)": "比較する列（空欄 = すべて）",
 "Rows without duplicates": "重複のない行",
+"Keep last matching row": "最後に一致した行を残す",
 "Only the duplicates": "重複行のみ",
 "Then": "その後",
 "Just report": "報告のみ",

@@ -992,6 +992,7 @@
 "Histogram bins": "히스토그램 구간",
 "Compare columns (empty = all)": "비교할 열(비우면 전체)",
 "Rows without duplicates": "중복 없는 행",
+"Keep last matching row": "마지막 일치 행 유지",
 "Only the duplicates": "중복만",
 "Then": "그다음",
 "Just report": "보고만",

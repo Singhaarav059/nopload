@@ -992,6 +992,7 @@
 "Histogram bins": "ہسٹوگرام کے خانے",
 "Compare columns (empty = all)": "کالمز کا موازنہ (خالی = سب)",
 "Rows without duplicates": "بغیر نقول کی قطاریں",
+"Keep last matching row": "آخری مماثل قطار برقرار رکھیں",
 "Only the duplicates": "صرف نقول",
 "Then": "پھر",
 "Just report": "صرف رپورٹ کریں",

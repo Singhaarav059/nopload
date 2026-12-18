@@ -219,3 +219,19 @@ export function pivotTable(t: Table, rowFields: number[], colField: number, valF
   const rows = list.map((g, i) => [...g.key, ...grid[i], ...(colField >= 0 ? [rowTotals[i]] : [])]);
   return { head, rows, cols: cks, rowKeys: list.map((g) => g.key), grid, rowTotals, colTotals: colAll.map(out), total: out(grand) };
 }
+
+/** Keep surviving rows in input order, including when selecting the last match. */
+export function duplicateRows(source: string[][], idx: number[], mode: unknown) {
+  const groups = new Map<string, { first: number; last: number; count: number }>();
+  const key = (r: string[]) => JSON.stringify(idx.map((i) => (r[i] ?? "").trim().toLowerCase()));
+  source.forEach((r, i) => {
+    const k = key(r), g = groups.get(k);
+    if (g) { g.last = i; g.count++; }
+    else groups.set(k, { first: i, last: i, count: 1 });
+  });
+  const rows = source.filter((r, i) => {
+    const g = groups.get(key(r))!;
+    return mode === "dupes" ? g.count > 1 : i === (mode === "last" ? g.last : g.first);
+  });
+  return { rows, duplicates: source.length - groups.size };
+}

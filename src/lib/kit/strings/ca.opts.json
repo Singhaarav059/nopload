@@ -992,6 +992,7 @@
 "Histogram bins": "Intervals de l’histograma",
 "Compare columns (empty = all)": "Compara les columnes (buit = totes)",
 "Rows without duplicates": "Files sense duplicats",
+"Keep last matching row": "Conserva l’última fila coincident",
 "Only the duplicates": "Només els duplicats",
 "Then": "Després",
 "Just report": "Només l’informe",
