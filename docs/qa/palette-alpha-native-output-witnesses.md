@@ -10,8 +10,8 @@ The synthetic palette has an asymmetric semi-transparent RGBA color (`#0f408080`
 | JSON/design tokens | `tokens.json` | Original RGBA values unchanged with `$type: color`; verified by JSON parser. |
 | SwiftUI | `Colors.swift` | Preserve all RGB and opacity values when decoded to 8-bit channels; opaque output retains the original initializer. |
 | Android XML | `colors.xml` | Valid XML; exact ARGB `#800F4080`, `#1256AB`, and `#00AB5689`. |
-| SCSS | `_colors.scss` | Exact original RGBA values in the variable declarations, WebKit on unchanged baseline. |
-| Tailwind | `colors.js` | Exact original RGBA values in all three config entries, WebKit on unchanged baseline. |
+| SCSS | `_colors.scss` | Exact original RGBA values in the variable declarations, Chromium and WebKit on unchanged baseline. |
+| Tailwind | `colors.js` | Exact original RGBA values in all three config entries, Chromium and WebKit on unchanged baseline. |
 
 Target format references: [Android color resources](https://developer.android.com/guide/topics/resources/more-resources#Color) and [SwiftUI sRGB Color initializer](https://developer.apple.com/documentation/swiftui/color/init(_:red:green:blue:opacity:)).
 
@@ -21,4 +21,4 @@ Product patch `302783702c64638bd36350e4bddd0b5019ab86bb`; patched browser eviden
 BASE_URL=https://<preview> node tests/qa/palette-alpha-native-exports.mjs chromium webkit
 ```
 
-Not covered: SCSS/Tailwind in Chromium (shared browser cache cleared during a cloud reconnect), unusual or duplicate names, alternate input color notation, wide-gamut fidelity, desktop and physical Safari, or compiling the exported snippets in Xcode/Android Studio.
+Not covered: unusual or duplicate names, alternate input color notation, wide-gamut fidelity, desktop and physical Safari, or compiling the exported snippets in Xcode/Android Studio.
