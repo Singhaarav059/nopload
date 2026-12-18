@@ -200,7 +200,9 @@ export const FILE_TOOLS: KitTool[] = [
       const dot = x.name.lastIndexOf("."), base = dot > 0 ? x.name.slice(0, dot) : x.name, ext = dot > 0 ? x.name.slice(dot + 1) : "";
       let nb = base; if (String(o.find)) nb = nb.split(String(o.find)).join(String(o.rep));
       const d = new Date(x.lastModified), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      let n = String(o.pattern).replace(/\{name\}/g, nb).replace(/\{n\}/g, String(+o.start + i).padStart(+o.pad, "0")).replace(/\{date\}/g, date).replace(/\{ext\}/g, ext);
+      const tokens = { name: nb, n: String(+o.start + i).padStart(+o.pad, "0"), date, ext };
+      // Expand only tokens written in the pattern, not braces or dollar signs from a filename.
+      let n = String(o.pattern).replace(/\{(name|n|date|ext)\}/g, (_, key: keyof typeof tokens) => tokens[key]);
       n = caseFn(n, String(o.case)).replace(/[\\/:*?"<>|]/g, "_");
       let full = ext && !String(o.pattern).includes("{ext}") ? `${n}.${ext.toLowerCase()}` : n, k = 2;
       while (used.has(full)) full = full.replace(/(\.[^.]*)?$/, `-${k++}$1`);
