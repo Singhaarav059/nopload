@@ -5773,5 +5773,8 @@
  "Perspective correction": "Correcció de perspectiva",
  "Match the four corners to the object. You can also use the arrow keys.": "Ajusta les quatre cantonades als límits de l’objecte. També pots fer servir les tecles de fletxa.",
  "Corner {n}": "Cantonada {n}",
- "Arrange the corners without crossing the sides.": "Col·loca les cantonades de manera que els costats no s’encreuin."
+ "Arrange the corners without crossing the sides.": "Col·loca les cantonades de manera que els costats no s’encreuin.",
+"Crossfade curve": "Corba de fosa encadenada",
+"Equal power": "Potència constant",
+"Reduced the output level to prevent clipping.": "S’ha reduït el nivell de sortida per evitar la saturació."
 }

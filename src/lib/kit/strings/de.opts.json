@@ -5773,5 +5773,8 @@
  "Perspective correction": "Perspektivkorrektur",
  "Match the four corners to the object. You can also use the arrow keys.": "Richten Sie die vier Ecken am Objekt aus. Sie können auch die Pfeiltasten verwenden.",
  "Corner {n}": "Ecke {n}",
- "Arrange the corners without crossing the sides.": "Ordnen Sie die Ecken so an, dass sich die Seiten nicht kreuzen."
+ "Arrange the corners without crossing the sides.": "Ordnen Sie die Ecken so an, dass sich die Seiten nicht kreuzen.",
+"Crossfade curve": "Überblendkurve",
+"Equal power": "Konstante Leistung",
+"Reduced the output level to prevent clipping.": "Ausgangspegel reduziert, um Übersteuerung zu vermeiden."
 }

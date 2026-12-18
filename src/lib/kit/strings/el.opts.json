@@ -5773,5 +5773,8 @@
  "Perspective correction": "Διόρθωση προοπτικής",
  "Match the four corners to the object. You can also use the arrow keys.": "Ευθυγραμμίστε τις τέσσερις γωνίες με τα άκρα του αντικειμένου. Μπορείτε επίσης να χρησιμοποιήσετε τα πλήκτρα βέλους.",
  "Corner {n}": "Γωνία {n}",
- "Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές."
+ "Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές.",
+"Crossfade curve": "Καμπύλη σταδιακής μίξης",
+"Equal power": "Σταθερή ισχύς",
+"Reduced the output level to prevent clipping.": "Η στάθμη εξόδου μειώθηκε για να αποφευχθεί ο ψαλιδισμός."
 }

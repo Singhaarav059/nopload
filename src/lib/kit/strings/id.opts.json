@@ -5773,5 +5773,8 @@
  "Perspective correction": "Koreksi perspektif",
  "Match the four corners to the object. You can also use the arrow keys.": "Sejajarkan keempat sudut dengan tepi objek. Anda juga dapat menggunakan tombol panah.",
  "Corner {n}": "Sudut {n}",
- "Arrange the corners without crossing the sides.": "Atur sudut agar sisi-sisinya tidak saling bersilangan."
+ "Arrange the corners without crossing the sides.": "Atur sudut agar sisi-sisinya tidak saling bersilangan.",
+"Crossfade curve": "Kurva crossfade",
+"Equal power": "Daya konstan",
+"Reduced the output level to prevent clipping.": "Level keluaran diturunkan untuk mencegah kliping."
 }

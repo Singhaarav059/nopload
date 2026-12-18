@@ -5773,5 +5773,8 @@
  "Perspective correction": "Корекция на перспективата",
  "Match the four corners to the object. You can also use the arrow keys.": "Нагласете четирите ъгъла по краищата на обекта. Можете да използвате и клавишите със стрелки.",
  "Corner {n}": "Ъгъл {n}",
- "Arrange the corners without crossing the sides.": "Подредете ъглите така, че страните да не се пресичат."
+ "Arrange the corners without crossing the sides.": "Подредете ъглите така, че страните да не се пресичат.",
+"Crossfade curve": "Крива на преливането",
+"Equal power": "Равна мощност",
+"Reduced the output level to prevent clipping.": "Изходното ниво е намалено, за да се избегне клипинг."
 }

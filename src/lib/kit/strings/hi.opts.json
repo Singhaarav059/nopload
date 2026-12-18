@@ -5773,5 +5773,8 @@
  "Perspective correction": "परिप्रेक्ष्य सुधार",
  "Match the four corners to the object. You can also use the arrow keys.": "चारों कोनों को वस्तु के किनारों से मिलाएँ। आप तीर वाली कुंजियों का भी इस्तेमाल कर सकते हैं।",
  "Corner {n}": "कोना {n}",
- "Arrange the corners without crossing the sides.": "कोनों को ऐसे रखें कि किनारे एक-दूसरे को न काटें।"
+ "Arrange the corners without crossing the sides.": "कोनों को ऐसे रखें कि किनारे एक-दूसरे को न काटें।",
+"Crossfade curve": "क्रॉसफ़ेड वक्र",
+"Equal power": "समान शक्ति",
+"Reduced the output level to prevent clipping.": "क्लिपिंग रोकने के लिए आउटपुट स्तर घटाया गया।"
 }

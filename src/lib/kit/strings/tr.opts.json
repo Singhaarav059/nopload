@@ -5773,5 +5773,8 @@
  "Perspective correction": "Perspektif düzeltme",
  "Match the four corners to the object. You can also use the arrow keys.": "Dört köşeyi nesnenin kenarlarıyla hizalayın. Ok tuşlarını da kullanabilirsiniz.",
  "Corner {n}": "Köşe {n}",
- "Arrange the corners without crossing the sides.": "Köşeleri kenarlar kesişmeyecek şekilde yerleştirin."
+ "Arrange the corners without crossing the sides.": "Köşeleri kenarlar kesişmeyecek şekilde yerleştirin.",
+"Crossfade curve": "Çapraz geçiş eğrisi",
+"Equal power": "Sabit güç",
+"Reduced the output level to prevent clipping.": "Kırpılmayı önlemek için çıkış seviyesi düşürüldü."
 }

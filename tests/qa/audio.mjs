@@ -47,7 +47,33 @@ const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${
 const stat = (r, k) => (r.stats ?? []).find(([a]) => a === k)?.[1];
 const ref = ebur(join(FX, "quiet.wav"));
 
+if (!only || ["joiner curve linear midpoint","joiner curve power midpoint","joiner curve power prevents clipping"].some(name=>only.test(name))) {
+  for (const [name, frequency, volume] of [["curve-a",440,3],["curve-b",880,3],["curve-loud",440,7.6]]) ff("-f","lavfi","-i",`sine=frequency=${frequency}:duration=2:sample_rate=48000`,"-af",`volume=${volume}`,join(FX,`${name}.wav`));
+}
+const curvePCM = (r, p) => {
+  near(p[0].dur, 3, 0.01, "2+2-1 second overlap");
+  const path = join(FX,"curve-output.wav");
+  writeFileSync(path,Buffer.from(r.files[0].b64,"base64"));
+  const data = ff("-i",path,"-ac","1","-ar","8000","-f","f32le","pipe:1");
+  const rmsAt = at => {
+    let sum = 0;
+    for(let i=0;i<400;i++){const v=data.readFloatLE((Math.round(at*8000)-200+i)*4);sum+=v*v;}
+    return Math.sqrt(sum/400);
+  };
+  let peak=0;for(let i=0;i<data.length;i+=4)peak=Math.max(peak,Math.abs(data.readFloatLE(i)));
+  return { relation:rmsAt(1.5)/rmsAt(0.5), outside:rmsAt(0.5), peak };
+};
 const CASES = [
+  ["joiner curve power midpoint", "audio-joiner", ["curve-a.wav","curve-b.wav"], { transition:"crossfade", xf:1, curve:"power", afmt:"wav" }, (r,p)=>{
+    const d=curvePCM(r,p);near(d.relation,1,0.015,"equal-power mid / solo RMS");console.log(d);
+  }],
+  ["joiner curve power prevents clipping", "audio-joiner", ["curve-loud.wav","curve-loud.wav"], { transition:"crossfade", xf:1, curve:"power", afmt:"wav" }, (r,p)=>{
+    const d=curvePCM(r,p);must(d.peak>0.98&&d.peak<1,`peak ${d.peak}`);must(/prevent clipping/.test(r.note??""),r.note);console.log(d);
+  }],
+  ["joiner curve linear midpoint", "audio-joiner", ["curve-a.wav","curve-b.wav"], { transition:"crossfade", xf:1, afmt:"wav" }, (r,p)=>{
+    const d=curvePCM(r,p);near(d.relation,Math.SQRT1_2,0.015,"linear mid / solo RMS");console.log(d);
+  }],
+
   ["joiner short clip only limits its own crossfade", "audio-joiner", ["short.wav", "tone.mp3", "bursts.wav"], { transition: "crossfade", xf: 1, gap: 2, afmt: "wav" }, (r, p) => {
     near(p[0].dur, 11.1, 0.06, "one 0.1-second and one 1-second overlap");
     must(/shortened/.test(r.note ?? ""), r.note);

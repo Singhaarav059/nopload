@@ -5773,5 +5773,8 @@
  "Perspective correction": "اصلاح پرسپکتیو",
  "Match the four corners to the object. You can also use the arrow keys.": "چهار گوشه را با لبه‌های سوژه هم‌تراز کنید. می‌توانید از کلیدهای جهت‌نما هم استفاده کنید.",
  "Corner {n}": "گوشهٔ {n}",
- "Arrange the corners without crossing the sides.": "گوشه‌ها را طوری قرار دهید که ضلع‌ها از روی هم عبور نکنند."
+ "Arrange the corners without crossing the sides.": "گوشه‌ها را طوری قرار دهید که ضلع‌ها از روی هم عبور نکنند.",
+"Crossfade curve": "منحنی محوشدن متقابل",
+"Equal power": "توان برابر",
+"Reduced the output level to prevent clipping.": "سطح خروجی برای جلوگیری از برش صدا کاهش یافت."
 }

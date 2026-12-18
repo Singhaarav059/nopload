@@ -5773,5 +5773,8 @@
  "Perspective correction": "கண்ணோட்டத் திருத்தம்",
  "Match the four corners to the object. You can also use the arrow keys.": "நான்கு மூலைகளையும் பொருளின் விளிம்புகளுடன் பொருத்துங்கள். அம்புக்குறி விசைகளையும் பயன்படுத்தலாம்.",
  "Corner {n}": "மூலை {n}",
- "Arrange the corners without crossing the sides.": "பக்கங்கள் ஒன்றையொன்று கடக்காத வகையில் மூலைகளை அமைக்கவும்."
+ "Arrange the corners without crossing the sides.": "பக்கங்கள் ஒன்றையொன்று கடக்காத வகையில் மூலைகளை அமைக்கவும்.",
+"Crossfade curve": "ஒலிக் கலப்பு வளைவு",
+"Equal power": "சமமான திறன்",
+"Reduced the output level to prevent clipping.": "கிளிப்பிங்கைத் தவிர்க்க வெளியீட்டு அளவு குறைக்கப்பட்டது."
 }

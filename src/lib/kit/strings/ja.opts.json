@@ -5773,5 +5773,8 @@
  "Perspective correction": "遠近補正",
  "Match the four corners to the object. You can also use the arrow keys.": "四隅を対象物の端に合わせます。矢印キーでも調整できます。",
  "Corner {n}": "角 {n}",
- "Arrange the corners without crossing the sides.": "辺が交差しないように角を配置してください。"
+ "Arrange the corners without crossing the sides.": "辺が交差しないように角を配置してください。",
+"Crossfade curve": "クロスフェード曲線",
+"Equal power": "等パワー",
+"Reduced the output level to prevent clipping.": "クリッピングを防ぐため出力レベルを下げました。"
 }

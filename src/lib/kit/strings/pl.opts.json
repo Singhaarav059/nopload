@@ -5773,5 +5773,8 @@
  "Perspective correction": "Korekcja perspektywy",
  "Match the four corners to the object. You can also use the arrow keys.": "Dopasuj cztery narożniki do krawędzi obiektu. Możesz także użyć klawiszy strzałek.",
  "Corner {n}": "Narożnik {n}",
- "Arrange the corners without crossing the sides.": "Ustaw narożniki tak, aby boki się nie przecinały."
+ "Arrange the corners without crossing the sides.": "Ustaw narożniki tak, aby boki się nie przecinały.",
+"Crossfade curve": "Krzywa przenikania",
+"Equal power": "Stała moc",
+"Reduced the output level to prevent clipping.": "Poziom wyjściowy obniżono, aby uniknąć przesterowania."
 }

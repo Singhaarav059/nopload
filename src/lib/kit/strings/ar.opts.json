@@ -5773,5 +5773,8 @@
  "Perspective correction": "تصحيح المنظور",
  "Match the four corners to the object. You can also use the arrow keys.": "طابق الزوايا الأربع مع حدود العنصر. يمكن أيضًا استخدام مفاتيح الأسهم.",
  "Corner {n}": "الزاوية {n}",
- "Arrange the corners without crossing the sides.": "رتّب الزوايا بحيث لا تتقاطع الأضلاع."
+ "Arrange the corners without crossing the sides.": "رتّب الزوايا بحيث لا تتقاطع الأضلاع.",
+"Crossfade curve": "منحنى التلاشي المتداخل",
+"Equal power": "قدرة متساوية",
+"Reduced the output level to prevent clipping.": "خُفّض مستوى الخرج لمنع التشويه الناتج عن القص."
 }

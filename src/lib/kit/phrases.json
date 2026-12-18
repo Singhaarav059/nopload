@@ -3002,6 +3002,7 @@
    "Stopped.",
    "Could not read {name} as audio. Remove or replace it, then join again.",
    "Crossfade shortened where a clip was too short for the selected duration.",
+   "Reduced the output level to prevent clipping.",
    "Write the target like −16.",
    "This recording is silent (below −70 LUFS), so there's no loudness to set.",
    "{want} LUFS can't be reached with peaks under {tp} dBTP without distorting: raise the ceiling or pick a quieter target",

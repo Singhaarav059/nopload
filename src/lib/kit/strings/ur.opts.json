@@ -5773,5 +5773,8 @@
  "Perspective correction": "پرسپیکٹو کی درستگی",
  "Match the four corners to the object. You can also use the arrow keys.": "چاروں کونوں کو شے کے کناروں سے ملائیں۔ آپ تیر والے بٹن بھی استعمال کر سکتے ہیں۔",
  "Corner {n}": "کونا {n}",
- "Arrange the corners without crossing the sides.": "کونوں کو اس طرح رکھیں کہ اطراف ایک دوسرے کو نہ کاٹیں۔"
+ "Arrange the corners without crossing the sides.": "کونوں کو اس طرح رکھیں کہ اطراف ایک دوسرے کو نہ کاٹیں۔",
+"Crossfade curve": "کراس فیڈ کا منحنی خاکہ",
+"Equal power": "یکساں طاقت",
+"Reduced the output level to prevent clipping.": "کلپنگ سے بچنے کے لیے آؤٹ پٹ کی سطح کم کی گئی۔"
 }

@@ -5773,5 +5773,8 @@
  "Perspective correction": "透視校正",
  "Match the four corners to the object. You can also use the arrow keys.": "將四個角對準物體的邊緣。也可以使用方向鍵微調。",
  "Corner {n}": "角 {n}",
- "Arrange the corners without crossing the sides.": "請調整四角，使各邊不相交。"
+ "Arrange the corners without crossing the sides.": "請調整四角，使各邊不相交。",
+"Crossfade curve": "交叉淡化曲線",
+"Equal power": "等功率",
+"Reduced the output level to prevent clipping.": "已降低輸出電平以防止削波。"
 }

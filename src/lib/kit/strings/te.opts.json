@@ -5773,5 +5773,8 @@
  "Perspective correction": "దృక్కోణ సవరణ",
  "Match the four corners to the object. You can also use the arrow keys.": "నాలుగు మూలలను వస్తువు అంచులకు సరిపోల్చండి. బాణం కీలను కూడా ఉపయోగించవచ్చు.",
  "Corner {n}": "మూల {n}",
- "Arrange the corners without crossing the sides.": "భుజాలు ఒకదానినొకటి దాటకుండా మూలలను అమర్చండి."
+ "Arrange the corners without crossing the sides.": "భుజాలు ఒకదానినొకటి దాటకుండా మూలలను అమర్చండి.",
+"Crossfade curve": "క్రాస్‌ఫేడ్ వక్రరేఖ",
+"Equal power": "సమాన శక్తి",
+"Reduced the output level to prevent clipping.": "క్లిప్పింగ్‌ను నివారించడానికి అవుట్‌పుట్ స్థాయిని తగ్గించాం."
 }

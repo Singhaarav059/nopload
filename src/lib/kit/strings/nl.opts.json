@@ -5773,5 +5773,8 @@
  "Perspective correction": "Perspectiefcorrectie",
  "Match the four corners to the object. You can also use the arrow keys.": "Lijn de vier hoeken uit met de randen van het object. Je kunt ook de pijltoetsen gebruiken.",
  "Corner {n}": "Hoek {n}",
- "Arrange the corners without crossing the sides.": "Plaats de hoeken zo dat de zijden elkaar niet kruisen."
+ "Arrange the corners without crossing the sides.": "Plaats de hoeken zo dat de zijden elkaar niet kruisen.",
+"Crossfade curve": "Crossfadecurve",
+"Equal power": "Constant vermogen",
+"Reduced the output level to prevent clipping.": "Het uitgangsniveau is verlaagd om clipping te voorkomen."
 }

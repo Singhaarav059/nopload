@@ -5773,5 +5773,8 @@
  "Perspective correction": "Kurekebisha mtazamo",
  "Match the four corners to the object. You can also use the arrow keys.": "Linganisha pembe nne na kingo za kitu. Unaweza pia kutumia vitufe vya mishale.",
  "Corner {n}": "Pembe {n}",
- "Arrange the corners without crossing the sides.": "Panga pembe ili pande zisikatane."
+ "Arrange the corners without crossing the sides.": "Panga pembe ili pande zisikatane.",
+"Crossfade curve": "Mkondo wa mpito wa sauti",
+"Equal power": "Nguvu sawa",
+"Reduced the output level to prevent clipping.": "Kiwango cha sauti ya kutoa kilipunguzwa ili kuepuka kukatika kwa vilele."
 }

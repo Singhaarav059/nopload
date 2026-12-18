@@ -5773,5 +5773,8 @@
  "Perspective correction": "Коррекция перспективы",
  "Match the four corners to the object. You can also use the arrow keys.": "Совместите четыре угла с краями объекта. Можно также использовать клавиши со стрелками.",
  "Corner {n}": "Угол {n}",
- "Arrange the corners without crossing the sides.": "Разместите углы так, чтобы стороны не пересекались."
+ "Arrange the corners without crossing the sides.": "Разместите углы так, чтобы стороны не пересекались.",
+"Crossfade curve": "Кривая плавного перехода",
+"Equal power": "Постоянная мощность",
+"Reduced the output level to prevent clipping.": "Уровень вывода снижен, чтобы избежать клиппинга."
 }

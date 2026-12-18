@@ -5773,5 +5773,8 @@
  "Perspective correction": "แก้เพอร์สเปกทีฟ",
  "Match the four corners to the object. You can also use the arrow keys.": "จัดมุมทั้งสี่ให้ตรงกับขอบวัตถุ ใช้แป้นลูกศรเพื่อปรับได้เช่นกัน",
  "Corner {n}": "มุม {n}",
- "Arrange the corners without crossing the sides.": "จัดมุมให้ด้านต่าง ๆ ไม่ตัดกัน"
+ "Arrange the corners without crossing the sides.": "จัดมุมให้ด้านต่าง ๆ ไม่ตัดกัน",
+"Crossfade curve": "เส้นโค้งการเฟดเสียงซ้อน",
+"Equal power": "กำลังคงที่",
+"Reduced the output level to prevent clipping.": "ลดระดับเสียงขาออกเพื่อป้องกันเสียงแตก"
 }

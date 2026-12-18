@@ -5773,5 +5773,8 @@
  "Perspective correction": "Корекція перспективи",
  "Match the four corners to the object. You can also use the arrow keys.": "Сумістіть чотири кути з краями об’єкта. Можна також використовувати клавіші зі стрілками.",
  "Corner {n}": "Кут {n}",
- "Arrange the corners without crossing the sides.": "Розташуйте кути так, щоб сторони не перетиналися."
+ "Arrange the corners without crossing the sides.": "Розташуйте кути так, щоб сторони не перетиналися.",
+"Crossfade curve": "Крива плавного переходу",
+"Equal power": "Стала потужність",
+"Reduced the output level to prevent clipping.": "Рівень виходу знижено, щоб уникнути кліпінгу."
 }

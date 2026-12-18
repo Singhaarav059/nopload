@@ -224,6 +224,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     opts: [
       sel("transition", "Between clips", [["cut", "Join directly"], ["crossfade", "Crossfade"], ["gap", "Insert silence"]]),
       { ...rg("xf", "Crossfade", 1, 0.1, 10, 0.1, "s"), when: { key: "transition", is: ["crossfade"] } } as Opt,
+      { ...sel("curve", "Crossfade curve", [["linear", "Linear"], ["power", "Equal power"]]), when: { key: "transition", is: ["crossfade"] } } as Opt,
       { ...rg("gap", "Silence between", 1, 0.1, 10, 0.1, "s"), when: { key: "transition", is: ["gap"] } } as Opt,
       ...bitsOpt,
     ],
@@ -250,6 +251,7 @@ export const MEDIA_TOOLS: KitTool[] = [
       const overlaps = same.slice(1).map((b, i) => Math.min(xf, Math.floor(Math.min(same[i].length, b.length) / 2)));
       const total = same.reduce((n, b) => n + b.length, 0) + gap * (same.length - 1) - overlaps.reduce((a, b) => a + b, 0);
       const out = makeBuffer(ch, total, rate);
+      const equalPower = xf > 0 && o.curve === "power";
       let at = 0;
       for (const [k, b] of same.entries()) {
         if (signal?.aborted) return stopped();
@@ -257,13 +259,24 @@ export const MEDIA_TOOLS: KitTool[] = [
         for (let c = 0; c < ch; c++) {
           const dst = out.getChannelData(c), src = b.getChannelData(Math.min(c, b.numberOfChannels - 1));
           for (let i = 0; i < src.length; i++) {
-            const gain = i < fadeIn ? i / fadeIn : fadeOut && i >= src.length - fadeOut ? (src.length - i) / fadeOut : 1;
-            dst[at + i] += src[i] * gain;
+            const weight = i < fadeIn ? i / fadeIn : fadeOut && i >= src.length - fadeOut ? (src.length - i) / fadeOut : 1;
+            dst[at + i] += src[i] * (equalPower && weight < 1 ? Math.sin(weight * Math.PI / 2) : weight);
           }
         }
         at += b.length + gap - fadeOut;
       }
-      return audioOut(out, "joined", o, overlaps.some((n) => n < xf) ? km("Crossfade shortened where a clip was too short for the selected duration.") : undefined);
+      const notes = overlaps.some((n) => n < xf) ? [km("Crossfade shortened where a clip was too short for the selected duration.")] : [];
+      const p = equalPower ? peak(out) : 0;
+      if (p > 1) {
+        // Apply the same gain to all channels and keep the chosen curve intact.
+        const scale = 0.999 / p;
+        for (let c = 0; c < ch; c++) {
+          const dst = out.getChannelData(c);
+          for (let n = 0; n < dst.length; n++) dst[n] *= scale;
+        }
+        notes.push(km("Reduced the output level to prevent clipping."));
+      }
+      return audioOut(out, "joined", o, notes.join(" · ") || undefined);
     },
   }),
   me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter: to a loudness target in LUFS (Spotify, Apple, broadcast), to a peak level, or by dB, with a true-peak limiter", keywords: "volume booster normalize louder lufs loudness normalization ebu r128 -14 lufs", accept: AUDIO, opts: [sel("mode", "Mode", [["lufs", "Loudness target (LUFS)"], ["normalize", "Normalise peak"], ["gain", "Change by dB"]], "lufs"), { ...own(sel("preset", "Target", LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string]), "spotify"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), when: { key: "mode", is: ["lufs"] } } as Opt, { ...rg("tp", "Peak ceiling", -1, -6, 0, 0.1, "dBTP"), when: { key: "mode", is: ["lufs"] }, help: "Peaks that would pass this are held down by a limiter, measured between samples (true peak) as streaming services do." } as Opt, { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...tog("channelPeaks", "Normalize channels independently"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, { ...tog("limit", "Prevent clipping", true), when: { key: "mode", is: ["normalize", "gain"] } } as Opt, ...bitsOpt], run: async ({ files, o }) => {

@@ -5773,5 +5773,8 @@
  "Perspective correction": "Hiệu chỉnh phối cảnh",
  "Match the four corners to the object. You can also use the arrow keys.": "Căn bốn góc theo các cạnh của vật thể. Bạn cũng có thể dùng các phím mũi tên.",
  "Corner {n}": "Góc {n}",
- "Arrange the corners without crossing the sides.": "Đặt các góc sao cho các cạnh không cắt nhau."
+ "Arrange the corners without crossing the sides.": "Đặt các góc sao cho các cạnh không cắt nhau.",
+"Crossfade curve": "Đường cong hòa trộn",
+"Equal power": "Công suất không đổi",
+"Reduced the output level to prevent clipping.": "Đã giảm mức đầu ra để tránh cắt đỉnh tín hiệu."
 }
