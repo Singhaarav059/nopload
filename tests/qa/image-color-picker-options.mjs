@@ -13,4 +13,5 @@ const ca=p.getByLabel(/Image: click to pick/);await ca.waitFor();await p.waitFor
 const tap=async(x,y)=>{const r=await ca.boundingBox();await p.touchscreen.tap(r.x+r.width*(x+.5)/30,r.y+r.height*(y+.5)/30);};const hex=()=>p.locator('main dl dd').first().textContent();
 await tap(0,0);assert.equal(await hex(),'#ff0000');await p.locator('main select').filter({has:p.locator('option[value="11"]')}).selectOption('3');await tap(0,0);assert.equal(await hex(),'#ff0000');await p.locator('main select').filter({has:p.locator('option[value="11"]')}).selectOption('1');await tap(20,20);assert.equal(await hex(),'#ff000080');
 console.log('PASS',engine,'single pixel, clipped edge average, and alpha');
-} finally {await b.close()}
+const dl=p.getByRole('button',{name:'Download as CSS'}); const geometry=await dl.evaluate(e=>[e.getBoundingClientRect().left,e.getBoundingClientRect().right,innerWidth]);assert(geometry[0]>=0&&geometry[1]<=geometry[2],JSON.stringify(geometry));const [df]=await Promise.all([p.waitForEvent('download',{timeout:10000}),dl.tap()]);let css='';for await(const chunk of await df.createReadStream())css+=chunk;assert.equal(df.suggestedFilename(),'palette.css');assert.equal(css,':root {\n  --color-1: #ff000080;\n  --color-2: #ff0000;\n}\n');console.log('PASS native touch CSS',css);
+}finally{await b.close()}
