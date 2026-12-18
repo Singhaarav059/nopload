@@ -4,7 +4,7 @@ import { table, toCsv, duplicateRows, parseCsv, inspectCsv, joinTables, columnTy
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
 import { flatten, DATA_FORMAT_TOOLS } from "./developer";
-import { formatJsonLossless } from "./lib/json-format";
+import { formatJsonLossless, parseJsonLossless, printJsonLossless, type JsonNode } from "./lib/json-format";
 
 const CSV = `id,name,city,age,salary,joined
 1,Ada Lovelace,London,36,82000,2021-03-14
@@ -281,9 +281,26 @@ export const DATA_TOOLS: KitTool[] = [
   } }),
   c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened, columns in the order you want", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" }), tx("sep", "Nested field separator", "."), sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), { ...tx("joiner", "Join lists with", "; "), when: { key: "arr", is: ["join"] } }, tx("cols", "Columns (blank = all, in this order)", ""), tog("header", "Header row", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: ({ text, o }) => {
     const sep = String(o.sep) || ".";
-    const prep = (v: unknown): unknown => Array.isArray(v) ? (o.arr === "flat" ? v.map(prep) : o.arr === "join" ? v.map((x) => (x && typeof x === "object" ? JSON.stringify(x) : String(x))).join(String(o.joiner)) : JSON.stringify(v)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, prep(x)])) : v;
-    const data = json(text), list = Array.isArray(data) ? data : data && typeof data === "object" && Object.values(data).find(Array.isArray) ? (Object.values(data).find(Array.isArray) as unknown[]) : [data];
-    const rows = list.map((x) => (x && typeof x === "object" ? flatten(prep(x), "", {}, sep) : { value: x })).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/\[(\d+)\]/g, `${sep}$1`), v])));
+    let data: JsonNode;
+    try { data = parseJsonLossless(text); } catch (e) { return jsonError(text, e as Error); }
+    const entries = (node: { entries: { key: string; node: JsonNode }[] }) => Object.entries(Object.fromEntries(node.entries.map(({ key, node }) => [key, node])));
+    // Match the converter's existing single-property unwrapping without a parse/stringify round-trip.
+    let cur = data;
+    for (let i = 0; i < 4 && "entries" in cur; i++) {
+      const values = entries(cur);
+      if (values.length !== 1) break;
+      cur = values[0][1];
+    }
+    const firstList = "entries" in data ? entries(data).find(([, value]) => "array" in value)?.[1] : undefined;
+    const list = "array" in cur ? cur.array : firstList && "array" in firstList ? firstList.array : [data];
+    const scalar = (token: string): unknown => /^-?\d/.test(token) ? token : JSON.parse(token);
+    const prep = (node: JsonNode): unknown => "token" in node ? scalar(node.token) :
+      "entries" in node ? Object.fromEntries(entries(node).map(([key, value]) => [key, prep(value)])) :
+      o.arr === "flat" ? node.array.map(prep) :
+      o.arr === "join" ? node.array.map((x) => "token" in x ? String(scalar(x.token)) : printJsonLossless(x)).join(String(o.joiner)) :
+      printJsonLossless(node);
+    const rows = list.map((x) => ("token" in x ? { value: prep(x) } : flatten(prep(x), "", {}, sep))).map((r) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/\[(\d+)\]/g, sep + "$1"), v])));
     const all = [...new Set(rows.flatMap((r) => Object.keys(r)))], want = String(o.cols).split(",").map((x) => x.trim()).filter(Boolean);
     const missing = want.filter((k) => !all.includes(k)); if (missing.length) return { error: km("No column called {names}. Columns: {cols}", { names: missing.map((m) => `“${m}”`).join(", "), cols: `${all.slice(0, 20).join(", ")}${all.length > 20 ? "…" : ""}` }) };
     const cols = want.length ? want : all, t = { head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) };
@@ -775,7 +792,7 @@ const convData: KitTool = c({
       const rows = Array.isArray(v) ? v : [v];
       return { text: rows.length ? `${rows.map((x) => JSON.stringify(x)).join("\n")}\n` : "", lang: "ndjson", name: "data.jsonl" };
     }
-    const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
+    const flat = to === "csv" ? text : (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
     if (to === "md" || to === "html") {
       const rows = parseCsv((await textOf(await call("json-to-csv", c0, flat, { sep: o.sep, arr: o.arr, joiner: o.joiner, cols: o.cols, header: true, delim: "," }))).replace(/^﻿/, ""), ",");
       return to === "md" ? { text: mdTable(rows), lang: "markdown", name: "table.md" } : { text: htmlTable(rows), lang: "html", name: "table.html" };
