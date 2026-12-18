@@ -811,7 +811,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   im({ slug: "image-converter", name: "Convert Images", desc: "Any picture or PDF to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF, ICO, PDF, SVG, ICNS, TGA, QOI, PPM and more, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, accept: CONV_ACCEPT, keywords: "image converter jpg png webp pdf heic svg icns tga qoi ppm convert picture format", opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...shootOpts, ...encControls("to"), ...pdfOutOpts, ...vectorInOpts, ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: [...sizeOpts, keepExifOpt], fn: (img, o) => resizeTo(img, o) }),
-  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"], ["tiff", IMAGE_FORMATS.tiff.label]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), ...looksOpts, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
+  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"], ["tiff", IMAGE_FORMATS.tiff.label]]), ...encControls("fmt").filter((x) => x.key !== "e_meta").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), ...looksOpts, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), when: { key: "keepExif", is: [true] }, help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
   raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size or a range (20–50 KB for exam forms): JPG, WebP, AVIF, JPEG XL or PNG, exact pixel size if a form asks, and a tick for each file that lands in range", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size exam form range", opts: [
     nm("kb", "Target size (at most)", 50, 2, 20000, 1, "KB"),
     { ...nm("minkb", "At least (0 = no minimum)", 0, 0, 20000, 1, "KB"), help: "Exam and job forms often want a range, like 20 to 50 KB." },
@@ -2592,16 +2592,30 @@ export function setGifLoops(b: Uint8Array, plays: number): Uint8Array {
   return r;
 }
 
-// The compressor never hands back a bigger file without saying so, and by default keeps the original then.
+// A byte-for-byte fallback must not undo requested resizing, format, or privacy.
+async function canKeepCompressedOriginal(original: File, encoded: Blob, o: Vals) {
+  if (o.keepSmaller === false || o.keepExif !== true || +o.maxw > 0 || +o.e_kb > 0 || o.looks || o.e_lossless || encoded.size < original.size) return false;
+  const format = outFmt(o, original);
+  const type = format === "jpeg" || format === "png" || format === "webp" ? `image/${format}` : "";
+  if (encoded.type !== type || (format === "png" && +o.e_colors > 0) || (format === "jpeg" && (o.e_sub === "420" || o.e_sub === "444"))) return false;
+  const h = new Uint8Array(await original.slice(0, 12).arrayBuffer());
+  const ascii = (at: number, value: string) => [...value].every((ch, i) => h[at + i] === ch.charCodeAt(0));
+  if (encoded.type === "image/jpeg") return h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff;
+  if (encoded.type === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => h[i] === n);
+  if (encoded.type === "image/webp") return ascii(0, "RIFF") && ascii(8, "WEBP");
+  return false;
+}
 const cmp0 = IMAGE_TOOLS.find((t) => t.slug === "image-compressor")!, cmpRun = cmp0.run!;
 cmp0.run = async (c) => {
-  const r = await cmpRun(c);
+  // The tool-level photo-details switch is authoritative, including saved recipes.
+  // Ignore the former format-specific setting so stale keys cannot restore metadata.
+  const r = await cmpRun({ ...c, o: { ...c.o, e_meta: "strip", keepExif: c.o.keepExif === true } });
   if (!r || typeof r !== "object" || "error" in r) return r;
   const list: { name: string; blob: Blob; original?: Blob }[] = "files" in r ? (r.files as { name: string; blob: Blob; original?: Blob }[]) : "image" in r ? [{ name: r.name, blob: r.image, original: c.files[0] }] : [];
   let kept = 0, before = 0, after = 0;
   for (const x of list) {
     const o0 = x.original;
-    if (o0 && c.o.keepSmaller !== false && x.blob.size >= o0.size) { x.blob = o0; x.name = (o0 as File).name ?? x.name; kept++; }
+    if (o0 instanceof File && await canKeepCompressedOriginal(o0, x.blob, c.o)) { x.blob = o0; x.name = (o0 as File).name ?? x.name; kept++; }
     before += o0?.size ?? 0; after += x.blob.size;
   }
   const saved = before ? Math.round((1 - after / before) * 100) : 0;

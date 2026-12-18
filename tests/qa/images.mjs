@@ -163,6 +163,62 @@ const psnr = (buf, src, w, h, flags) => {
 const psnrDb = (t) => +(t.match(/average:([\d.]+|inf)/)?.[1]?.replace("inf", "99") ?? 0);
 const dims = (p) => p.map((x) => `${x.w}×${x.h}`).join(", ");
 
+// Invented TIFF Artist and deliberately synthetic GPS at 0°, 0° (no real person or location data).
+const marker = Buffer.from("ALLKIT_SYNTHETIC_PRIVATE_METADATA\0");
+const gpsAt = 38 + marker.length, valuesAt = gpsAt + 54;
+const tiff = Buffer.alloc(valuesAt + 48);
+const addTag = (at,id,kind,count,value) => {
+  tiff.writeUInt16LE(id,at);tiff.writeUInt16LE(kind,at+2);tiff.writeUInt32LE(count,at+4);tiff.writeUInt32LE(value,at+8);
+};
+tiff.write("II",0);tiff.writeUInt16LE(42,2);tiff.writeUInt32LE(8,4);tiff.writeUInt16LE(2,8);
+addTag(10,0x013b,2,marker.length,38);addTag(22,0x8825,4,1,gpsAt);marker.copy(tiff,38);
+tiff.writeUInt16LE(4,gpsAt);
+addTag(gpsAt+2,1,2,2,"N".charCodeAt(0));addTag(gpsAt+14,2,5,3,valuesAt);
+addTag(gpsAt+26,3,2,2,"E".charCodeAt(0));addTag(gpsAt+38,4,5,3,valuesAt+24);
+for(let n=0;n<6;n++)tiff.writeUInt32LE(1,valuesAt+8*n+4);
+const getExif = b => {
+  if (b[0]===255&&b[1]===216) {
+    for(let at=2;at+10<b.length&&b[at]===255&&b[at+1]!==218;){
+      const len=b.readUInt16BE(at+2);if(len<2||at+2+len>b.length)break;
+      if(b[at+1]===225&&b.toString("ascii",at+4,at+10)==="Exif\0\0")return b.subarray(at+10,at+2+len);
+      at+=2+len;
+    }
+  }
+  if(b[0]===137&&b.toString("ascii",1,4)==="PNG") {
+    for(let at=8;at+12<b.length;){
+      const len=b.readUInt32BE(at);if(at+12+len>b.length)break;
+      if(b.toString("ascii",at+4,at+8)==="eXIf")return b.subarray(at+8,at+8+len);
+      at+=12+len;
+    }
+  }
+};
+const hasSyntheticGPS = b => {
+  const x=getExif(b);if(!x)return false;
+  const le=x.toString("ascii",0,2)==="II";
+  const u16=at=>le?x.readUInt16LE(at):x.readUInt16BE(at);
+  const u32=at=>le?x.readUInt32LE(at):x.readUInt32BE(at);
+  try {
+    const ifd=u32(4);
+    for(let i=0;i<u16(ifd);i++){
+      const at=ifd+2+12*i;if(u16(at)!==0x8825)continue;
+      const gps=u32(at+8), coords=[];
+      for(let j=0;j<u16(gps);j++){
+        const id=gps+2+12*j,tag=u16(id);
+        if((tag===2||tag===4)&&u16(id+2)===5&&u32(id+4)===3){
+          const value=u32(id+8);coords.push([0,8,16].every(d=>u32(value+d)===0&&u32(value+d+4)===1));
+        }
+      }
+      return coords.length===2&&coords.every(Boolean);
+    }
+  }catch{ /* no complete GPS tags */ }
+  return false;
+};
+const marked0 = readFileSync(join(FX,"noisy-q.jpg")), segment=Buffer.alloc(10);
+segment.writeUInt16BE(0xffe1,0);segment.writeUInt16BE(tiff.length+8,2);segment.write("Exif",4);
+const marked = Buffer.concat([marked0.subarray(0,2),segment,tiff,marked0.subarray(2)]);
+must(marked.includes(marker)&&hasSyntheticGPS(marked), "synthetic EXIF marker was not written");
+writeFileSync(join(FX,"marked.jpg"),marked);
+const compressedBytes = r => Buffer.from(r.files[0].b64,"base64");
 const CASES = [
   ["crop 1:1 centred", "crop-image", ["wide.png"], { ratio: "1:1", anchor: "c" }, (r, p) => must(p[0].w === 800 && p[0].h === 800, dims(p))],
   ["crop free area", "crop-image", ["wide.png"], { ratio: "free", x: 10, y: 25, w: 50, h: 50 }, (r, p) => must(p[0].w === 600 && p[0].h === 400, dims(p))],
@@ -213,7 +269,20 @@ const CASES = [
   ["split overlap 20", "split-image", ["wide.png"], { cols: 2, rows: 2, overlap: 20 }, (r, p) => must(p[0].w === 620 && p[0].h === 420, dims(p))],
   // Compressor: never a bigger file without saying so; the original is kept when it's already smaller.
   ["compress PNG to JPG saves", "image-compressor", ["wide.png"], { fmt: "jpeg" }, (r, p) => { must(p[0].codec === "mjpeg" && /% smaller/.test(r.note), `${p[0].codec} ${r.note}`); return r.note; }],
-  ["compress keeps a smaller original", "image-compressor", ["noisy.jpg"], { fmt: "png" }, (r) => { must(r.files[0].name === "noisy.jpg" && Buffer.from(r.files[0].b64, "base64").equals(readFileSync(join(FX, "noisy.jpg"))), r.files[0].name); must(/kept as it was/.test(r.note), r.note); return r.note; }],
+  ["compress intent strips private EXIF when converted output is bigger", "image-compressor", ["marked.jpg"], { fmt:"png", e_colors:"0" }, (r,p) => {
+    const x=compressedBytes(r);must(p[0].codec==="png" && p[0].w===640 && p[0].h===480 && r.files[0].type==="image/png" && r.files[0].name==="marked.png", JSON.stringify(p));
+    must(!x.includes(marker) && !hasSyntheticGPS(x) && x.length>marked.length, "output must re-encode without the synthetic metadata even when larger");
+  }],
+  ["compress intent ignores stale EXIF keep in same format", "image-compressor", ["marked.jpg"], { fmt:"jpeg",q:1,e_meta:"keep",keepExif:false }, (r,p) => {
+    const x=compressedBytes(r);must(p[0].codec==="mjpeg" && r.files[0].type==="image/jpeg" && /\.jpe?g$/i.test(r.files[0].name) && x.length>marked.length && !x.includes(marker) && !hasSyntheticGPS(x),"JPEG copy must not retain synthetic metadata");
+  }],
+  ["compress intent retains smaller original after explicit compatible opt-in", "image-compressor", ["marked.jpg"], { fmt:"jpeg",q:1,keepExif:true }, (r,p) => {
+    must(p[0].codec==="mjpeg" && r.files[0].type==="image/jpeg" && r.files[0].name==="marked.jpg" && compressedBytes(r).equals(marked) && /kept as it was/.test(r.note),r.note);
+  }],
+  ["compress intent does not undo width or format even with metadata opt-in", "image-compressor", ["marked.jpg"], { fmt:"png",e_colors:"0",keepExif:true,maxw:320 }, (r,p) => {
+    must(p[0].codec==="png" && p[0].w===320 && p[0].h===240 && r.files[0].type==="image/png" && r.files[0].name==="marked.png",JSON.stringify(p));
+    must(compressedBytes(r).includes(marker)&&hasSyntheticGPS(compressedBytes(r)),"expected explicit EXIF opt-in to retain invented marker");
+  }],
   ["compress can be told to keep bigger", "image-compressor", ["noisy.jpg"], { fmt: "png", keepSmaller: false }, (r) => must(r.files[0].name === "noisy.png" && /% bigger/.test(r.note), `${r.files[0].name} ${r.note}`)],
   // Compress to a size: under the target, inside a range, PNG by colours, exact pixel size, and a verdict per file.
   ["to-KB JPG under 50", "compress-image-to-kb", ["wide.png"], { kb: 50, fmt: "jpeg" }, (r) => { must(r.files[0] ? true : false, "no file"); const n = Buffer.from(r.files[0].b64, "base64").length; must(n <= 50 * 1024 && n > 35 * 1024, `${n} bytes`); must(/✓ under 50\.0 KB/.test(r.note), r.note); return `${(n / 1024).toFixed(1)} KB · ${r.note}`; }],
@@ -601,6 +670,41 @@ for (const engine of engines()) {
       } finally { await c2.close(); }
     });
   }
+  const privacyUi = "compress intent mounted PNG privacy export";
+  if (!only || only.test(privacyUi)) await R.test(engine, privacyUi, async () => {
+    const cx = await browser.newContext({ viewport:{width:390,height:850}, isMobile:true, hasTouch:true, acceptDownloads:true });
+    const page = await cx.newPage();
+    try {
+      const slug = "image-compressor";
+      await page.goto(`${base}/en/${slug}`,{waitUntil:"commit"});
+      const app=page.locator(`[data-kit-tool="${slug}"]`);
+      await page.waitForFunction(()=>{
+        const field=document.querySelector('[data-kit-tool="image-compressor"] [data-tray] input[type=file]');
+        return field&&Object.keys(field).some(k=>k.startsWith("__reactProps")&&field[k]?.onChange);
+      },null,{timeout:30000});
+      const drawer=app.locator(".kw-panel .tk-grab").first();
+      if(await drawer.isVisible()&&await drawer.getAttribute("aria-expanded")==="false")await drawer.click();
+      const meta=app.getByRole("checkbox",{name:/Keep the photo's details/});
+      const fallback=app.getByRole("checkbox",{name:"Keep the original when it's already smaller",exact:true});
+      await meta.waitFor();must(!(await meta.isChecked()),"photo details are opt-in");
+      await fallback.waitFor({state:"detached"});
+      await meta.check();await fallback.waitFor();
+      await meta.uncheck();await fallback.waitFor({state:"detached"});
+      await app.locator("#opt-fmt").selectOption("png");
+      await app.locator("#opt-e_colors").selectOption("0");
+      await app.locator("#opt-maxw").fill("320");
+      await app.locator("[data-tray] input[type=file]").first().setInputFiles(join(FX,"marked.jpg"));
+      if(await drawer.isVisible()&&await drawer.getAttribute("aria-expanded")==="true")await drawer.click();
+      const download=app.locator("section.kw-out").getByRole("button",{name:"Download",exact:true});await download.waitFor({timeout:45000});
+      const [event]=await Promise.all([page.waitForEvent("download",{timeout:15000}),download.click()]);
+      must(event.suggestedFilename()==="marked.png",event.suggestedFilename());
+      const bytes=readFileSync(await event.path()), h=Buffer.from([137,80,78,71,13,10,26,10]);
+      must(bytes.subarray(0,8).equals(h)&&bytes.readUInt32BE(16)===320&&bytes.readUInt32BE(20)===240,"expected actual 320×240 PNG");
+      const out=join(FX,"native-private.png");writeFileSync(out,bytes);ff("-xerror","-i",out,"-f","null","-");
+      must(!bytes.includes(marker)&&!hasSyntheticGPS(bytes),"invented EXIF must not survive by default");
+      return {ok:true,slug,scope:"mounted-decoded-output",optionKeys:["fmt","maxw","keepExif","keepSmaller"],optionValues:{fmt:"png",maxw:320,keepExif:false},detail:"Native 320×240 PNG; invented Artist and GPS tags absent"};
+    }finally{await cx.close();}
+  });
   await browser.close();
 }
 rmSync(FX, { recursive: true, force: true });
