@@ -51,7 +51,7 @@ export default function ColorPicker({ tool }: { tool: KitTool }) {
   }, [img, hover]);
 
   const sample = (x: number, y: number): RGB => {
-    const g = img!.getContext("2d")!, r = avg >> 1, x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), w = Math.min(img!.width - x0, avg), h = Math.min(img!.height - y0, avg);
+    const g = img!.getContext("2d")!, r = avg >> 1, x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), w = Math.min(img!.width, x + r + 1) - x0, h = Math.min(img!.height, y + r + 1) - y0;
     const d = g.getImageData(x0, y0, Math.max(1, w), Math.max(1, h)).data; let R = 0, G = 0, B = 0, A = 0; const n = d.length / 4;
     for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; A += d[i + 3]; }
     return { r: Math.round(R / n), g: Math.round(G / n), b: Math.round(B / n), a: Math.round((A / n / 255) * 100) / 100 };
