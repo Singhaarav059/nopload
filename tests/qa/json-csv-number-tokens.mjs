@@ -11,7 +11,10 @@ for(const engine of process.argv.slice(2)){const b=await pw[engine].launch({exec
  await h.press('Enter');await w.locator('[data-sheet=open]').waitFor();await w.locator('#opt-odelim').selectOption(';');
  await w.locator('#opt-arr').selectOption(mode);
  const bom=w.getByRole('checkbox',{name:/Excel-friendly/});if(!(await bom.isChecked()))await bom.press('Space');
- await w.locator('textarea[id^=area-]').first().fill(fixture);await w.locator('.kw-out textarea[readonly]').first().waitFor();
+ await w.locator('textarea[id^=area-]').first().fill(fixture);await p.waitForFunction(() => {
+   const output = document.querySelector('[data-kit-tool="json-to-csv"] .kw-out textarea[readonly]');
+   return output?.value.includes('900719925474099312345') && output.value.includes('900719925474099312346');
+ });
  await h.press('Enter');await w.locator('[data-sheet=shut]').waitFor();
  const save=w.locator('.kw-out').getByRole('button',{name:'Save',exact:true}).first();
  const [d]=await Promise.all([p.waitForEvent('download'),save.press('Enter')]);assert.equal(d.suggestedFilename(),'data.csv');
