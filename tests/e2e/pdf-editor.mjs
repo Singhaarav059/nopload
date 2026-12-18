@@ -309,7 +309,7 @@ await suite(async ({ name, browser, test }) => {
       await page.mouse.down();
       await page.mouse.move(x + 40, y + 30, { steps: 6 });
       await page.mouse.up();
-      await page.waitForFunction((left) => document.querySelector("[data-content=image]").getBoundingClientRect().x > left + 25, b.x);
+      await page.waitForFunction((left) => (document.querySelector("[data-content=image]")?.getBoundingClientRect().x ?? -Infinity) > left + 25, b.x);
       await settle(page);
       return await position(await saveFile(page));
     };
