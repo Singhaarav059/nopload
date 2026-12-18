@@ -209,7 +209,9 @@ function KitchenTimer() {
     }, 100);
     return () => clearInterval(h0);
   }, [end, repeat, total, label, t]);
-  useEffect(() => { setTitle(done ? `⏰ ${t("Time's up")}` : end !== null ? t("{time} · Timer", { time: clock(remaining, false) }) : t("Timer")); });
+  // Show a partial remaining second until it has actually elapsed.
+  const time = clock(Math.ceil(Math.max(0, remaining) / 1000) * 1000, false);
+  useEffect(() => { setTitle(done ? `⏰ ${t("Time's up")}` : end !== null ? t("{time} · Timer", { time }) : t("Timer")); });
   const start = () => { if (!total && left === null) return; setDone(false); audio(); setEnd(tnow() + from); };
   const pause = () => { if (end === null) return; setLeft(end - tnow()); setEnd(null); };
   const reset = () => { setEnd(null); setLeft(null); setDone(false); };
@@ -217,7 +219,7 @@ function KitchenTimer() {
   useKeys({ Space: () => (end === null ? start() : pause()), r: reset });
   return (
     <div className="grid gap-4">
-      <Face text={clock(Math.max(0, remaining), false)} sub={done ? (label ? t("{label}: Time's up", { label }) : t("Time's up")) : end ? (label ? t("{label} · Running · Space to pause", { label }) : t("Running · Space to pause")) : t("Set a time, then Start")} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
+      <Face text={time} sub={done ? (label ? t("{label}: Time's up", { label }) : t("Time's up")) : end ? (label ? t("{label} · Running · Space to pause", { label }) : t("Running · Space to pause")) : t("Set a time, then Start")} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
       <div className="card flex flex-wrap items-end gap-3 p-4">
         <NumIn label={t("Hours")} value={h} set={(n) => { reset(); setH(n); }} max={9999} />
         <NumIn label={t("Minutes")} value={m} set={(n) => { reset(); setM(n); }} max={9999} />
