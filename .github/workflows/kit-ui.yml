@@ -110,6 +110,7 @@ jobs:
           result=0
           node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-file-workflows.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-stack-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-cleaner-unicode.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-duplicates-ui.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/delimited-conversion-downloads.mjs ${{ matrix.engine }} || result=1
