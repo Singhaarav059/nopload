@@ -1,6 +1,42 @@
 // Crop PDF: auto-crop trims every page to its content; a box drawn with
 // "current page" crops page 1 only; margins can be typed in mm; with two files, the same box crops both.
+import { readFileSync } from "node:fs";
+import { createCanvas } from "@napi-rs/canvas";
+import JSZip from "jszip";
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { must } from "./lib.mjs";
+
+const mixed = "organize-crop-mixed.pdf";
+
+async function visibleInk(bytes) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+  try {
+    const doc = await task.promise, rendered = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i), viewport = page.getViewport({ scale: 1 });
+      const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), canvasContext = canvas.getContext("2d");
+      await page.render({ canvas, canvasContext, viewport }).promise;
+      const rgba = canvasContext.getImageData(0, 0, canvas.width, canvas.height).data;
+      let colored = 0;
+      for (let p = 0; p < rgba.length; p += 4) {
+        if (Math.max(rgba[p], rgba[p + 1], rgba[p + 2]) - Math.min(rgba[p], rgba[p + 1], rgba[p + 2]) > 65) colored++;
+      }
+      rendered.push({ colored, text: (await page.getTextContent()).items.map((t) => t.str).join(" ") });
+    }
+    return rendered;
+  } finally { await task.destroy(); }
+}
+
+async function operators(bytes) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  return doc.getPages().map((page) => {
+    const contents = page.node.Contents();
+    const entries = contents instanceof PDFArray ? contents.asArray().map((ref) => doc.context.lookup(ref)) : [contents];
+    return entries.filter((stream) => stream instanceof PDFRawStream).map((stream) => Buffer.from(decodePDFRawStream(stream).decode()).toString("hex"));
+  });
+}
+
 
 const full = (c) => c.join() === "0,0,595,842";
 const spec = {
@@ -11,6 +47,43 @@ const spec = {
     "defaults (auto-crop)": {
       set: (h) => h.icon("crop", "main aside").click(),
       check: (r) => must(r.type === "pdf" && r.pages === 3 && r.crop.every((c) => !full(c)), `${r.type} crop boxes ${JSON.stringify(r.crop)}`),
+    },
+    "auto trim fits ink on all page sizes and preserves the blank page": {
+      files: [mixed],
+      set: (h) => h.icon("crop", "main aside").click(),
+      check: async (r, h) => {
+        must(r.type === "pdf" && r.pages === 3, `wrong export: ${r.type} ${r.pages}p`);
+        const original = readFileSync(h.fx(mixed)), exported = readFileSync(r.path);
+        const before = await visibleInk(original), after = await visibleInk(exported);
+        must(after[0].text.includes("TOP RECORD") && after[1].text.includes("BOTTOM RECORD"), "trim hid text in the downloaded PDF");
+        must(after.slice(0, 2).every((page, i) => page.colored > before[i].colored * 0.85), "trim cut off ink on a nonblank page");
+        must(after[2].colored === 0 && after[2].text === "", "blank page was altered");
+        must(r.crop[0][2] < 400 && r.crop[1][3] < 690, "shared white margins were not trimmed");
+        must(JSON.stringify(await operators(exported)) === JSON.stringify(await operators(original)), "crop changed existing PDF drawing instructions");
+        return "top-left and bottom-right ink remain visible on differently sized pages; original operators unchanged";
+      },
+    },
+    "auto trim current page leaves all other page boxes untouched": {
+      files: [mixed],
+      set: async (h) => { await h.radio("cropScope", 1); await h.icon("crop", "main aside").click(); },
+      check: (r) => {
+        must(r.type === "pdf" && r.pages === 3 && r.crop[0][2] < 200 && r.crop[0][3] < 80, "current page was not tightly trimmed");
+        must(r.crop[1].join() === "0,0,520,690" && r.crop[2].join() === "0,0,300,460", "trim touched an unselected page");
+      },
+    },
+    "auto trim includes the bounds of every file in a batch": {
+      files: [mixed, "organize-crop-second.pdf"],
+      set: (h) => h.icon("crop", "main aside").click(),
+      check: async (r) => {
+        must(r.type === "zip" && r.entries.length === 2, "expected both cropped PDFs in the ZIP");
+        const zip = await JSZip.loadAsync(readFileSync(r.path));
+        const first = await zip.file("organize-crop-mixed-cropped.pdf").async("nodebuffer");
+        const second = await zip.file("organize-crop-second-cropped.pdf").async("nodebuffer");
+        const a = await visibleInk(first), b = await visibleInk(second);
+        must(a[0].text.includes("TOP RECORD") && a[1].text.includes("BOTTOM RECORD"), "trim hid ink in the first PDF");
+        must(b[0].text.includes("SECOND FILE") && b[0].colored > 500, "trim hid ink in the second PDF");
+        return "the shared box contains independently placed ink in both downloaded PDFs";
+      },
     },
     "two files, one box": {
       files: ["report.pdf", "report-v2.pdf"],

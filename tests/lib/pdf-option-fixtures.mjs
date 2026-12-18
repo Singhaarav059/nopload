@@ -1,5 +1,5 @@
 // In an ordinary indexed-color PDF, an image and vector object can share a palette.
-import { PDFDocument, PDFHexString, PDFName, PDFNull, StandardFonts, degrees } from "pdf-lib";
+import { PDFDocument, PDFHexString, PDFName, PDFNull, StandardFonts, degrees, rgb } from "pdf-lib";
 
 export async function indexedColorFixture() {
   const doc = await PDFDocument.create(), ctx = doc.context;
@@ -40,5 +40,21 @@ export async function resizeNavigationFixture() {
   ctx.assign(root, ctx.obj({ Type: "Outlines", First: entry, Last: entry, Count: 1 }));
   ctx.assign(entry, ctx.obj({ Parent: root, Title: PDFHexString.fromText("Target view"), Dest: [target.ref, n("FitH"), 60] }));
   doc.catalog.set(n("Outlines"), root);
+  return doc.save();
+}
+
+export async function cropMixedFixture() {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  doc.addPage([400, 600]).drawText("TOP RECORD", { x: 24, y: 540, font, size: 18, color: rgb(0.75, 0, 0) });
+  doc.addPage([520, 690]).drawText("BOTTOM RECORD", { x: 246, y: 72, font, size: 18, color: rgb(0, 0, 0.85) });
+  doc.addPage([300, 460]);
+  return doc.save();
+}
+
+export async function cropSecondFixture() {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  doc.addPage([620, 420]).drawText("SECOND FILE", { x: 455, y: 28, font, size: 18, color: rgb(0.65, 0, 0) });
   return doc.save();
 }
