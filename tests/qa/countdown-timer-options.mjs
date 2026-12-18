@@ -38,18 +38,28 @@ for (const engine of process.argv.slice(2)) {
     await page.keyboard.press('r');
     await page.getByRole('button',{name:'Start',exact:true}).waitFor();
     assert.equal(await face.textContent(),'00:04');
-    await page.getByRole('checkbox',{name:'Start again when it ends'}).check();
-    await page.getByRole('button',{name:'Start',exact:true}).tap();
-    // Deliver the interval callbacks in order across expiry and the first repeat tick.
-    // fastForward collapses missed ticks; Pause alone already matches before expiry.
-    await page.clock.runFor(4500);
-    await page.getByRole('button',{name:'Pause',exact:true}).waitFor();
-    await face.filter({hasNotText:'00:00'}).waitFor();
-    const repeated = await face.textContent();
-    assert.notEqual(repeated,'00:00');
-    assert.match(await page.title(), /^00:0[1-4] · Timer$/);
-    console.log(engine,{early,paused});
     assert.equal(early,'00:04 · Timer','do not display 3 seconds when more than 3 remain');
+    // A fresh page without a virtual clock gives native timer callbacks and React
+    // renders a chance to interleave at expiry, just as they do for a real user.
+    const real = await cx.newPage();
+    await real.goto(base+'/en/countdown-timer',{waitUntil:'domcontentloaded'});
+    await real.getByText('Until Release rehearsal',{exact:true}).waitFor();
+    await real.getByRole('tab',{name:'Timer',exact:true}).tap();
+    await real.getByRole('spinbutton',{name:'Minutes'}).fill('0');
+    await real.getByRole('spinbutton',{name:'Seconds'}).fill('4');
+    const repeat = real.getByRole('checkbox',{name:'Start again when it ends'});
+    await repeat.check();
+    assert.equal(await repeat.isChecked(),true);
+    await real.getByRole('button',{name:'Start',exact:true}).tap();
+    const running = real.getByRole('button',{name:'Pause',exact:true});
+    await running.waitFor();
+    const realFace = real.locator('[aria-live=off]').filter({hasText:/^\d\d:\d\d$/});
+    await realFace.filter({hasText:/^00:0[12]$/}).waitFor({timeout:8000});
+    await realFace.filter({hasText:'00:04'}).waitFor({timeout:8000});
+    assert.equal(await running.isVisible(),true,'the repeat must stay running');
+    assert.equal(await real.title(),'00:04 · Timer','the title must restart with the face');
+    await realFace.filter({hasText:/^00:0[123]$/}).waitFor({timeout:8000});
+    console.log(engine,{early,paused,repeat:'native countdown → reset → countdown'});
     await cx.close();
   } finally { await browser.close(); }
 }
