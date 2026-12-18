@@ -651,7 +651,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const sep = String(o.sep).replace(/\\t/g, "\t").replace(/\\n/g, "\n");
       if (o.mode === "split") return text.split(sep || ",").map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).join("\n");
       const q = String(o.quote);
-      const items = lines(text).map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).map((x) => q + (q ? x.replaceAll(q, `\\${q}`) : x) + q);
+      const items = lines(text).map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).map((x) => q + (q ? x.replaceAll("\\", "\\\\").replaceAll(q, `\\${q}`) : x) + q);
       const w = String(o.wrap).trim().split(/\s+/);
       const joined = items.join(sep);
       return w.length === 2 ? `${w[0]}${joined}${w[1]}` : w[0] ? `${w[0]}${joined}${w[0]}` : joined;
