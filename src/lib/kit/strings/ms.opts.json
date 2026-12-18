@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Format yang dipilih tidak dapat mengekalkan gambar dan bunyi. Pilih format lain atau pilih untuk membuang bunyi.",
 "Target {target}; exported {actual}": "Sasaran {target}; dieksport {actual}",
 "re-encoded for this export": "dikodkan semula untuk eksport ini",
- "Perspective correction": "Pembetulan perspektif",
- "Match the four corners to the object. You can also use the arrow keys.": "Padankan keempat-empat sudut dengan tepi objek. Anda juga boleh menggunakan kekunci anak panah.",
- "Corner {n}": "Sudut {n}",
- "Arrange the corners without crossing the sides.": "Susun sudut supaya sisi tidak bersilang."
+"Perspective correction": "Pembetulan perspektif",
+"Match the four corners to the object. You can also use the arrow keys.": "Padankan keempat-empat sudut dengan tepi objek. Anda juga boleh menggunakan kekunci anak panah.",
+"Corner {n}": "Sudut {n}",
+"Arrange the corners without crossing the sides.": "Susun sudut supaya sisi tidak bersilang.",
+"Match on multiple columns": "Padankan berdasarkan beberapa lajur",
+"Additional key columns in the first file": "Lajur kunci tambahan dalam fail pertama",
+"One column name or number per line, in matching order.": "Masukkan satu nama atau nombor lajur pada setiap baris, mengikut turutan padanan.",
+"Additional key columns in the other files": "Lajur kunci tambahan dalam fail lain",
+"Leave blank to use the same names as in the first file.": "Biarkan kosong untuk menggunakan nama yang sama seperti dalam fail pertama.",
+"Multiple key columns need Exact keys or normalized matching.": "Beberapa lajur kunci memerlukan padanan tepat atau padanan selepas penormalan.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Masukkan lajur kunci tambahan mengikut turutan padanan. Panjang kedua-dua senarai mesti sama, atau biarkan senarai kedua kosong.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Semak lajur kunci dalam {file}. Gunakan nama atau nombor lajur yang berbeza. Lajur: {cols}"
 }

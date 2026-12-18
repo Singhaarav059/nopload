@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "قالب انتخابی نتوانست هم تصویر و هم صدا را حفظ کند. قالب دیگری انتخاب کنید یا به‌طور مشخص گزینهٔ حذف صدا را بزنید.",
 "Target {target}; exported {actual}": "مدت دلخواه: {target}؛ مدت فایل خروجی: {actual}",
 "re-encoded for this export": "برای این خروجی دوباره کدگذاری شد",
- "Perspective correction": "اصلاح پرسپکتیو",
- "Match the four corners to the object. You can also use the arrow keys.": "چهار گوشه را با لبه‌های سوژه هم‌تراز کنید. می‌توانید از کلیدهای جهت‌نما هم استفاده کنید.",
- "Corner {n}": "گوشهٔ {n}",
- "Arrange the corners without crossing the sides.": "گوشه‌ها را طوری قرار دهید که ضلع‌ها از روی هم عبور نکنند."
+"Perspective correction": "اصلاح پرسپکتیو",
+"Match the four corners to the object. You can also use the arrow keys.": "چهار گوشه را با لبه‌های سوژه هم‌تراز کنید. می‌توانید از کلیدهای جهت‌نما هم استفاده کنید.",
+"Corner {n}": "گوشهٔ {n}",
+"Arrange the corners without crossing the sides.": "گوشه‌ها را طوری قرار دهید که ضلع‌ها از روی هم عبور نکنند.",
+"Match on multiple columns": "تطبیق بر اساس چند ستون",
+"Additional key columns in the first file": "ستون‌های کلید اضافی در فایل اول",
+"One column name or number per line, in matching order.": "در هر خط یک نام یا شمارهٔ ستون، به ترتیب تطبیق وارد کنید.",
+"Additional key columns in the other files": "ستون‌های کلید اضافی در فایل‌های دیگر",
+"Leave blank to use the same names as in the first file.": "برای استفاده از همان نام‌های فایل اول، این قسمت را خالی بگذارید.",
+"Multiple key columns need Exact keys or normalized matching.": "برای چند ستون کلید باید تطبیق دقیق یا تطبیق پس از نرمال‌سازی را انتخاب کنید.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "ستون‌های کلید اضافی را به ترتیب تطبیق وارد کنید. دو فهرست باید هم‌اندازه باشند؛ یا فهرست دوم را خالی بگذارید.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "ستون‌های کلید در {file} را بررسی کنید. از نام‌ها یا شماره‌های متمایز ستون استفاده کنید. ستون‌ها: {cols}"
 }

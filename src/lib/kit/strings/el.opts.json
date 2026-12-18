@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Η επιλεγμένη μορφή δεν διατήρησε και την εικόνα και τον ήχο. Επιλέξτε άλλη μορφή ή αφαιρέστε ρητά τον ήχο.",
 "Target {target}; exported {actual}": "Επιθυμητή διάρκεια: {target}· διάρκεια εξαγωγής: {actual}",
 "re-encoded for this export": "έγινε νέα κωδικοποίηση για αυτή την εξαγωγή",
- "Perspective correction": "Διόρθωση προοπτικής",
- "Match the four corners to the object. You can also use the arrow keys.": "Ευθυγραμμίστε τις τέσσερις γωνίες με τα άκρα του αντικειμένου. Μπορείτε επίσης να χρησιμοποιήσετε τα πλήκτρα βέλους.",
- "Corner {n}": "Γωνία {n}",
- "Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές."
+"Perspective correction": "Διόρθωση προοπτικής",
+"Match the four corners to the object. You can also use the arrow keys.": "Ευθυγραμμίστε τις τέσσερις γωνίες με τα άκρα του αντικειμένου. Μπορείτε επίσης να χρησιμοποιήσετε τα πλήκτρα βέλους.",
+"Corner {n}": "Γωνία {n}",
+"Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές.",
+"Match on multiple columns": "Αντιστοίχιση με πολλές στήλες",
+"Additional key columns in the first file": "Πρόσθετες στήλες κλειδιού στο πρώτο αρχείο",
+"One column name or number per line, in matching order.": "Ένα όνομα ή ένας αριθμός στήλης ανά γραμμή, στη σειρά αντιστοίχισης.",
+"Additional key columns in the other files": "Πρόσθετες στήλες κλειδιού στα άλλα αρχεία",
+"Leave blank to use the same names as in the first file.": "Αφήστε κενό για να χρησιμοποιηθούν τα ίδια ονόματα με το πρώτο αρχείο.",
+"Multiple key columns need Exact keys or normalized matching.": "Οι πολλαπλές στήλες κλειδιού απαιτούν ακριβή αντιστοίχιση ή αντιστοίχιση μετά από κανονικοποίηση.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Εισαγάγετε τις πρόσθετες στήλες κλειδιού στη σειρά αντιστοίχισης. Οι δύο λίστες πρέπει να έχουν ίδιο μήκος· αλλιώς αφήστε τη δεύτερη κενή.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Ελέγξτε τις στήλες κλειδιού στο {file}. Χρησιμοποιήστε διαφορετικά ονόματα ή αριθμούς στηλών. Στήλες: {cols}"
 }

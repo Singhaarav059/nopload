@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "निवडलेल्या फॉरमॅटमध्ये दृश्य आणि आवाज दोन्ही ठेवता आले नाहीत. दुसरा फॉरमॅट निवडा किंवा आवाज काढण्याचा पर्याय निवडा.",
 "Target {target}; exported {actual}": "लक्ष्य: {target}; एक्सपोर्टचा कालावधी: {actual}",
 "re-encoded for this export": "या एक्सपोर्टसाठी पुन्हा एन्कोड केले",
- "Perspective correction": "दृष्टिकोन दुरुस्ती",
- "Match the four corners to the object. You can also use the arrow keys.": "चारही कोपरे वस्तूच्या कडांशी जुळवा. बाणांच्या कळाही वापरू शकता.",
- "Corner {n}": "कोपरा {n}",
- "Arrange the corners without crossing the sides.": "बाजू एकमेकांना छेदणार नाहीत अशा प्रकारे कोपरे लावा."
+"Perspective correction": "दृष्टिकोन दुरुस्ती",
+"Match the four corners to the object. You can also use the arrow keys.": "चारही कोपरे वस्तूच्या कडांशी जुळवा. बाणांच्या कळाही वापरू शकता.",
+"Corner {n}": "कोपरा {n}",
+"Arrange the corners without crossing the sides.": "बाजू एकमेकांना छेदणार नाहीत अशा प्रकारे कोपरे लावा.",
+"Match on multiple columns": "एकापेक्षा जास्त स्तंभांवर जुळवा",
+"Additional key columns in the first file": "पहिल्या फाइलमधील अतिरिक्त की स्तंभ",
+"One column name or number per line, in matching order.": "जुळणीच्या क्रमाने प्रत्येक ओळीत एका स्तंभाचे नाव किंवा क्रमांक द्या.",
+"Additional key columns in the other files": "इतर फाइलमधील अतिरिक्त की स्तंभ",
+"Leave blank to use the same names as in the first file.": "पहिल्या फाइलमधील नावेच वापरण्यासाठी रिकामे ठेवा.",
+"Multiple key columns need Exact keys or normalized matching.": "एकापेक्षा जास्त की स्तंभांसाठी अचूक जुळणी किंवा प्रमाणीकरणानंतरची जुळणी निवडा.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "अतिरिक्त की स्तंभ जुळणीच्या क्रमाने द्या. दोन्ही याद्यांची लांबी सारखी ठेवा किंवा दुसरी यादी रिकामी ठेवा.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file} मधील की स्तंभ तपासा. वेगवेगळी स्तंभ नावे किंवा क्रमांक वापरा. स्तंभ: {cols}"
 }

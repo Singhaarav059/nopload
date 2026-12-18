@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "El formato seleccionado no pudo conservar la imagen y el sonido a la vez. Elige otro formato o selecciona la opción de quitar el sonido.",
 "Target {target}; exported {actual}": "Duración solicitada: {target}; duración exportada: {actual}",
 "re-encoded for this export": "recodificado para esta exportación",
- "Perspective correction": "Corrección de perspectiva",
- "Match the four corners to the object. You can also use the arrow keys.": "Ajusta las cuatro esquinas a los bordes del objeto. También puedes usar las teclas de flecha.",
- "Corner {n}": "Esquina {n}",
- "Arrange the corners without crossing the sides.": "Coloca las esquinas de modo que los lados no se crucen."
+"Perspective correction": "Corrección de perspectiva",
+"Match the four corners to the object. You can also use the arrow keys.": "Ajusta las cuatro esquinas a los bordes del objeto. También puedes usar las teclas de flecha.",
+"Corner {n}": "Esquina {n}",
+"Arrange the corners without crossing the sides.": "Coloca las esquinas de modo que los lados no se crucen.",
+"Match on multiple columns": "Buscar coincidencias en varias columnas",
+"Additional key columns in the first file": "Columnas clave adicionales del primer archivo",
+"One column name or number per line, in matching order.": "Un nombre o número de columna por línea, en el orden de correspondencia.",
+"Additional key columns in the other files": "Columnas clave adicionales de los otros archivos",
+"Leave blank to use the same names as in the first file.": "Déjalo en blanco para utilizar los mismos nombres que en el primer archivo.",
+"Multiple key columns need Exact keys or normalized matching.": "Varias columnas clave requieren coincidencias exactas o normalizadas.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Introduce las columnas clave adicionales en el orden de correspondencia. Ambas listas deben tener la misma longitud; también puedes dejar la segunda en blanco.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Revisa las columnas clave de {file}. Utiliza nombres o números de columna distintos. Columnas: {cols}"
 }

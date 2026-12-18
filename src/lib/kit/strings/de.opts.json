@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "Das gewählte Format konnte Bild und Ton nicht gleichzeitig beibehalten. Wähle ein anderes Format oder entferne den Ton ausdrücklich.",
 "Target {target}; exported {actual}": "Gewünschte Dauer: {target}; exportiert: {actual}",
 "re-encoded for this export": "für diesen Export neu kodiert",
- "Perspective correction": "Perspektivkorrektur",
- "Match the four corners to the object. You can also use the arrow keys.": "Richten Sie die vier Ecken am Objekt aus. Sie können auch die Pfeiltasten verwenden.",
- "Corner {n}": "Ecke {n}",
- "Arrange the corners without crossing the sides.": "Ordnen Sie die Ecken so an, dass sich die Seiten nicht kreuzen."
+"Perspective correction": "Perspektivkorrektur",
+"Match the four corners to the object. You can also use the arrow keys.": "Richten Sie die vier Ecken am Objekt aus. Sie können auch die Pfeiltasten verwenden.",
+"Corner {n}": "Ecke {n}",
+"Arrange the corners without crossing the sides.": "Ordnen Sie die Ecken so an, dass sich die Seiten nicht kreuzen.",
+"Match on multiple columns": "Mehrere Spalten abgleichen",
+"Additional key columns in the first file": "Zusätzliche Schlüsselspalten in der ersten Datei",
+"One column name or number per line, in matching order.": "Pro Zeile einen Spaltennamen oder eine Spaltennummer in der passenden Reihenfolge eingeben.",
+"Additional key columns in the other files": "Zusätzliche Schlüsselspalten in den anderen Dateien",
+"Leave blank to use the same names as in the first file.": "Leer lassen, um dieselben Namen wie in der ersten Datei zu verwenden.",
+"Multiple key columns need Exact keys or normalized matching.": "Mehrere Schlüsselspalten erfordern einen exakten oder normalisierten Abgleich.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Gib zusätzliche Schlüsselspalten in der passenden Reihenfolge ein. Beide Listen müssen gleich lang sein. Alternativ kannst du die zweite Liste leer lassen.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Prüfe die Schlüsselspalten in {file}. Verwende unterschiedliche Spaltennamen oder -nummern. Spalten: {cols}"
 }

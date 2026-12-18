@@ -5772,5 +5772,13 @@
  "Perspective correction": "கண்ணோட்டத் திருத்தம்",
  "Match the four corners to the object. You can also use the arrow keys.": "நான்கு மூலைகளையும் பொருளின் விளிம்புகளுடன் பொருத்துங்கள். அம்புக்குறி விசைகளையும் பயன்படுத்தலாம்.",
  "Corner {n}": "மூலை {n}",
- "Arrange the corners without crossing the sides.": "பக்கங்கள் ஒன்றையொன்று கடக்காத வகையில் மூலைகளை அமைக்கவும்."
+ "Arrange the corners without crossing the sides.": "பக்கங்கள் ஒன்றையொன்று கடக்காத வகையில் மூலைகளை அமைக்கவும்.",
+"Match on multiple columns": "பல நெடுவரிசைகளைக் கொண்டு பொருத்து",
+"Additional key columns in the first file": "முதல் கோப்பின் கூடுதல் விசை நெடுவரிசைகள்",
+"One column name or number per line, in matching order.": "பொருந்தும் வரிசையில், ஒரு வரிக்கு ஒரு நெடுவரிசைப் பெயர் அல்லது எண்ணை உள்ளிடவும்.",
+"Additional key columns in the other files": "மற்ற கோப்புகளின் கூடுதல் விசை நெடுவரிசைகள்",
+"Leave blank to use the same names as in the first file.": "முதல் கோப்பில் உள்ள பெயர்களைப் பயன்படுத்த, காலியாக விடவும்.",
+"Multiple key columns need Exact keys or normalized matching.": "பல விசை நெடுவரிசைகளுக்கு முழுப் பொருத்தம் அல்லது சீராக்கப்பட்ட பொருத்தம் தேவை.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "கூடுதல் விசை நெடுவரிசைகளைப் பொருந்தும் வரிசையில் உள்ளிடவும். இரண்டு பட்டியல்களிலும் சம எண்ணிக்கையில் உருப்படிகள் இருக்க வேண்டும்; இல்லையெனில் இரண்டாவது பட்டியலைக் காலியாக விடவும்.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file} கோப்பின் விசை நெடுவரிசைகளைச் சரிபார்க்கவும். வெவ்வேறு நெடுவரிசைப் பெயர்களையோ எண்களையோ பயன்படுத்தவும். நெடுவரிசைகள்: {cols}"
 }

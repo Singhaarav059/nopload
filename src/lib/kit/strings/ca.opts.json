@@ -5769,8 +5769,16 @@
 "The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.": "El format triat no ha pogut conservar la imatge i el so alhora. Tria un altre format o elimina el so explícitament.",
 "Target {target}; exported {actual}": "Durada desitjada: {target}; durada exportada: {actual}",
 "re-encoded for this export": "tornat a codificar per a aquesta exportació",
- "Perspective correction": "Correcció de perspectiva",
- "Match the four corners to the object. You can also use the arrow keys.": "Ajusta les quatre cantonades als límits de l’objecte. També pots fer servir les tecles de fletxa.",
- "Corner {n}": "Cantonada {n}",
- "Arrange the corners without crossing the sides.": "Col·loca les cantonades de manera que els costats no s’encreuin."
+"Perspective correction": "Correcció de perspectiva",
+"Match the four corners to the object. You can also use the arrow keys.": "Ajusta les quatre cantonades als límits de l’objecte. També pots fer servir les tecles de fletxa.",
+"Corner {n}": "Cantonada {n}",
+"Arrange the corners without crossing the sides.": "Col·loca les cantonades de manera que els costats no s’encreuin.",
+"Match on multiple columns": "Fes coincidir diverses columnes",
+"Additional key columns in the first file": "Columnes clau addicionals del primer fitxer",
+"One column name or number per line, in matching order.": "Un nom o número de columna per línia, en l’ordre de correspondència.",
+"Additional key columns in the other files": "Columnes clau addicionals dels altres fitxers",
+"Leave blank to use the same names as in the first file.": "Deixa-ho en blanc per utilitzar els mateixos noms que al primer fitxer.",
+"Multiple key columns need Exact keys or normalized matching.": "Amb diverses columnes clau cal una coincidència exacta o normalitzada.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Introdueix les columnes clau addicionals en l’ordre de correspondència. Les llistes han de tenir la mateixa longitud; també pots deixar la segona en blanc.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Revisa les columnes clau de {file}. Utilitza noms o números de columna diferents. Columnes: {cols}"
 }

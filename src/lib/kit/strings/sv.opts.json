@@ -5772,5 +5772,13 @@
  "Perspective correction": "Perspektivkorrigering",
  "Match the four corners to the object. You can also use the arrow keys.": "Passa in de fyra hörnen längs objektets kanter. Du kan också använda piltangenterna.",
  "Corner {n}": "Hörn {n}",
- "Arrange the corners without crossing the sides.": "Placera hörnen så att sidorna inte korsar varandra."
+ "Arrange the corners without crossing the sides.": "Placera hörnen så att sidorna inte korsar varandra.",
+"Match on multiple columns": "Matcha på flera kolumner",
+"Additional key columns in the first file": "Ytterligare nyckelkolumner i den första filen",
+"One column name or number per line, in matching order.": "Ange ett kolumnnamn eller -nummer per rad i matchningsordning.",
+"Additional key columns in the other files": "Ytterligare nyckelkolumner i övriga filer",
+"Leave blank to use the same names as in the first file.": "Lämna tomt för att använda samma namn som i den första filen.",
+"Multiple key columns need Exact keys or normalized matching.": "Flera nyckelkolumner kräver exakt eller normaliserad matchning.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Ange de extra nyckelkolumnerna i motsvarande ordning. Listorna måste vara lika långa, eller lämna den andra tom.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Kontrollera nyckelkolumnerna i {file}. Använd olika kolumnnamn eller kolumnnummer. Kolumner: {cols}"
 }
