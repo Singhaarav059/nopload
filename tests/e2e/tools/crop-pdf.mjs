@@ -1,9 +1,11 @@
 // Crop PDF: auto-crop trims every page to its content; a box drawn with
 // "current page" crops page 1 only; margins can be typed in mm; with two files, the same box crops both.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import JSZip from "jszip";
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, degrees, StandardFonts } from "pdf-lib";
 import { must } from "./lib.mjs";
 
 const mixed = "organize-crop-mixed.pdf";
@@ -37,6 +39,21 @@ async function operators(bytes) {
   });
 }
 
+
+// Hosted native export verified on 736e1c7 in desktop WebKit. Generate the
+// same ordinary PDF here so the test needs no checked-in binary or download.
+const rotated = await (async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([400, 500]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  page.setCropBox(60, 75, 240, 300);
+  page.setRotation(degrees(90));
+  page.drawText("VISIBLE", { x: 135, y: 230, font, size: 12 });
+  page.drawText("HIDDEN", { x: 4, y: 160, font, size: 12 });
+  const path = join(mkdtempSync(join(tmpdir(), "e2e-crop-")), "rotated-90.pdf");
+  writeFileSync(path, await pdf.save());
+  return path;
+})();
 
 const full = (c) => c.join() === "0,0,595,842";
 const spec = {
@@ -105,6 +122,28 @@ const spec = {
       check: (r) => {
         const c = r.crop[0], near = (a, b) => Math.abs(a - b) < 1;
         must(r.type === "pdf" && near(c[0], 56.7) && near(c[1], 56.7) && near(c[2], 481.6) && near(c[3], 728.6), `${r.type} crop box ${JSON.stringify(c)}`);
+      },
+    },
+    "asymmetric margins use visual edges on an already cropped and rotated page": {
+      files: [rotated],
+      set: async (h) => {
+        for (const [side, mm] of Object.entries({ top: 10, right: 20, bottom: 30, left: 40 })) {
+          const input = h.page.locator(`main [data-crop-margins] input[data-side="${side}"]`);
+          await input.fill(String(mm)); await input.press("Enter");
+        }
+      },
+      check: async (r) => {
+        must(r.type === "pdf" && r.pages === 1, "expected one downloaded PDF page");
+        const bytes = readFileSync(r.path);
+        const page = (await PDFDocument.load(bytes)).getPage(0);
+        must(page.getRotation().angle === 90, "rotation changed");
+        const box = page.getCropBox(), media = page.getMediaBox(), pt = 72 / 25.4;
+        // At 90 degrees, the visual top/left move the PDF x/y origins.
+        const expected = { x: 60 + 10 * pt, y: 75 + 40 * pt, width: 240 - 40 * pt, height: 300 - 60 * pt };
+        must(Object.entries(expected).every(([k, v]) => Math.abs(box[k] - v) < 0.4 && Math.abs(media[k] - v) < 0.4), `wrong visual crop: ${JSON.stringify({ box, media })}`);
+        const [visible] = await visibleInk(bytes);
+        must(visible.text === "VISIBLE", `unexpected visible text: ${visible.text}`);
+        return "rotation and visual margins preserved; previously cropped text did not reappear";
       },
     },
     "current page": {
