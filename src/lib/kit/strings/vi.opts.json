@@ -5773,5 +5773,16 @@
  "Perspective correction": "Hiệu chỉnh phối cảnh",
  "Match the four corners to the object. You can also use the arrow keys.": "Căn bốn góc theo các cạnh của vật thể. Bạn cũng có thể dùng các phím mũi tên.",
  "Corner {n}": "Góc {n}",
- "Arrange the corners without crossing the sides.": "Đặt các góc sao cho các cạnh không cắt nhau."
+ "Arrange the corners without crossing the sides.": "Đặt các góc sao cho các cạnh không cắt nhau.",
+"Match on multiple columns": "Đối chiếu theo nhiều cột",
+"Additional key columns in the first file": "Các cột khóa bổ sung trong tệp đầu tiên",
+"One column name or number per line, in matching order.": "Nhập một tên hoặc số thứ tự cột trên mỗi dòng, theo thứ tự đối chiếu.",
+"Additional key columns in the other files": "Các cột khóa bổ sung trong các tệp khác",
+"Leave blank to use the same names as in the first file.": "Để trống để dùng tên cột như trong tệp đầu tiên.",
+"Multiple key columns need Exact keys or normalized matching.": "Nếu dùng nhiều cột khóa, hãy chọn đối chiếu chính xác hoặc đối chiếu sau khi chuẩn hóa.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Nhập các cột khóa bổ sung theo thứ tự tương ứng. Hai danh sách phải có cùng số mục, hoặc để trống danh sách thứ hai.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Kiểm tra các cột khóa trong {file}. Dùng tên hoặc số thứ tự cột khác nhau. Các cột: {cols}",
+"Crossfade curve": "Đường cong hòa trộn",
+"Equal power": "Công suất không đổi",
+"Reduced the output level to prevent clipping.": "Đã giảm mức đầu ra để tránh cắt đỉnh tín hiệu."
 }

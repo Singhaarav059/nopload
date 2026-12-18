@@ -66,8 +66,19 @@ const rows = plan.map(({ slug, family }) => ({
     return [context, { status, focusedPasses: row?.focusedPasses ?? [], nativePasses: native.get(key(context, slug)) ?? [] }];
   })),
 }));
+const priority = row => {
+  const checks = Object.entries(row.evidence);
+  const contextsWith = predicate => checks.filter(([, evidence]) => predicate(evidence)).map(([context]) => context);
+  const problems = contextsWith(e => ["failed", "malformed-status"].includes(e.status));
+  const unverified = contextsWith(e => !["default-workflow", "dedicated-round-trip"].includes(e.status));
+  const lacksFocusedEvidence = contextsWith(e => !e.focusedPasses.length && !e.nativePasses.length);
+  return { slug: row.slug, family: row.family, problems, unverified, lacksFocusedEvidence, allOptionsVerified: false };
+};
+const gaps = rows.map(priority).sort((a, b) => b.problems.length - a.problems.length ||
+  b.unverified.length - a.unverified.length || b.lacksFocusedEvidence.length - a.lacksFocusedEvidence.length ||
+  a.slug.localeCompare(b.slug, "en"));
 console.log(JSON.stringify({
   notice: "Supply artifacts from the same commit and workflow run. This does not certify option completeness. Untagged native suites are not counted.",
   provenance: { commit: sha.toLowerCase(), run, verification: "operator-declared; source files do not attest their origin" },
-  catalogued: rows.length, counts, rows, unknown
+  catalogued: rows.length, counts, rows, gaps, unknown
 }, null, 2));

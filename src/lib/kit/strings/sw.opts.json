@@ -5773,5 +5773,16 @@
  "Perspective correction": "Kurekebisha mtazamo",
  "Match the four corners to the object. You can also use the arrow keys.": "Linganisha pembe nne na kingo za kitu. Unaweza pia kutumia vitufe vya mishale.",
  "Corner {n}": "Pembe {n}",
- "Arrange the corners without crossing the sides.": "Panga pembe ili pande zisikatane."
+ "Arrange the corners without crossing the sides.": "Panga pembe ili pande zisikatane.",
+"Match on multiple columns": "Linganisha kwa safu wima nyingi",
+"Additional key columns in the first file": "Safu wima muhimu za ziada katika faili la kwanza",
+"One column name or number per line, in matching order.": "Andika jina au nambari moja ya safu wima kwa kila mstari, kwa mpangilio wa ulinganishaji.",
+"Additional key columns in the other files": "Safu wima muhimu za ziada katika faili nyingine",
+"Leave blank to use the same names as in the first file.": "Acha wazi ili kutumia majina sawa na ya faili la kwanza.",
+"Multiple key columns need Exact keys or normalized matching.": "Safu wima muhimu nyingi zinahitaji ulinganishaji kamili au uliosanifishwa.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Weka safu wima muhimu za ziada kwa mpangilio unaolingana. Orodha zote ziwe na idadi sawa ya vipengee, au acha ya pili wazi.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Kagua safu wima muhimu katika {file}. Tumia majina au nambari tofauti za safu wima. Safu wima: {cols}",
+"Crossfade curve": "Mkondo wa mpito wa sauti",
+"Equal power": "Nguvu sawa",
+"Reduced the output level to prevent clipping.": "Kiwango cha sauti ya kutoa kilipunguzwa ili kuepuka kukatika kwa vilele."
 }

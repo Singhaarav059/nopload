@@ -47,7 +47,33 @@ const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${
 const stat = (r, k) => (r.stats ?? []).find(([a]) => a === k)?.[1];
 const ref = ebur(join(FX, "quiet.wav"));
 
+if (!only || ["joiner curve linear midpoint","joiner curve power midpoint","joiner curve power prevents clipping","joiner mounted crossfade curve and WAV"].some(name=>only.test(name))) {
+  for (const [name, frequency, volume] of [["curve-a",440,3],["curve-b",880,3],["curve-loud",440,7.6]]) ff("-f","lavfi","-i",`sine=frequency=${frequency}:duration=2:sample_rate=48000`,"-af",`volume=${volume}`,join(FX,`${name}.wav`));
+}
+const curvePCM = (r, p) => {
+  near(p[0].dur, 3, 0.01, "2+2-1 second overlap");
+  const path = join(FX,"curve-output.wav");
+  writeFileSync(path,Buffer.from(r.files[0].b64,"base64"));
+  const data = ff("-i",path,"-ac","1","-ar","8000","-f","f32le","pipe:1");
+  const rmsAt = at => {
+    let sum = 0;
+    for(let i=0;i<400;i++){const v=data.readFloatLE((Math.round(at*8000)-200+i)*4);sum+=v*v;}
+    return Math.sqrt(sum/400);
+  };
+  let peak=0;for(let i=0;i<data.length;i+=4)peak=Math.max(peak,Math.abs(data.readFloatLE(i)));
+  return { relation:rmsAt(1.5)/rmsAt(0.5), outside:rmsAt(0.5), peak };
+};
 const CASES = [
+  ["joiner curve power midpoint", "audio-joiner", ["curve-a.wav","curve-b.wav"], { transition:"crossfade", xf:1, curve:"power", afmt:"wav" }, (r,p)=>{
+    const d=curvePCM(r,p);near(d.relation,1,0.015,"equal-power mid / solo RMS");console.log(d);
+  }],
+  ["joiner curve power prevents clipping", "audio-joiner", ["curve-loud.wav","curve-loud.wav"], { transition:"crossfade", xf:1, curve:"power", afmt:"wav" }, (r,p)=>{
+    const d=curvePCM(r,p);must(d.peak>0.98&&d.peak<1,`peak ${d.peak}`);must(/prevent clipping/.test(r.note??""),r.note);console.log(d);
+  }],
+  ["joiner curve linear midpoint", "audio-joiner", ["curve-a.wav","curve-b.wav"], { transition:"crossfade", xf:1, afmt:"wav" }, (r,p)=>{
+    const d=curvePCM(r,p);near(d.relation,Math.SQRT1_2,0.015,"linear mid / solo RMS");console.log(d);
+  }],
+
   ["joiner short clip only limits its own crossfade", "audio-joiner", ["short.wav", "tone.mp3", "bursts.wav"], { transition: "crossfade", xf: 1, gap: 2, afmt: "wav" }, (r, p) => {
     near(p[0].dur, 11.1, 0.06, "one 0.1-second and one 1-second overlap");
     must(/shortened/.test(r.note ?? ""), r.note);
@@ -171,6 +197,47 @@ for (const engine of engines()) {
       } finally { await c2.close(); }
     });
   }
+  const joinedUi = "joiner mounted crossfade curve and WAV";
+  if (!only || only.test(joinedUi)) await R.test(engine, joinedUi, async () => {
+    const c2 = await browser.newContext({ viewport: { width: 390, height: 850 }, isMobile: true, hasTouch: true, acceptDownloads: true });
+    const pg = await c2.newPage();
+    try {
+      const slug = "audio-joiner";
+      await pg.goto(`${base}/en/${slug}`, { waitUntil: "commit" });
+      const app = pg.locator(`[data-kit-tool="${slug}"]`);
+      await pg.waitForFunction(() => {
+        const f = document.querySelector('[data-kit-tool="audio-joiner"] [data-tray] input[type=file]');
+        return f && Object.keys(f).some(k => k.startsWith("__reactProps") && f[k]?.onChange);
+      }, null, { timeout: 30000 });
+      const handle = app.locator(".kw-panel .tk-grab").first();
+      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "false") await handle.click();
+      const between = app.getByRole("combobox", { name: "Between clips", exact: true });
+      const curve = app.getByRole("combobox", { name: "Crossfade curve", exact: true });
+      await between.waitFor();
+      await curve.waitFor({ state: "detached" });
+      await between.selectOption("crossfade");
+      await curve.waitFor();
+      must(await curve.inputValue() === "linear", "linear must remain the default");
+      await between.selectOption("gap");
+      await curve.waitFor({ state: "detached" });
+      await between.selectOption("crossfade");
+      await curve.selectOption("power");
+      await app.locator("#opt-afmt").selectOption("wav");
+      await app.locator("[data-tray] input[type=file]").first().setInputFiles(["curve-a.wav","curve-b.wav"].map(name => join(FX, name)));
+      await app.locator("[data-kit-run]").click();
+      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "true") await handle.click();
+      const download = app.locator("section.kw-out").getByRole("button", { name: "Download", exact: true });
+      await download.waitFor({ timeout: 30000 });
+      const [event] = await Promise.all([pg.waitForEvent("download", { timeout: 15000 }), download.click()]);
+      must(event.suggestedFilename() === "joined.wav", event.suggestedFilename());
+      const bytes = readFileSync(await event.path());
+      const p = probe(bytes, "joined.wav");
+      must(p.codec === "pcm_s16le" && p.ch === 1, JSON.stringify(p));
+      const result = curvePCM({ files: [{b64:bytes.toString("base64")}] }, [p]);
+      near(result.relation,1,0.015,"equal-power mid / solo RMS");
+      return {ok:true,slug,scope:"mounted-decoded-output",optionKeys:["transition","curve","xf","afmt"],optionValues:{transition:"crossfade",curve:"power",xf:1,afmt:"wav"},detail:`3.000s native WAV · mid/solo RMS ${result.relation.toFixed(4)}×`};
+    } finally { await c2.close(); }
+  });
   if (!only || only.test("ui waveform shows pauses Remove Silence cuts")) await R.test(engine, "ui waveform shows pauses Remove Silence cuts", async () => {
     const c2 = await browser.newContext();
     const pg = await c2.newPage();

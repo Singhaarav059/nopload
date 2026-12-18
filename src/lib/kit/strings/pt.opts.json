@@ -5773,5 +5773,16 @@
  "Perspective correction": "Correção de perspetiva",
  "Match the four corners to the object. You can also use the arrow keys.": "Ajuste os quatro cantos aos limites do objeto. Também pode usar as teclas de seta.",
  "Corner {n}": "Canto {n}",
- "Arrange the corners without crossing the sides.": "Posicione os cantos de modo que os lados não se cruzem."
+ "Arrange the corners without crossing the sides.": "Posicione os cantos de modo que os lados não se cruzem.",
+"Match on multiple columns": "Comparar por várias colunas",
+"Additional key columns in the first file": "Colunas de chave adicionais no primeiro arquivo",
+"One column name or number per line, in matching order.": "Informe um nome ou número de coluna por linha, na ordem da correspondência.",
+"Additional key columns in the other files": "Colunas de chave adicionais nos outros arquivos",
+"Leave blank to use the same names as in the first file.": "Deixe em branco para usar os mesmos nomes do primeiro arquivo.",
+"Multiple key columns need Exact keys or normalized matching.": "Para usar várias colunas de chave, escolha a correspondência exata ou normalizada.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Informe as colunas de chave adicionais na ordem correspondente. As listas precisam ter o mesmo número de itens. Se preferir, deixe a segunda vazia.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Verifique as colunas de chave em {file}. Use nomes ou números de coluna distintos. Colunas: {cols}",
+"Crossfade curve": "Curva de transição cruzada",
+"Equal power": "Potência constante",
+"Reduced the output level to prevent clipping.": "O nível de saída foi reduzido para evitar saturação."
 }

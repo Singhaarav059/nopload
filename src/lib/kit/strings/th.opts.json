@@ -5773,5 +5773,16 @@
  "Perspective correction": "แก้เพอร์สเปกทีฟ",
  "Match the four corners to the object. You can also use the arrow keys.": "จัดมุมทั้งสี่ให้ตรงกับขอบวัตถุ ใช้แป้นลูกศรเพื่อปรับได้เช่นกัน",
  "Corner {n}": "มุม {n}",
- "Arrange the corners without crossing the sides.": "จัดมุมให้ด้านต่าง ๆ ไม่ตัดกัน"
+ "Arrange the corners without crossing the sides.": "จัดมุมให้ด้านต่าง ๆ ไม่ตัดกัน",
+"Match on multiple columns": "จับคู่ด้วยหลายคอลัมน์",
+"Additional key columns in the first file": "คอลัมน์คีย์เพิ่มเติมในไฟล์แรก",
+"One column name or number per line, in matching order.": "ใส่ชื่อหรือหมายเลขคอลัมน์หนึ่งรายการต่อบรรทัด ตามลำดับที่จะจับคู่",
+"Additional key columns in the other files": "คอลัมน์คีย์เพิ่มเติมในไฟล์อื่น",
+"Leave blank to use the same names as in the first file.": "เว้นว่างเพื่อใช้ชื่อเดียวกับในไฟล์แรก",
+"Multiple key columns need Exact keys or normalized matching.": "หากใช้หลายคอลัมน์คีย์ ให้เลือกการจับคู่ตรงกันทุกตัวหรือการจับคู่หลังปรับรูปแบบ",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "ระบุคอลัมน์คีย์เพิ่มเติมตามลำดับที่ตรงกัน ทั้งสองรายการต้องมีจำนวนเท่ากัน หรือเว้นรายการที่สองว่างไว้",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "ตรวจสอบคอลัมน์คีย์ใน {file} ใช้ชื่อหรือหมายเลขคอลัมน์ที่ไม่ซ้ำกัน คอลัมน์: {cols}",
+"Crossfade curve": "เส้นโค้งการเฟดเสียงซ้อน",
+"Equal power": "กำลังคงที่",
+"Reduced the output level to prevent clipping.": "ลดระดับเสียงขาออกเพื่อป้องกันเสียงแตก"
 }

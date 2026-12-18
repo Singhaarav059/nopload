@@ -5773,5 +5773,16 @@
  "Perspective correction": "透视校正",
  "Match the four corners to the object. You can also use the arrow keys.": "将四个角对准物体的边缘。也可以使用方向键微调。",
  "Corner {n}": "角 {n}",
- "Arrange the corners without crossing the sides.": "请调整四角，使各边不相交。"
+ "Arrange the corners without crossing the sides.": "请调整四角，使各边不相交。",
+"Match on multiple columns": "按多列匹配",
+"Additional key columns in the first file": "第一个文件中的其他键列",
+"One column name or number per line, in matching order.": "按匹配顺序填写，每行一个列名或列序号。",
+"Additional key columns in the other files": "其余文件中的其他键列",
+"Leave blank to use the same names as in the first file.": "留空则使用与第一个文件相同的列名。",
+"Multiple key columns need Exact keys or normalized matching.": "使用多个键列时，请选择精确匹配或规范化匹配。",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "请按对应顺序填写其他键列。两个列表的条目数必须相同，也可以将第二个列表留空。",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "请检查 {file} 中的键列。列名或列序号不得重复。列：{cols}",
+"Crossfade curve": "交叉淡化曲线",
+"Equal power": "等功率",
+"Reduced the output level to prevent clipping.": "已降低输出电平以防止削波。"
 }

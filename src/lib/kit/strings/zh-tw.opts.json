@@ -5773,5 +5773,16 @@
  "Perspective correction": "透視校正",
  "Match the four corners to the object. You can also use the arrow keys.": "將四個角對準物體的邊緣。也可以使用方向鍵微調。",
  "Corner {n}": "角 {n}",
- "Arrange the corners without crossing the sides.": "請調整四角，使各邊不相交。"
+ "Arrange the corners without crossing the sides.": "請調整四角，使各邊不相交。",
+"Match on multiple columns": "依多欄比對",
+"Additional key columns in the first file": "第一個檔案中的其他鍵值欄",
+"One column name or number per line, in matching order.": "依比對順序填寫，每行一個欄位名稱或欄號。",
+"Additional key columns in the other files": "其餘檔案中的其他鍵值欄",
+"Leave blank to use the same names as in the first file.": "留空即可使用與第一個檔案相同的欄位名稱。",
+"Multiple key columns need Exact keys or normalized matching.": "使用多個鍵值欄時，請選擇完全相符或正規化比對。",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "請依對應順序輸入其他鍵值欄。兩份清單的項目數必須相同，也可以將第二份清單留空。",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "請檢查 {file} 中的鍵值欄。欄位名稱或欄號不得重複。欄位：{cols}",
+"Crossfade curve": "交叉淡化曲線",
+"Equal power": "等功率",
+"Reduced the output level to prevent clipping.": "已降低輸出電平以防止削波。"
 }

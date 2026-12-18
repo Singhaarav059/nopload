@@ -111,6 +111,7 @@ jobs:
           node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-file-workflows.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-stack-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-composite-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-cleaner-unicode.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-duplicates-ui.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/delimited-conversion-downloads.mjs ${{ matrix.engine }} || result=1
@@ -126,6 +127,7 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/batch-renamer-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/file-split-join-native-exports.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/audio.mjs --browsers ${{ matrix.engine }} --only '^joiner' || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 ENGINE=${{ matrix.engine }} PHONE=0 node tests/qa/audio-channel-peaks-mounted.mjs || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1
@@ -199,4 +201,32 @@ jobs:
         with:
           name: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}
           path: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json
+          if-no-files-found: error
+
+  evidence-inventory:
+    name: Prioritized Kit evidence gaps
+    needs: coverage
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: kit-*
+          path: kit-evidence
+      - name: Consolidate actual results
+        shell: bash
+        run: |
+          plan=kit-evidence/kit-ui-chromium-custom/kit-option-plan.json
+          if [[ ! -f "$plan" ]]; then plan=kit-evidence/kit-ui-webkit-custom/kit-option-plan.json; fi
+          test -f "$plan"
+          mapfile -t reports < <(find kit-evidence -type f \( -name 'kit-coverage-*.json' -o -name 'kit-ui*-coverage.json' -o -name 'image-resize-fit.json' -o -name 'image-resizer-padding.json' \) | sort)
+          node tests/qa/kit-evidence-inventory.mjs --sha "$GITHUB_SHA" --run "$GITHUB_RUN_ID" "$plan" "${reports[@]}" > kit-evidence-inventory.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-evidence-inventory
+          path: kit-evidence-inventory.json
           if-no-files-found: error

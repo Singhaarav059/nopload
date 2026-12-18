@@ -5773,5 +5773,16 @@
  "Perspective correction": "Koreksi perspektif",
  "Match the four corners to the object. You can also use the arrow keys.": "Sejajarkan keempat sudut dengan tepi objek. Anda juga dapat menggunakan tombol panah.",
  "Corner {n}": "Sudut {n}",
- "Arrange the corners without crossing the sides.": "Atur sudut agar sisi-sisinya tidak saling bersilangan."
+ "Arrange the corners without crossing the sides.": "Atur sudut agar sisi-sisinya tidak saling bersilangan.",
+"Match on multiple columns": "Cocokkan berdasarkan beberapa kolom",
+"Additional key columns in the first file": "Kolom kunci tambahan di berkas pertama",
+"One column name or number per line, in matching order.": "Masukkan satu nama atau nomor kolom per baris, sesuai urutan pencocokan.",
+"Additional key columns in the other files": "Kolom kunci tambahan di berkas lain",
+"Leave blank to use the same names as in the first file.": "Kosongkan untuk menggunakan nama yang sama dengan berkas pertama.",
+"Multiple key columns need Exact keys or normalized matching.": "Beberapa kolom kunci memerlukan pencocokan persis atau pencocokan setelah normalisasi.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Masukkan kolom kunci tambahan sesuai urutan pencocokan. Kedua daftar harus sama panjang, atau kosongkan daftar kedua.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Periksa kolom kunci dalam {file}. Gunakan nama atau nomor kolom yang berbeda. Kolom: {cols}",
+"Crossfade curve": "Kurva crossfade",
+"Equal power": "Daya konstan",
+"Reduced the output level to prevent clipping.": "Level keluaran diturunkan untuk mencegah kliping."
 }

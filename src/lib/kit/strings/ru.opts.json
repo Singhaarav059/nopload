@@ -5773,5 +5773,16 @@
  "Perspective correction": "Коррекция перспективы",
  "Match the four corners to the object. You can also use the arrow keys.": "Совместите четыре угла с краями объекта. Можно также использовать клавиши со стрелками.",
  "Corner {n}": "Угол {n}",
- "Arrange the corners without crossing the sides.": "Разместите углы так, чтобы стороны не пересекались."
+ "Arrange the corners without crossing the sides.": "Разместите углы так, чтобы стороны не пересекались.",
+"Match on multiple columns": "Сопоставлять по нескольким столбцам",
+"Additional key columns in the first file": "Дополнительные ключевые столбцы первого файла",
+"One column name or number per line, in matching order.": "Укажите по одному имени или номеру столбца на строку в порядке сопоставления.",
+"Additional key columns in the other files": "Дополнительные ключевые столбцы остальных файлов",
+"Leave blank to use the same names as in the first file.": "Оставьте поле пустым, чтобы использовать имена из первого файла.",
+"Multiple key columns need Exact keys or normalized matching.": "Для нескольких ключевых столбцов выберите точное сопоставление или сопоставление с нормализацией.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Перечислите дополнительные ключевые столбцы в порядке сопоставления. В списках должно быть одинаковое число элементов, либо оставьте второй список пустым.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Проверьте ключевые столбцы в файле {file}. Укажите разные имена или номера столбцов. Столбцы: {cols}",
+"Crossfade curve": "Кривая плавного перехода",
+"Equal power": "Постоянная мощность",
+"Reduced the output level to prevent clipping.": "Уровень вывода снижен, чтобы избежать клиппинга."
 }

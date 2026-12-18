@@ -5773,5 +5773,16 @@
  "Perspective correction": "پرسپیکٹو کی درستگی",
  "Match the four corners to the object. You can also use the arrow keys.": "چاروں کونوں کو شے کے کناروں سے ملائیں۔ آپ تیر والے بٹن بھی استعمال کر سکتے ہیں۔",
  "Corner {n}": "کونا {n}",
- "Arrange the corners without crossing the sides.": "کونوں کو اس طرح رکھیں کہ اطراف ایک دوسرے کو نہ کاٹیں۔"
+ "Arrange the corners without crossing the sides.": "کونوں کو اس طرح رکھیں کہ اطراف ایک دوسرے کو نہ کاٹیں۔",
+"Match on multiple columns": "ایک سے زیادہ کالموں پر مماثلت کریں",
+"Additional key columns in the first file": "پہلی فائل میں اضافی کلیدی کالم",
+"One column name or number per line, in matching order.": "مماثلت کی ترتیب میں ہر سطر پر ایک کالم کا نام یا نمبر لکھیں۔",
+"Additional key columns in the other files": "باقی فائلوں میں اضافی کلیدی کالم",
+"Leave blank to use the same names as in the first file.": "پہلی فائل والے نام استعمال کرنے کے لیے خالی چھوڑ دیں۔",
+"Multiple key columns need Exact keys or normalized matching.": "ایک سے زیادہ کلیدی کالموں کے لیے عین مماثلت یا یکساں شکل میں تبدیل کر کے مماثلت ضروری ہے۔",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "اضافی کلیدی کالم اسی ترتیب سے لکھیں جس میں انہیں ملانا ہے۔ دونوں فہرستوں میں اندراجات کی تعداد برابر رکھیں یا دوسری فہرست خالی چھوڑ دیں۔",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "فائل {file} میں کلیدی کالم چیک کریں۔ کالموں کے مختلف نام یا نمبر استعمال کریں۔ کالم: {cols}",
+"Crossfade curve": "کراس فیڈ کا منحنی خاکہ",
+"Equal power": "یکساں طاقت",
+"Reduced the output level to prevent clipping.": "کلپنگ سے بچنے کے لیے آؤٹ پٹ کی سطح کم کی گئی۔"
 }

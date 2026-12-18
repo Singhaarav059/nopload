@@ -5773,5 +5773,16 @@
  "Perspective correction": "Διόρθωση προοπτικής",
  "Match the four corners to the object. You can also use the arrow keys.": "Ευθυγραμμίστε τις τέσσερις γωνίες με τα άκρα του αντικειμένου. Μπορείτε επίσης να χρησιμοποιήσετε τα πλήκτρα βέλους.",
  "Corner {n}": "Γωνία {n}",
- "Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές."
+ "Arrange the corners without crossing the sides.": "Τοποθετήστε τις γωνίες ώστε να μη διασταυρώνονται οι πλευρές.",
+"Match on multiple columns": "Αντιστοίχιση με πολλές στήλες",
+"Additional key columns in the first file": "Πρόσθετες στήλες κλειδιού στο πρώτο αρχείο",
+"One column name or number per line, in matching order.": "Ένα όνομα ή ένας αριθμός στήλης ανά γραμμή, στη σειρά αντιστοίχισης.",
+"Additional key columns in the other files": "Πρόσθετες στήλες κλειδιού στα άλλα αρχεία",
+"Leave blank to use the same names as in the first file.": "Αφήστε κενό για να χρησιμοποιηθούν τα ίδια ονόματα με το πρώτο αρχείο.",
+"Multiple key columns need Exact keys or normalized matching.": "Οι πολλαπλές στήλες κλειδιού απαιτούν ακριβή αντιστοίχιση ή αντιστοίχιση μετά από κανονικοποίηση.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Εισαγάγετε τις πρόσθετες στήλες κλειδιού στη σειρά αντιστοίχισης. Οι δύο λίστες πρέπει να έχουν ίδιο μήκος· αλλιώς αφήστε τη δεύτερη κενή.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Ελέγξτε τις στήλες κλειδιού στο {file}. Χρησιμοποιήστε διαφορετικά ονόματα ή αριθμούς στηλών. Στήλες: {cols}",
+"Crossfade curve": "Καμπύλη σταδιακής μίξης",
+"Equal power": "Σταθερή ισχύς",
+"Reduced the output level to prevent clipping.": "Η στάθμη εξόδου μειώθηκε για να αποφευχθεί ο ψαλιδισμός."
 }

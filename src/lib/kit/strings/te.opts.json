@@ -5773,5 +5773,16 @@
  "Perspective correction": "దృక్కోణ సవరణ",
  "Match the four corners to the object. You can also use the arrow keys.": "నాలుగు మూలలను వస్తువు అంచులకు సరిపోల్చండి. బాణం కీలను కూడా ఉపయోగించవచ్చు.",
  "Corner {n}": "మూల {n}",
- "Arrange the corners without crossing the sides.": "భుజాలు ఒకదానినొకటి దాటకుండా మూలలను అమర్చండి."
+ "Arrange the corners without crossing the sides.": "భుజాలు ఒకదానినొకటి దాటకుండా మూలలను అమర్చండి.",
+"Match on multiple columns": "ఒకటి కంటే ఎక్కువ కాలమ్‌ల ద్వారా సరిపోల్చండి",
+"Additional key columns in the first file": "మొదటి ఫైల్‌లోని అదనపు కీ కాలమ్‌లు",
+"One column name or number per line, in matching order.": "సరిపోలే క్రమంలో, ఒక్కో లైన్‌లో ఒక కాలమ్ పేరు లేదా సంఖ్య ఇవ్వండి.",
+"Additional key columns in the other files": "ఇతర ఫైళ్లలోని అదనపు కీ కాలమ్‌లు",
+"Leave blank to use the same names as in the first file.": "మొదటి ఫైల్‌లోని పేర్లనే వాడటానికి ఖాళీగా ఉంచండి.",
+"Multiple key columns need Exact keys or normalized matching.": "ఒకటి కంటే ఎక్కువ కీ కాలమ్‌లను వాడాలంటే కచ్చితమైన లేదా ప్రామాణీకరించిన సరిపోలికను ఎంచుకోండి.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "అదనపు కీ కాలమ్‌లను సరిపోలే క్రమంలో ఇవ్వండి. రెండు జాబితాల్లో ఒకే సంఖ్యలో అంశాలు ఉండాలి, లేదా రెండో జాబితాను ఖాళీగా ఉంచండి.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file}లోని కీ కాలమ్‌లను తనిఖీ చేయండి. వేర్వేరు కాలమ్ పేర్లు లేదా సంఖ్యలను వాడండి. కాలమ్‌లు: {cols}",
+"Crossfade curve": "క్రాస్‌ఫేడ్ వక్రరేఖ",
+"Equal power": "సమాన శక్తి",
+"Reduced the output level to prevent clipping.": "క్లిప్పింగ్‌ను నివారించడానికి అవుట్‌పుట్ స్థాయిని తగ్గించాం."
 }

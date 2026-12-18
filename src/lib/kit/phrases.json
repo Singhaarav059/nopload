@@ -1907,6 +1907,9 @@
   ],
   "data": [
    "No column “{name}” in {file}. Columns: {cols}",
+   "Multiple key columns need Exact keys or normalized matching.",
+   "Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.",
+   "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}",
    "No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}",
    "Joining {file} would produce more than {n} rows. Use unique keys, first match only, or smaller batches.",
    "File",
@@ -3002,6 +3005,7 @@
    "Stopped.",
    "Could not read {name} as audio. Remove or replace it, then join again.",
    "Crossfade shortened where a clip was too short for the selected duration.",
+   "Reduced the output level to prevent clipping.",
    "Write the target like −16.",
    "This recording is silent (below −70 LUFS), so there's no loudness to set.",
    "{want} LUFS can't be reached with peaks under {tp} dBTP without distorting: raise the ceiling or pick a quieter target",

@@ -5773,5 +5773,16 @@
  "Perspective correction": "Correction de la perspective",
  "Match the four corners to the object. You can also use the arrow keys.": "Alignez les quatre coins sur les bords de l’objet. Vous pouvez aussi utiliser les touches fléchées.",
  "Corner {n}": "Coin {n}",
- "Arrange the corners without crossing the sides.": "Placez les coins de façon à ce que les côtés ne se croisent pas."
+ "Arrange the corners without crossing the sides.": "Placez les coins de façon à ce que les côtés ne se croisent pas.",
+"Match on multiple columns": "Faire correspondre plusieurs colonnes",
+"Additional key columns in the first file": "Colonnes clés supplémentaires du premier fichier",
+"One column name or number per line, in matching order.": "Un nom ou un numéro de colonne par ligne, dans l’ordre des correspondances.",
+"Additional key columns in the other files": "Colonnes clés supplémentaires des autres fichiers",
+"Leave blank to use the same names as in the first file.": "Laissez vide pour utiliser les mêmes noms que dans le premier fichier.",
+"Multiple key columns need Exact keys or normalized matching.": "Plusieurs colonnes clés nécessitent une correspondance exacte ou normalisée.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Saisissez les colonnes clés supplémentaires dans l’ordre des correspondances. Les deux listes doivent avoir la même longueur. Vous pouvez aussi laisser la seconde vide.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Vérifiez les colonnes clés de {file}. Utilisez des noms ou des numéros de colonne distincts. Colonnes : {cols}",
+"Crossfade curve": "Courbe du fondu enchaîné",
+"Equal power": "Puissance constante",
+"Reduced the output level to prevent clipping.": "Le niveau de sortie a été réduit pour éviter l’écrêtage."
 }

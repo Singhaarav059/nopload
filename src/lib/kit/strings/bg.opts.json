@@ -5773,5 +5773,16 @@
  "Perspective correction": "Корекция на перспективата",
  "Match the four corners to the object. You can also use the arrow keys.": "Нагласете четирите ъгъла по краищата на обекта. Можете да използвате и клавишите със стрелки.",
  "Corner {n}": "Ъгъл {n}",
- "Arrange the corners without crossing the sides.": "Подредете ъглите така, че страните да не се пресичат."
+ "Arrange the corners without crossing the sides.": "Подредете ъглите така, че страните да не се пресичат.",
+"Match on multiple columns": "Съпоставяй по няколко колони",
+"Additional key columns in the first file": "Допълнителни ключови колони в първия файл",
+"One column name or number per line, in matching order.": "По едно име или номер на колона на ред, в съответстващ ред.",
+"Additional key columns in the other files": "Допълнителни ключови колони в другите файлове",
+"Leave blank to use the same names as in the first file.": "Оставете празно, за да използвате имената от първия файл.",
+"Multiple key columns need Exact keys or normalized matching.": "Няколко ключови колони изискват точно съвпадение или съпоставяне след нормализиране.",
+"Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.": "Въведете допълнителните ключови колони в съответстващ ред. Списъците трябва да са с еднаква дължина или вторият да остане празен.",
+"Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Проверете ключовите колони в {file}. Използвайте различни имена или номера на колони. Колони: {cols}",
+"Crossfade curve": "Крива на преливането",
+"Equal power": "Равна мощност",
+"Reduced the output level to prevent clipping.": "Изходното ниво е намалено, за да се избегне клипинг."
 }
