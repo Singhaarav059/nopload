@@ -407,8 +407,23 @@ export const DATA_TOOLS: KitTool[] = [
     if (files.length < 2) return { error: km("Add two or more CSV files.") };
     const ts = await Promise.all(files.map(async (f) => table(await f.text())));
     if (o.mode === "join") return joinFiles(files, ts, o);
-    const head = o.match === "pos" ? ts[0].head.map((h, i) => h || `Column ${i + 1}`).concat(Array.from({ length: Math.max(0, ...ts.map((t) => t.head.length)) - ts[0].head.length }, (_, i) => `Column ${ts[0].head.length + i + 1}`)) : [...new Set(ts.flatMap((t) => t.head))];
-    let rows = ts.flatMap((t, fi) => t.rows.map((r) => [...(o.match === "pos" ? head.map((_, i) => r[i] ?? "") : head.map((h) => r[t.head.indexOf(h)] ?? "")), ...(o.src ? [files[fi].name] : [])]));
+    // Pair duplicate labels by occurrence, just as unique labels are paired by name.
+    const columns = ts.map(({ head }) => {
+      const counts = new Map<string, number>();
+      return head.map((name, i) => {
+        const occurrence = counts.get(name) ?? 0;
+        counts.set(name, occurrence + 1);
+        return { name, key: JSON.stringify([name, occurrence]), i };
+      });
+    });
+    const names = new Map<string, string>();
+    for (const cols of columns) for (const col of cols) names.set(col.key, col.name);
+    const head = o.match === "pos" ? ts[0].head.map((h, i) => h || `Column ${i + 1}`).concat(Array.from({ length: Math.max(0, ...ts.map((t) => t.head.length)) - ts[0].head.length }, (_, i) => `Column ${ts[0].head.length + i + 1}`)) : [...names.values()];
+    let rows = ts.flatMap((t, fi) => {
+      const byKey = new Map(columns[fi].map(({ key, i }) => [key, i]));
+      const indices = o.match === "pos" ? head.map((_, i) => i) : [...names.keys()].map((key) => byKey.get(key) ?? -1);
+      return t.rows.map((r) => [...indices.map((i) => r[i] ?? ""), ...(o.src ? [files[fi].name] : [])]);
+    });
     const before = rows.length; if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = JSON.stringify(o.src ? r.slice(0, -1) : r); if (seen.has(k)) return false; seen.add(k); return true; }); }
     const H = o.src ? [...head, "Source file"] : head;
     return { parts: [{ stats: [[km("Files"), files.length], [km("Rows"), rows.length], ...(o.dupes ? [[km("Duplicates dropped"), before - rows.length] as [string, number]] : []), [km("Columns"), H.length]] }, { table: { head: H, rows: rows.slice(0, 500) } }, { text: toCsv([H, ...rows], String(o.delim)), name: "merged.csv" }] };
