@@ -27,3 +27,18 @@ test("do not retry permanent errors or long server pauses", async () => {
 test("honor a bounded server-date hint", async () => {
   assert.deepEqual(await run(response(429,"Thu, 01 Jan 1970 00:00:08 GMT"),response(200)),{ waits:[8000],calls:2,status:200 });
 });
+test("cancel every rejected response body and do not retry transport exceptions", async () => {
+  let rejected = 0, calls = 0;
+  const failure = status => ({ ok:false, status, headers:new Headers(), body:{ cancel:async()=>{rejected++;} } });
+  await assert.rejects(fetchModel("https://example.test/synthetic", {
+    request:async()=>failure(++calls < 3 ? 503 : 404),
+    sleep:async()=>{},
+  }), /HTTP 404/);
+  assert.equal(rejected,3);
+  calls=0;
+  await assert.rejects(fetchModel("https://example.test/synthetic", {
+    request:async()=>{calls++;throw new TypeError("transport");},
+    sleep:async()=>assert.fail("transport is not retried"),
+  }), /transport/);
+  assert.equal(calls,1);
+});

@@ -10,12 +10,12 @@ export async function fetchModel(url, {
   for (let attempt = 0; ; attempt++) {
     const response = await request(url);
     if (response.ok) return response;
+    try { await response.body?.cancel(); } catch { /* response already closed */ }
     if (attempt >= 2 || !retryable.has(response.status)) throw new Error(`HTTP ${response.status}`);
     const hint = response.headers.get("retry-after");
     const delay = hint && /^\d+$/.test(hint) ? Number(hint) * 1000 : hint ? Date.parse(hint) - now() : NaN;
     // Don't violate an upstream request for a longer pause or stall the entire build.
     if (delay > maxWait) throw new Error(`HTTP ${response.status} (retry later)`);
-    try { await response.body?.cancel(); } catch { /* response already closed */ }
     await sleep(Math.max(1000 * 2 ** attempt, Number.isFinite(delay) ? delay : 0));
   }
 }
