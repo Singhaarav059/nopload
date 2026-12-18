@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "下",
   "ed.cropLeft": "左",
   "opt.mergeSeparator": "檔案之間加一頁空白頁",
-  "opt.mergePages": "每個檔案的頁面：依上方順序每個檔案一行（空行表示整個檔案）",
+  "opt.mergeFirstPages": "只合併每個檔案的第一頁",  "opt.mergePages": "每個檔案的頁面：依上方順序每個檔案一行（空行表示整個檔案）",
   "tool.merge.q6": "可以只合併每個檔案的部分頁面嗎？",
   "tool.merge.a6": "可以。在「每個檔案的頁面」中依顯示順序每個檔案寫一行，例如第一個寫 1-3，第二個寫 5-9。留空一行則取整個檔案。頁面依輸入順序排列，所以 3, 1-2 會把第 3 頁放在最前。",
   "opt.compressGray": "圖片轉為灰階",

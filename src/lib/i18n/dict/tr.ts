@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Alt",
   "ed.cropLeft": "Sol",
   "opt.mergeSeparator": "Dosyalar arasında boş bir sayfa",
-  "opt.mergePages": "Her dosyadan sayfalar: yukarıdaki sırayla dosya başına bir satır (boş satır dosyanın tamamını alır)",
+  "opt.mergeFirstPages": "Her dosyanın yalnızca ilk sayfası",  "opt.mergePages": "Her dosyadan sayfalar: yukarıdaki sırayla dosya başına bir satır (boş satır dosyanın tamamını alır)",
   "tool.merge.q6": "Her dosyanın yalnızca bazı sayfalarını birleştirebilir miyim?",
   "tool.merge.a6": "Evet. “Her dosyadan sayfalar” alanına gösterilen sırayla dosya başına bir satır yazın; örneğin ilki için 1-3, ikincisi için 5-9. Dosyanın tamamını almak için satırı boş bırakın. Sayfalar yazdığınız sırayla çıkar; 3, 1-2 sayfa 3’ü başa koyar.",
   "opt.compressGray": "Görselleri gri tonlamaya çevir",

@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "아래",
   "ed.cropLeft": "왼쪽",
   "opt.mergeSeparator": "파일 사이에 빈 페이지",
-  "opt.mergePages": "파일별 페이지: 위 순서대로 파일마다 한 줄(빈 줄은 파일 전체)",
+  "opt.mergeFirstPages": "각 파일의 첫 페이지만",  "opt.mergePages": "파일별 페이지: 위 순서대로 파일마다 한 줄(빈 줄은 파일 전체)",
   "tool.merge.q6": "파일마다 일부 페이지만 합칠 수 있나요?",
   "tool.merge.a6": "네. ‘파일별 페이지’에 표시된 순서대로 파일마다 한 줄씩 입력하세요. 예를 들어 첫 파일은 1-3, 두 번째는 5-9입니다. 줄을 비우면 그 파일 전체가 들어갑니다. 페이지는 입력한 순서대로 나오므로 3, 1-2는 3페이지를 맨 앞에 둡니다.",
   "opt.compressGray": "이미지를 회색조로",

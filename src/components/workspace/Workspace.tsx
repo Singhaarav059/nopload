@@ -940,7 +940,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
             onReview={(value) => setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
             namesInput={splitOutputNames} onNames={(value) => setSavedNames({ value, file: files[0], mode: splitMode })} />}
-          {tool.id === "merge" && files.length > 1 && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
+          {tool.id === "merge" && files.length > 1 && !options.mergeFirstPages && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />
           )}

@@ -2857,7 +2857,7 @@ const en = {
   "ed.cropBottom": "Bottom",
   "ed.cropLeft": "Left",
   "opt.mergeSeparator": "A blank page between files",
-  "opt.mergePages": "Pages from each file: one line per file, in the order above (an empty line takes the whole file)",
+  "opt.mergeFirstPages": "Only the first page of each file",  "opt.mergePages": "Pages from each file: one line per file, in the order above (an empty line takes the whole file)",
   "tool.merge.q6": "Can I merge only some pages of each file?",
   "tool.merge.a6": "Yes. Under Pages from each file, type one line per file in the order shown, such as 1-3 for the first file and 5-9 for the second. Leave a line empty to take that whole file. Pages come out in the order you type them, so 3, 1-2 puts page 3 first.",
   "opt.compressGray": "Make images greyscale",

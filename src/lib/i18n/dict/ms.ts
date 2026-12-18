@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Bawah",
   "ed.cropLeft": "Kiri",
   "opt.mergeSeparator": "Halaman kosong antara fail",
-  "opt.mergePages": "Halaman daripada setiap fail: satu baris setiap fail, mengikut susunan di atas (baris kosong mengambil seluruh fail)",
+  "opt.mergeFirstPages": "Hanya halaman pertama setiap fail",  "opt.mergePages": "Halaman daripada setiap fail: satu baris setiap fail, mengikut susunan di atas (baris kosong mengambil seluruh fail)",
   "tool.merge.q6": "Bolehkah saya menggabungkan sebahagian halaman setiap fail sahaja?",
   "tool.merge.a6": "Boleh. Dalam Halaman daripada setiap fail, taip satu baris setiap fail mengikut susunan yang ditunjukkan, seperti 1-3 untuk fail pertama dan 5-9 untuk yang kedua. Biarkan baris kosong untuk mengambil seluruh fail. Halaman keluar mengikut susunan yang ditaip, jadi 3, 1-2 meletakkan halaman 3 dahulu.",
   "opt.compressGray": "Imej dalam skala kelabu",

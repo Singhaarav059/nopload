@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Chini",
   "ed.cropLeft": "Kushoto",
   "opt.mergeSeparator": "Ukurasa tupu kati ya faili",
-  "opt.mergePages": "Kurasa kutoka kila faili: mstari mmoja kwa faili, kwa mpangilio wa juu (mstari mtupu huchukua faili lote)",
+  "opt.mergeFirstPages": "Ukurasa wa kwanza pekee wa kila faili",  "opt.mergePages": "Kurasa kutoka kila faili: mstari mmoja kwa faili, kwa mpangilio wa juu (mstari mtupu huchukua faili lote)",
   "tool.merge.q6": "Je, naweza kuunganisha baadhi tu ya kurasa za kila faili?",
   "tool.merge.a6": "Ndiyo. Katika Kurasa kutoka kila faili, andika mstari mmoja kwa kila faili kwa mpangilio unaoonyeshwa, kama 1-3 kwa la kwanza na 5-9 kwa la pili. Acha mstari mtupu kuchukua faili lote. Kurasa hutoka kwa mpangilio unaoandika, hivyo 3, 1-2 huweka ukurasa 3 kwanza.",
   "opt.compressGray": "Picha za rangi ya kijivu",

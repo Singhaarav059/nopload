@@ -94,7 +94,26 @@ function renderMarkdown(md: string, state: HeadingState): string {
     }
     // A table: a header row, then a |---| row.
     if (isTable(i)) {
-      const cells = (r: string) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const cells = (r: string) => {
+        const row = r.trim(), parts: string[] = [];
+        let cell = "", slashes = 0;
+        for (let j = row.startsWith("|") ? 1 : 0; j < row.length; j++) {
+          const c = row[j];
+          if (c === "|" && slashes % 2 === 1) {
+            // GFM table escapes apply even inside inline code.
+            cell = cell.slice(0, -1) + "|";
+          } else if (c === "|") {
+            parts.push(cell.trim());
+            cell = "";
+            if (j === row.length - 1) return parts;
+          } else {
+            cell += c;
+          }
+          slashes = c === "\\" ? slashes + 1 : 0;
+        }
+        parts.push(cell.trim());
+        return parts;
+      };
       const aligns = cells(L[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : ""));
       const al = (j: number) => (aligns[j] ? ` style="text-align:${aligns[j]}"` : "");
       const head = cells(line).map((c, j) => `<th${al(j)}>${inline(c)}</th>`).join("");

@@ -118,6 +118,7 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/utils-engineering-amount-options.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/date-relative-options.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/text-line-native-outputs.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/markdown-html-native-export.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1

@@ -2682,7 +2682,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Onder",
   "ed.cropLeft": "Links",
   "opt.mergeSeparator": "Een lege pagina tussen bestanden",
-  "opt.mergePages": "Pagina’s uit elk bestand: één regel per bestand, in de volgorde hierboven (een lege regel neemt het hele bestand)",
+  "opt.mergeFirstPages": "Alleen de eerste pagina van elk bestand",  "opt.mergePages": "Pagina’s uit elk bestand: één regel per bestand, in de volgorde hierboven (een lege regel neemt het hele bestand)",
   "tool.merge.q6": "Kan ik maar enkele pagina’s van elk bestand samenvoegen?",
   "tool.merge.a6": "Ja. Typ onder Pagina’s uit elk bestand één regel per bestand in de getoonde volgorde, zoals 1-3 voor het eerste en 5-9 voor het tweede. Laat een regel leeg om het hele bestand te nemen. Pagina’s komen in de getypte volgorde, dus 3, 1-2 zet pagina 3 vooraan.",
   "opt.compressGray": "Afbeeldingen in grijstinten",

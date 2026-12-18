@@ -360,7 +360,7 @@ function streamNames(s: PDFStream): Set<string> | undefined {
 // separator: a blank page between files, the size of the page before it.
 // `turns`: degrees each file is turned clockwise (on top of how its pages already show).
 // `contents`: a linked contents page first, from the file names or the files' bookmarks too.
-export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean; turns?: number[]; contents?: "names" | "bookmarks"; contentsTitle?: string }, progress?: Progress): Promise<Output[]> {
+export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; firstPages?: boolean; separator?: boolean; turns?: number[]; contents?: "names" | "bookmarks"; contentsTitle?: string }, progress?: Progress): Promise<Output[]> {
   const out = await PDFDocument.create();
   const sources: Source[] = [];
   let decrypted = false;
@@ -369,7 +369,7 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
     const src = opened.doc;
     decrypted ||= opened.decrypted;
     const start = out.getPageCount();
-    const typed = opts.ranges?.[i]?.trim();
+    const typed = opts.firstPages ? "1" : opts.ranges?.[i]?.trim();
     const keep = typed && typed.toLowerCase() !== "all" ? parseRanges(typed, src.getPageCount()).flat() : src.getPageIndices();
     if (!keep.length) throw new PdfError("bad_ranges", `${files[i].name}: ${typed}`);
     const take = pageCopier(src, out, keep);

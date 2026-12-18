@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Unten",
   "ed.cropLeft": "Links",
   "opt.mergeSeparator": "Eine leere Seite zwischen den Dateien",
-  "opt.mergePages": "Seiten aus jeder Datei: eine Zeile pro Datei, in der Reihenfolge oben (eine leere Zeile nimmt die ganze Datei)",
+  "opt.mergeFirstPages": "Nur die erste Seite jeder Datei",  "opt.mergePages": "Seiten aus jeder Datei: eine Zeile pro Datei, in der Reihenfolge oben (eine leere Zeile nimmt die ganze Datei)",
   "tool.merge.q6": "Kann ich nur einige Seiten jeder Datei zusammenfügen?",
   "tool.merge.a6": "Ja. Gib unter „Seiten aus jeder Datei“ eine Zeile pro Datei in der angezeigten Reihenfolge ein, etwa 1-3 für die erste und 5-9 für die zweite. Lass eine Zeile leer, um die ganze Datei zu nehmen. Die Seiten kommen in der eingegebenen Reihenfolge, 3, 1-2 setzt also Seite 3 an den Anfang.",
   "opt.compressGray": "Bilder in Graustufen",

@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Dưới",
   "ed.cropLeft": "Trái",
   "opt.mergeSeparator": "Một trang trống giữa các tệp",
-  "opt.mergePages": "Trang từ mỗi tệp: mỗi tệp một dòng, theo thứ tự ở trên (dòng trống lấy cả tệp)",
+  "opt.mergeFirstPages": "Chỉ trang đầu tiên của mỗi tệp",  "opt.mergePages": "Trang từ mỗi tệp: mỗi tệp một dòng, theo thứ tự ở trên (dòng trống lấy cả tệp)",
   "tool.merge.q6": "Tôi có thể gộp chỉ một số trang của mỗi tệp không?",
   "tool.merge.a6": "Có. Trong Trang từ mỗi tệp, nhập mỗi tệp một dòng theo thứ tự hiển thị, như 1-3 cho tệp đầu và 5-9 cho tệp thứ hai. Để trống một dòng để lấy cả tệp. Các trang ra theo thứ tự bạn nhập, nên 3, 1-2 đặt trang 3 lên đầu.",
   "opt.compressGray": "Ảnh thang xám",

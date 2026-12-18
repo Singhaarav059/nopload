@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Abajo",
   "ed.cropLeft": "Izquierda",
   "opt.mergeSeparator": "Una página en blanco entre archivos",
-  "opt.mergePages": "Páginas de cada archivo: una línea por archivo, en el orden de arriba (una línea vacía toma el archivo entero)",
+  "opt.mergeFirstPages": "Solo la primera página de cada archivo",  "opt.mergePages": "Páginas de cada archivo: una línea por archivo, en el orden de arriba (una línea vacía toma el archivo entero)",
   "tool.merge.q6": "¿Puedo unir solo algunas páginas de cada archivo?",
   "tool.merge.a6": "Sí. En Páginas de cada archivo, escribe una línea por archivo en el orden mostrado, como 1-3 para el primero y 5-9 para el segundo. Deja una línea vacía para tomar el archivo entero. Las páginas salen en el orden que escribes, así que 3, 1-2 pone primero la página 3.",
   "opt.compressGray": "Imágenes en escala de grises",

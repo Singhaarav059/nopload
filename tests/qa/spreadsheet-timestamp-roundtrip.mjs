@@ -31,12 +31,46 @@ async function run(engine){
    await grid.locator('.sx-cell').filter({hasText:/^10$/}).first().waitFor();console.log('INITIAL',engine,width,'formula 10');
    await w.getByRole('tab',{name:'Input Data',exact:true}).click();
    const inputGrid=w.getByRole('application',{name:'Spreadsheet, Input Data'});await inputGrid.waitFor();
+   // Only synthetic fixture data is captured. Keep listeners passive and bounded.
+   await p.evaluate(()=>{
+    const state=()=>({selected:document.querySelector('.sx-name')?.value,bar:document.querySelector('[data-formula-bar]')?.value,focus:document.activeElement?.getAttribute('class'),sheet:document.querySelector('[role=tab][aria-selected=true]')?.textContent});
+    const events=[];
+    const push=x=>{if(events.length<96)events.push(x);};
+    window.__sheetTrace={events,state};
+    for(const type of ['focusin','focusout','beforeinput','input','change','keydown','keyup'])document.addEventListener(type,e=>{
+     const el=e.target;
+     if(!el.matches?.('[data-formula-bar],.sx-name'))return;
+     const sample=stage=>push({stage,event:type,key:e.key,inputType:e.inputType,value:el.value,tracker:el._valueTracker?.getValue(),...state()});
+     sample('capture');queueMicrotask(()=>sample('microtask'));
+    },{capture:true,passive:true});
+   });
    const name=w.getByRole('textbox',{name:'Name box'});await name.fill('A2');await name.press('Enter');
    const bar=w.getByRole('textbox',{name:'Formula bar'});
    await p.waitForFunction(el=>el.value==='7',await bar.elementHandle());
-   await bar.fill('8');await bar.press('Enter');
-   await inputGrid.locator('.sx-cell').filter({hasText:/^8$/}).first().waitFor();
-   await report.click();await grid.locator('.sx-cell').filter({hasText:/^11$/}).first().waitFor();console.log('RECALC',engine,width,'formula 11');
+   try {
+    await bar.fill('8');await bar.press('Enter');
+    await inputGrid.locator('.sx-cell').filter({hasText:/^8$/}).first().waitFor();
+    await report.click();await grid.locator('.sx-cell').filter({hasText:/^11$/}).first().waitFor();console.log('RECALC',engine,width,'formula 11');
+   }catch(original){
+    try {
+     console.error('SHEET EDIT TRACE',engine,width,JSON.stringify(await p.evaluate(()=>{
+      const trace=window.__sheetTrace;
+      return {events:trace.events,atFailure:trace.state(),cells:[...document.querySelectorAll('.sx-cell')].map(x=>x.textContent).filter(Boolean).slice(0,12)};
+     })));
+     // Preserve the original failure even if Save flushes a still-pending edit.
+     await w.getByRole('combobox',{name:'Save as'}).selectOption('xlsx',{timeout:5000});
+     await w.getByRole('button',{name:'Save',exact:true}).click({timeout:5000});
+     const dl=w.getByRole('button',{name:'Download precision.xlsx',exact:true});
+     await dl.waitFor({timeout:8000});
+     const [d]=await Promise.all([p.waitForEvent('download',{timeout:8000}),dl.click({timeout:5000})]);
+     const diagnostic=new ExcelJS.Workbook();
+     await diagnostic.xlsx.load(await readFile(await d.path()));
+     console.error('SHEET EDIT FAILED-STATE XLSX',engine,width,JSON.stringify({a2:diagnostic.getWorksheet('Input Data')?.getCell('A2').value,report:diagnostic.getWorksheet('Report')?.getCell('A1').value}));
+    }catch(diagnosticError){
+     console.error('SHEET EDIT DIAGNOSTIC UNAVAILABLE',engine,width,String(diagnosticError));
+    }
+    throw original;
+   }
    await w.getByRole('combobox',{name:'Save as'}).selectOption('xlsx');await w.getByRole('button',{name:'Save',exact:true}).click();
    const dl=w.getByRole('button',{name:'Download precision.xlsx',exact:true});await dl.waitFor({timeout:35000});await dl.scrollIntoViewIfNeeded();console.log('NATIVE TARGET',engine,width,await dl.getAttribute('aria-label'));
    const [d]=await Promise.all([p.waitForEvent('download',{timeout:16000}),dl.click()]);assert.equal(d.suggestedFilename(),'precision.xlsx');
