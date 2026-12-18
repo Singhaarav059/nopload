@@ -159,3 +159,17 @@ export async function reencode(file: Blob, o: { start?: number; end?: number; wi
     return new Blob(chunks, { type: mime.split(";")[0] });
   } finally { URL.revokeObjectURL(url); }
 }
+
+/** Peak-normalize channels separately; do not amplify silence or sub-−120 dBFS residue. */
+export function normalizeChannelPeaks(buf: Pick<AudioBuffer, "numberOfChannels" | "getChannelData">, target: number, limit: boolean) {
+  const ceiling = Math.min(1, limit ? 0.999 : 1, target);
+  if (!Number.isFinite(ceiling) || ceiling < 0) return;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const channel = buf.getChannelData(c);
+    let peak = 0;
+    for (let i = 0; i < channel.length; i++) peak = Math.max(peak, Math.abs(channel[i]));
+    if (peak <= 1e-6) continue;
+    const scale = ceiling / peak;
+    for (let i = 0; i < channel.length; i++) channel[i] *= scale;
+  }
+}

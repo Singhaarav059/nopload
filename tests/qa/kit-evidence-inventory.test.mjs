@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+test("inventory keeps failed, unavailable, unclaimed and native evidence distinct", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kit-inventory-"));
+  try {
+    const write = (name, data) => { const path = join(dir, name); writeFileSync(path, JSON.stringify(data)); return path; };
+    const plan = write("plan", [{slug:"a",family:"text"}, {slug:"b",family:"file"}]);
+    const raw = write("raw", {registry:[{slug:"a"},{slug:"b"}],results:[{test:"a",browser:"chromium",ok:false},{test:"b",browser:"chromium",ok:"true"}],browsers:["chromium"],viewport:"phone"});
+    const report = write("coverage", {browser:"webkit",viewport:"phone",rows:[{slug:"b",evidence:"default-workflow",focusedPasses:[{test:"existing case"}]}]});
+    const native = write("native", [
+      {slug:"a",browser:"webkit",viewport:"desktop",scope:"browser-ui-decoded-download",test:"PNG",ok:true},
+      {slug:"a",browser:"webkit",viewport:"desktop",scope:"browser-ui-decoded-download",test:"skipped",ok:"skip"},
+      {slug:"a",browser:"webkit",viewport:"desktop",scope:"browser-ui-decoded-download",test:"  ",ok:true},
+      {slug:"b",browser:"webkit",scope:"browser-ui-decoded-download",test:"untagged",ok:true},
+      {slug:"unlisted",browser:"webkit",viewport:"desktop",scope:"browser-ui-decoded-download",test:"unknown",ok:true},
+    ]);
+    const script = fileURLToPath(new URL("./kit-evidence-inventory.mjs", import.meta.url));
+    const output = JSON.parse(execFileSync(process.execPath, [script, "--sha", "a".repeat(40), "--run", "123", plan, raw, report, native], {encoding:"utf8"}));
+    const [a,b] = output.rows;
+    assert.equal(output.catalogued, 2);
+    assert.equal(output.provenance.run, "123");
+    assert.equal(output.provenance.verification, "operator-declared; source files do not attest their origin");
+    assert.throws(() => execFileSync(process.execPath, [script, plan], {stdio:"pipe"}), /Command failed/);
+    assert.equal(a.evidence["chromium/phone"].status, "failed");
+    assert.equal(b.evidence["chromium/phone"].status, "malformed-status");
+    assert.equal(a.evidence["chromium/desktop"].status, "unavailable");
+    assert.equal(a.evidence["webkit/phone"].status, "unclaimed");
+    assert.deepEqual(a.evidence["webkit/desktop"].nativePasses, ["PNG"]);
+    assert.deepEqual(b.evidence["webkit/desktop"].nativePasses, []);
+    assert.equal(b.evidence["webkit/phone"].focusedPasses[0].test, "existing case");
+    assert.deepEqual(output.unknown, [{slug:"unlisted",context:"webkit/desktop",status:"not-catalogued"}]);
+  } finally { rmSync(dir, {recursive:true,force:true}); }
+});

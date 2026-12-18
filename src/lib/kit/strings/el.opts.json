@@ -2856,6 +2856,7 @@
 "Cover picture": "Εικόνα εξωφύλλου",
 "Silence between": "Σιωπή ανάμεσα",
 "Loudness target (LUFS)": "Στόχος ακουστότητας (LUFS)",
+"Normalize channels independently": "Κανονικοποίηση κάθε καναλιού ξεχωριστά",
 "Normalise peak": "Κανονικοποίηση κορυφής",
 "Change by dB": "Αλλαγή κατά dB",
 "Target": "Στόχος",

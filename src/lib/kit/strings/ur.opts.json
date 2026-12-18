@@ -2856,6 +2856,7 @@
 "Cover picture": "کور تصویر",
 "Silence between": "درمیان میں خاموشی",
 "Loudness target (LUFS)": "لاؤڈنس ہدف (LUFS)",
+"Normalize channels independently": "ہر چینل کو الگ الگ نارملائز کریں",
 "Normalise peak": "پیک نارملائز کریں",
 "Change by dB": "dB سے بدلیں",
 "Target": "نشانہ",

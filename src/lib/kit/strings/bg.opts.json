@@ -2856,6 +2856,7 @@
 "Cover picture": "Изображение на обложката",
 "Silence between": "Тишина между тях",
 "Loudness target (LUFS)": "Целева сила на звука (LUFS)",
+"Normalize channels independently": "Нормализирай всеки канал поотделно",
 "Normalise peak": "Нормализиране на пика",
 "Change by dB": "Промяна с dB",
 "Target": "Цел",

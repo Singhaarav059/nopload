@@ -2856,6 +2856,7 @@
 "Cover picture": "Immagine di copertina",
 "Silence between": "Silenzio tra i brani",
 "Loudness target (LUFS)": "Obiettivo di loudness (LUFS)",
+"Normalize channels independently": "Normalizza ogni canale separatamente",
 "Normalise peak": "Normalizza il picco",
 "Change by dB": "Cambia di dB",
 "Target": "Obiettivo",

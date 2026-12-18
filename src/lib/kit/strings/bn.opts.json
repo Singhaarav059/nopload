@@ -2856,6 +2856,7 @@
 "Cover picture": "কভারের ছবি",
 "Silence between": "মাঝে নীরবতা",
 "Loudness target (LUFS)": "লাউডনেসের লক্ষ্য (LUFS)",
+"Normalize channels independently": "প্রতিটি চ্যানেল আলাদাভাবে স্বাভাবিক করুন",
 "Normalise peak": "পিক নর্মালাইজ করুন",
 "Change by dB": "dB অনুযায়ী বদলান",
 "Target": "লক্ষ্যমাত্রা",

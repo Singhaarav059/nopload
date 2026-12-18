@@ -2856,6 +2856,7 @@
 "Cover picture": "Picha ya jalada",
 "Silence between": "Ukimya kati yao",
 "Loudness target (LUFS)": "Lengo la sauti kubwa (LUFS)",
+"Normalize channels independently": "Sawazisha kilele cha kila chaneli kivyake",
 "Normalise peak": "Sanifisha kilele",
 "Change by dB": "Badilisha kwa dB",
 "Target": "Shabaha",

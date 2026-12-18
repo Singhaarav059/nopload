@@ -101,7 +101,7 @@ jobs:
         run: |
           result=0
           node tests/qa/site.mjs --browsers ${{ matrix.engine }} --only '^contact page' || result=1
-          node --test tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
+          node --test tests/qa/kit-evidence-inventory.test.mjs tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
           node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
           exit "$result"
       - name: Save focused option evidence
@@ -122,7 +122,9 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/palette-alpha-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/text-encoding-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/batch-renamer-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/file-split-join-native-exports.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 ENGINE=${{ matrix.engine }} PHONE=0 node tests/qa/audio-channel-peaks-mounted.cjs || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/image-resize-fit.mjs --browsers ${{ matrix.engine }} || result=1

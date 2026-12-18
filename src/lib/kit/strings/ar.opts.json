@@ -2856,6 +2856,7 @@
 "Cover picture": "صورة الغلاف",
 "Silence between": "الصمت بين المقاطع",
 "Loudness target (LUFS)": "هدف الجهارة (LUFS)",
+"Normalize channels independently": "تطبيع مستوى كل قناة على حدة",
 "Normalise peak": "توحيد الذروة",
 "Change by dB": "التغيير بالديسيبل",
 "Target": "الهدف",

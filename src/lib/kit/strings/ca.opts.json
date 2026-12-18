@@ -2856,6 +2856,7 @@
 "Cover picture": "Imatge de portada",
 "Silence between": "Silenci entre peces",
 "Loudness target (LUFS)": "Objectiu de sonoritat (LUFS)",
+"Normalize channels independently": "Normalitza cada canal per separat",
 "Normalise peak": "Normalitza el pic",
 "Change by dB": "Canvia en dB",
 "Target": "Objectiu",
