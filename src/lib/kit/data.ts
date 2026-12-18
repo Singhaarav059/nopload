@@ -37,7 +37,7 @@ function joinFiles(files: File[], ts: Table[], o: Vals): Out {
   const match = String(o.keyMatch ?? (o.fuzzy ? "fuzzy" : "exact")), duplicates = String(o.duplicates ?? (o.all ? "all" : "review"));
   for (let i = 1; i < ts.length; i++) {
     const spec = String(o.key2).trim(), k2 = spec ? colAt(ts[i], spec) : colAt(ts[i], acc.head[k1]);
-    if (k2 < 0) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
+    if (k2 < 0 || k2 >= ts[i].head.length) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
     const j = joinTables(acc, ts[i], {
       key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full",
       exact: match === "exact", fuzzy: match === "fuzzy", threshold: Math.min(1, Math.max(0.5, num(o.confidence, 84) / 100)),
