@@ -1229,7 +1229,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       </EdBar>
       <div className="sx-fx">
         <input className="sx-name" aria-label={t("Name box")} title={t("Go to a cell or range, such as B5 or A1:C10")} spellCheck={false} autoComplete="off" value={nameBox ?? selName}
-          onFocus={(e) => { setNameBox(selName); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
+          onFocus={(e) => { setNameBox(selName); const el = e.currentTarget; requestAnimationFrame(() => { if (el.ownerDocument.activeElement === el) el.select(); }); }}
           onChange={(e) => setNameBox(e.target.value)} onBlur={() => setNameBox(null)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); jump(nameBox ?? ""); setNameBox(null); focusKeys(); } else if (e.key === "Escape") { e.preventDefault(); setNameBox(null); focusKeys(); } }} />
         <button type="button" className="sx-fxb ed-hide-phone" aria-label={t("Cancel")} title={`${t("Cancel")} (Esc)`} disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={() => { setEdit(null); focusKeys(); }}><X size={15} /></button>
