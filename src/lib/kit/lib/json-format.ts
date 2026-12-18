@@ -2,13 +2,13 @@
 // the parsed JavaScript values: they round large/precise numbers, collapse
 // repeated keys, turn overflowing exponents into null, and erase -0.
 type Scalar = { token: string };
-type Entry = { key: string; rawKey: string; node: Node };
-type Node = Scalar | { array: Node[] } | { entries: Entry[] };
+type Entry = { key: string; rawKey: string; node: JsonNode };
+export type JsonNode = Scalar | { array: JsonNode[] } | { entries: Entry[] };
 
 type JsonSortOptions = { compare: (a: string, b: string) => number; nested: boolean; arrays: boolean };
 export type JsonPrintOptions = { indent?: string | number; sort?: boolean; dropNulls?: boolean; ascii?: boolean; organize?: JsonSortOptions };
 
-function sortJsonNodes(root: Node, { compare, nested, arrays }: JsonSortOptions) {
+function sortJsonNodes(root: JsonNode, { compare, nested, arrays }: JsonSortOptions) {
   const work = [root];
   const plainText = ({ token }: Scalar) => token.startsWith('"') ? JSON.parse(token) as string : token;
   while (work.length) {
@@ -32,7 +32,7 @@ function sortJsonNodes(root: Node, { compare, nested, arrays }: JsonSortOptions)
   }
 }
 
-export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): string {
+export function parseJsonLossless(source: string): JsonNode {
   JSON.parse(source);
   const token = /[ \r\n\t]*("(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\],:])/y;
   let at = 0;
@@ -43,8 +43,8 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
     at = token.lastIndex;
     return m[1];
   };
-  type Container = Exclude<Node, Scalar>;
-  const read = (first: string): Node => first === "{" ? { entries: [] } : first === "[" ? { array: [] } : { token: first };
+  type Container = Exclude<JsonNode, Scalar>;
+  const read = (first: string): JsonNode => first === "{" ? { entries: [] } : first === "[" ? { array: [] } : { token: first };
   const root = read(next());
   // Use explicit stacks so valid deeply nested JSON doesn't acquire a new
   // JavaScript call-stack limit. The prior native parse validates punctuation.
@@ -65,9 +65,17 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
       if (!("token" in child)) pending.push(child);
     }
   }
+  return root;
+}
+
+export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): string {
+  return printJsonLossless(parseJsonLossless(source), o, source.length);
+}
+
+export function printJsonLossless(root: JsonNode, o: JsonPrintOptions = {}, sourceLength = 0): string {
   if (o.organize) sortJsonNodes(root, o.organize);
   const step = typeof o.indent === "string" ? o.indent.slice(0, 10) : " ".repeat(Math.max(0, Math.min(10, Math.floor(o.indent ?? 0) || 0)));
-  const isNull = (node: Node) => "token" in node && node.token === "null";
+  const isNull = (node: JsonNode) => "token" in node && node.token === "null";
   const sortedEntries = (source: Entry[]) => {
     let entries = source;
     if (o.dropNulls) {
@@ -81,7 +89,7 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
   const chunks: string[] = [];
   // Indentation grows quadratically with depth. Bound only new expansion,
   // not already-large inputs or compact output that do not need extra memory.
-  const prettyLimit = Math.max(source.length, 32 * 1024 * 1024);
+  const prettyLimit = Math.max(sourceLength, 32 * 1024 * 1024);
   let length = 0;
   const check = (size: number) => {
     if (step && length + size > prettyLimit) {
@@ -98,8 +106,8 @@ export function formatJsonLossless(source: string, o: JsonPrintOptions = {}): st
     check(1 + depth * step.length);
     write("\n", step.repeat(depth));
   };
-  const work: ({ array: Node[]; at: number } | { entries: Entry[]; at: number })[] = [];
-  const emit = (node: Node) => {
+  const work: ({ array: JsonNode[]; at: number } | { entries: Entry[]; at: number })[] = [];
+  const emit = (node: JsonNode) => {
     if ("token" in node) write(node.token);
     else if ("array" in node) {
       if (!node.array.length) write("[]");
