@@ -2682,7 +2682,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Baixo",
   "ed.cropLeft": "Esquerda",
   "opt.mergeSeparator": "Uma página em branco entre ficheiros",
-  "opt.mergePages": "Páginas de cada ficheiro: uma linha por ficheiro, pela ordem acima (uma linha vazia leva o ficheiro inteiro)",
+  "opt.mergeFirstPages": "Apenas a primeira página de cada ficheiro",  "opt.mergePages": "Páginas de cada ficheiro: uma linha por ficheiro, pela ordem acima (uma linha vazia leva o ficheiro inteiro)",
   "tool.merge.q6": "Posso juntar só algumas páginas de cada ficheiro?",
   "tool.merge.a6": "Sim. Em Páginas de cada ficheiro, escreva uma linha por ficheiro pela ordem mostrada, como 1-3 para o primeiro e 5-9 para o segundo. Deixe uma linha vazia para levar o ficheiro inteiro. As páginas saem pela ordem escrita, por isso 3, 1-2 põe a página 3 primeiro.",
   "opt.compressGray": "Imagens em tons de cinzento",

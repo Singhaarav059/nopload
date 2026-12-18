@@ -2682,7 +2682,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Nederkant",
   "ed.cropLeft": "Vänster",
   "opt.mergeSeparator": "En tom sida mellan filerna",
-  "opt.mergePages": "Sidor ur varje fil: en rad per fil, i ordningen ovan (en tom rad tar hela filen)",
+  "opt.mergeFirstPages": "Bara den första sidan i varje fil",  "opt.mergePages": "Sidor ur varje fil: en rad per fil, i ordningen ovan (en tom rad tar hela filen)",
   "tool.merge.q6": "Kan jag slå ihop bara vissa sidor ur varje fil?",
   "tool.merge.a6": "Ja. Under Sidor ur varje fil skriver du en rad per fil i den visade ordningen, till exempel 1-3 för den första och 5-9 för den andra. Lämna en rad tom för att ta hela filen. Sidorna kommer i den ordning du skriver, så 3, 1-2 lägger sida 3 först.",
   "opt.compressGray": "Bilder i gråskala",

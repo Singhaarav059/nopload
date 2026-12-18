@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "下",
   "ed.cropLeft": "左",
   "opt.mergeSeparator": "文件之间加一页空白页",
-  "opt.mergePages": "每个文件的页面：按上方顺序每个文件一行（空行表示整个文件）",
+  "opt.mergeFirstPages": "仅合并每个文件的第一页",  "opt.mergePages": "每个文件的页面：按上方顺序每个文件一行（空行表示整个文件）",
   "tool.merge.q6": "可以只合并每个文件的部分页面吗？",
   "tool.merge.a6": "可以。在“每个文件的页面”中按显示顺序每个文件写一行，例如第一个写 1-3，第二个写 5-9。留空一行则取整个文件。页面按输入顺序排列，所以 3, 1-2 会把第 3 页放在最前。",
   "opt.compressGray": "图片转为灰度",

@@ -13,6 +13,22 @@ const spec = {
         must(/2,210.*2,500/.test(r.text), "pages not in file order");
       },
     },
+    "only the original first page of each file": {
+      set: async (h) => {
+        const pages = h.page.locator('main textarea[id$="-mergePages"]');
+        await pages.fill("3\n2");
+        await h.toggle("mergeFirstPages");
+        must(!(await pages.isVisible()), "manual ranges still shown in first-page mode");
+        await h.toggle("mergeFirstPages");
+        must((await pages.inputValue()) === "3\n2", "manual ranges were lost");
+        await h.toggle("mergeFirstPages");
+      },
+      check: (r) => {
+        must(r.type === "pdf" && r.pages === 2, "expected two first pages");
+        must((r.text.match(/Quarterly report part 1/g) || []).length === 2, "output did not contain both original first pages");
+        must(!/Quarterly report part [23]/.test(r.text) && /2,210.*2,500/.test(r.text), "wrong source pages or file order");
+      },
+    },
     "no bookmarks": {
       set: (h) => h.toggle("bookmarks"),
       check: (r) => {

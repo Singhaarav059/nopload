@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Bawah",
   "ed.cropLeft": "Kiri",
   "opt.mergeSeparator": "Halaman kosong di antara file",
-  "opt.mergePages": "Halaman dari tiap file: satu baris per file, sesuai urutan di atas (baris kosong mengambil seluruh file)",
+  "opt.mergeFirstPages": "Hanya halaman pertama setiap file",  "opt.mergePages": "Halaman dari tiap file: satu baris per file, sesuai urutan di atas (baris kosong mengambil seluruh file)",
   "tool.merge.q6": "Bisakah saya menggabungkan hanya sebagian halaman tiap file?",
   "tool.merge.a6": "Bisa. Di Halaman dari tiap file, ketik satu baris per file sesuai urutan yang ditampilkan, misalnya 1-3 untuk file pertama dan 5-9 untuk yang kedua. Kosongkan baris untuk mengambil seluruh file. Halaman keluar sesuai urutan ketikan, jadi 3, 1-2 menaruh halaman 3 di depan.",
   "opt.compressGray": "Gambar jadi skala abu-abu",
