@@ -1,0 +1,17 @@
+# Data workflow evidence and next tests
+
+Baseline: `2aaad5a8e3c9ee1955e6a41eb4bbfafafa3f320e`, immutable Cloudflare Pages preview `65fe146f.nopload.pages.dev`. [Kit UI run 50039242355](https://github.com/Singhaarav059/nopload/actions/runs/50039242355) provides the full registry and four per-browser/viewport reports (Chromium/WebKit, phone/desktop). Use their `evidence`, `focusedPasses` and `plannedWitnesses` separately: planned fields are **not** passes, a screen witness does not certify an export, a default workflow is not an option matrix, and a direct-engine oracle is not a mounted UI result. Entries below are the reviewed Data tranche, not an assertion about every route in the family.
+
+| Tool | Strongest separately reviewed evidence | Option/input witnesses | Explicit gap / next action |
+|---|---|---|---|
+| CSV Duplicate Finder | Real mounted result, Chromium + WebKit 390×850, 4/4 each | all columns or named tag × unique or duplicate rows; quoted semicolon; exact rows/count | other delimiters and large tables |
+| CSV Missing Values | Real mounted result, Chromium + WebKit 390×850, 4/4 each | report/drop/fill/mean; exact report percentages and rows; text fallback when numeric mean does not exist | nonrectangular inputs and saved bytes |
+| Frequency Table | Real mounted result, Chromium + WebKit 390×850, 5/5 each | three split modes, all sort modes, default case/punctuation handling, top limits and exact denominator | chart rendering, disabling both normalizers |
+| Percentile Calculator | Real mounted result, Chromium + WebKit 390×850, 5/5 each | P0/25/90/100, tied and non-tied rank, exact interpolation | other distributions and decimals |
+| Correlation and Regression | Focused CI mounted output, browser/viewport credited per artifact | named/numbered columns, malformed observation handling and constant-column rejection | more parsing/interactions; independent large-data numerical checks |
+| Merge CSV Files | Exact baseline has a direct functional oracle on two small CSVs, not a focused mounted options witness in the option suite | baseline engine oracle checks presence of two names | High priority: upload and saved-byte verification for stack/browser joins, review/first/all, joins by key name/number, invalid key bounds |
+| Excel to CSV | Direct functional oracle in exact baseline; earlier focused engine regressions for BOM and worksheet selection | ordinary workbook output; prior sheet selection and BOM cases | mounted workbooks with multiple or empty sheets, date and per-sheet export modes |
+| Split CSV File | Native phone WebKit mounted file result checked earlier; current exact option coverage to corroborate in artifacts | 3 synthetic rows, rows-per-file 1, three separately named outputs | equal-count/column modes, exact downloaded archive or file bytes on both engines |
+| Spreadsheet Editor / CSV Studio | No focused output verified in this ledger; consult CI artifacts rather than inferring from route reachability | none credited here | repeat a native import/edit/export round trip and verify edited sheet/cell bytes |
+
+The first four results have a [standalone test](https://github.com/Singhaarav059/nopload/blob/0b96b756d52bd70cdc74e8e30d212c347576a641/tests/qa/data-option-oracles.mjs), exercised on exact preview bytes through an isolated HTTP mirror. Evidence is confined to benign English fixtures and browser emulation. No production traffic, deployments or release ref changes are implied.
