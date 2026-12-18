@@ -19,7 +19,7 @@ try {
   for (const engine of engines()) {
     const browser = await launch(engine);
     try {
-      for (const width of [1280, 390]) {
+      for (const width of [1280, 390, 320]) {
         await suite.test(engine, width + ": Find pages without changing the PDF", async () => {
           const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: width < 400, hasTouch: width < 400, acceptDownloads: true });
           try {
@@ -36,12 +36,20 @@ try {
             if (width === 1280) {
               await toggle.focus();
               await page.keyboard.press("Control+f");
-            } else await toggle.click();
+            } else if (width === 320) await toggle.tap();
+            else await toggle.click();
             const input = editor.getByRole("searchbox", { name: "Find in the document" });
             const find = editor.getByRole("search");
             const status = find.getByRole("status");
             const shows = (label) => status.filter({ hasText: label }).waitFor();
             await input.waitFor();
+            if (width === 320) {
+              const bounds = await input.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return { left: r.left, right: r.right, viewport: innerWidth, content: document.documentElement.scrollWidth };
+              });
+              assert.ok(bounds.left >= 0 && bounds.right <= bounds.viewport + 1 && bounds.content <= bounds.viewport + 1, JSON.stringify(bounds));
+            }
             assert.equal(await input.evaluate((el) => el === document.activeElement), true);
             await input.fill("bUdGet  review");
             await shows("Page 1 · 1 of 2");
@@ -65,7 +73,9 @@ try {
             await shows("Page 3 · 2 of 2");
             await input.fill("Budget");
             await shows("Page 1 · 1 of 3");
-            await find.locator("summary").click();
+            const options = find.locator("summary");
+            if (width === 320) await options.tap();
+            else await options.click();
             await find.getByRole("checkbox", { name: "Whole words only" }).check();
             await shows("Page 1 · 1 of 2");
             await find.getByRole("checkbox", { name: "Match case" }).check();
