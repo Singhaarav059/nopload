@@ -6,7 +6,7 @@ const engines=process.argv.slice(2);if(!engines.length)engines.push('chromium','
 for(const engine of engines){
  const b=await pw[engine].launch({executablePath:engine==='webkit'?process.env.WEBKIT_PATH:process.env.CHROME_PATH});
  try{
- for(const format of ['css','json','swift','android']){
+ for(const format of ['css','json','swift','android','scss','tailwind']){
   const p=await b.newPage({viewport:{width:390,height:850},hasTouch:true,isMobile:true,acceptDownloads:true,locale:'en-US'});p.setDefaultTimeout(25000);
   try{
    const res=await p.goto(base+'/en/palette-exporter',{waitUntil:'commit',timeout:45000});assert.equal(res.status(),200);
@@ -19,7 +19,7 @@ for(const engine of engines){
    const save=w.locator('.kw-out').getByRole('button',{name:'Save',exact:true});await save.scrollIntoViewIfNeeded();
    const [d]=await Promise.all([p.waitForEvent('download',{timeout:25000}),save.press('Enter')]);const out=await readFile(await d.path(),'utf8');
    const css = {veil:'#0f408080',solid:'#1256ab',clear:'#ab568900'};
-   const expectedFilename={css:'colors.css',json:'tokens.json',swift:'Colors.swift',android:'colors.xml'}[format];
+   const expectedFilename={css:'colors.css',json:'tokens.json',swift:'Colors.swift',android:'colors.xml',scss:'_colors.scss',tailwind:'colors.js'}[format];
    assert.equal(d.suggestedFilename(),expectedFilename);
    if(format==='css'){
     const values=await p.evaluate(source=>{const sheet=new CSSStyleSheet();sheet.replaceSync(source);
@@ -33,6 +33,13 @@ for(const engine of engines){
       .map(([,name,r,g,b,a='1'])=>[name,[r,g,b,a].map(x=>Math.round(Number(x)*255))]));
     assert.deepEqual(records,{veil:[15,64,128,128],solid:[18,86,171,255],clear:[171,86,137,0]});
     assert.match(out,/static let solid = Color\(red: [\d.]+, green: [\d.]+, blue: [\d.]+\)/);
+   }else if(format==='scss'){
+    const variables=Object.fromEntries([...out.matchAll(/^\$([a-z]+): (#[0-9a-f]+);$/gm)].map(([,k,v])=>[k,v]));
+    assert.deepEqual(variables,css);
+   }else if(format==='tailwind'){
+    assert.match(out,/^\/\/ tailwind\.config\.js/);
+    const members=Object.fromEntries([...out.matchAll(/^\s+"([a-z]+)": "(#[0-9a-f]+)",$/gm)].map(([,k,v])=>[k,v]));
+    assert.deepEqual(members,css);
    }else{
     const resources=await p.evaluate(source=>{const doc=new DOMParser().parseFromString(source,'application/xml');
       if(doc.documentElement.tagName!=='resources'||doc.querySelector('parsererror'))return null;
