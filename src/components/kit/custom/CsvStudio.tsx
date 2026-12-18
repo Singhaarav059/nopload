@@ -61,7 +61,7 @@ export default function CsvStudio() {
     const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)) { e.preventDefault(); undo(); } };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   });
-  const open = (text: string, n = "data") => { setRaw(text); setName(n.replace(/\.\w+$/, "")); setDataRaw(load(text, header)); setPast([]); setSort(null); setQ(""); setShow(PAGE); setFocus(0); setMsg(""); };
+  const open = (text: string, n = "data") => { setRaw(text); setName(n.replace(/\.\w+$/, "")); setDataRaw(load(text, header)); setPast([]); setSort(null); setQ(""); setColQ({ col: -1, v: "" }); setShow(PAGE); setFocus(0); setMsg(""); };
   const onFiles = async (f?: File | null) => { if (f) open(await f.text(), f.name); };
 
   const types = useMemo(() => data.head.map((_, i) => columnType(data.rows.slice(0, 2000).map((r) => r[i] ?? ""))), [data]);
