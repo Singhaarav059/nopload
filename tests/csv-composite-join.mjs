@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {joinTables,table,toCsv} from '../src/lib/kit/lib/csv.ts';
+const left=table('account,period,invoice\nA,Jan,12\nA,Feb,30\nB,Jan,6');
+const right=table('month,id,paid\nFeb,A,29\nJan,A,11\nMar,A,2');
+const opts={key:0,keyOther:1,keyParts:[1],otherKeyParts:[0],kind:'full',fuzzy:false,all:true,exact:true};
+const plain={...opts,keyParts:undefined,otherKeyParts:undefined};
+assert.equal(joinTables(left,right,{...plain,kind:'inner'}).rows.length,6);
+const joined=joinTables(left,right,opts);
+assert.equal(toCsv([joined.head,...joined.rows]),'account,period,invoice,paid\nA,Jan,12,11\nA,Feb,30,29\nB,Jan,6,\nA,Mar,,2');
+const dup=table('month,id,paid\nFeb,A,29\nFeb,A,28\nJan,A,11');
+assert.deepEqual(joinTables(left,dup,{...opts,reviewDuplicates:true}).conflicts,[{key:'["A","Feb"]',matches:2,reason:'duplicate',candidates:['["A","Feb"]','["A","Feb"]']}]);
+assert.deepEqual(joinTables(left,dup,{...opts,kind:'inner',all:false}).rows,[['A','Jan','12','11'],['A','Feb','30','29']]);
+assert.equal(joinTables(left,dup,{...opts,kind:'inner'}).rows.length,3);
+console.log('PASS native-independent composite CSV bytes, single-key parity, duplicate review/first/all');
