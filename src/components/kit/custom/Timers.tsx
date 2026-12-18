@@ -304,7 +304,9 @@ export function Metronome() {
     if (!on) return;
     const ac = audio(); void ac.resume();
     const s = st.current; s.next = ac.currentTime + 0.06; s.n = 0;
-    const timers: number[] = [];
+    const output = ac.createGain();
+    output.connect(ac.destination);
+    const timers = new Set<number>();
     // Look-ahead scheduler: precise audio timing, loose JS timing.
     const h = setInterval(() => {
       while (s.next < ac.currentTime + 0.12) {
@@ -312,12 +314,15 @@ export function Metronome() {
         const o = ac.createOscillator(), g = ac.createGain();
         o.frequency.value = isBeat ? (b === 0 && s.accent ? 1600 : 1000) : 700;
         g.gain.setValueAtTime(isBeat ? 0.6 : 0.25, s.next); g.gain.exponentialRampToValueAtTime(0.0001, s.next + 0.05);
-        o.connect(g).connect(ac.destination); o.start(s.next); o.stop(s.next + 0.06);
-        if (isBeat) timers.push(window.setTimeout(() => setBeat(b), Math.max(0, (s.next - ac.currentTime) * 1000)));
+        o.connect(g).connect(output); o.start(s.next); o.stop(s.next + 0.06);
+        if (isBeat) {
+          const id = window.setTimeout(() => { timers.delete(id); setBeat(b); }, Math.max(0, (s.next - ac.currentTime) * 1000));
+          timers.add(id);
+        }
         s.next += 60 / s.bpm / per; s.n++;
       }
     }, 25);
-    return () => { clearInterval(h); timers.forEach(clearTimeout); setBeat(-1); };
+    return () => { clearInterval(h); timers.forEach(clearTimeout); output.disconnect(); setBeat(-1); };
   }, [on]);
   const taps = useRef<number[]>([]);
   const tap = () => {
@@ -328,11 +333,11 @@ export function Metronome() {
   // Tempo markings are Italian in every language.
   const name = bpm < 60 ? "Largo" : bpm < 76 ? "Adagio" : bpm < 108 ? "Andante / Moderato" : bpm < 120 ? "Allegretto" : bpm < 168 ? "Allegro" : bpm < 200 ? "Presto" : "Prestissimo";
   return (
-    <div className="grid gap-4">
-      <div className="card grid place-items-center gap-4 p-8">
+    <div className="grid min-w-0 gap-4">
+      <div className="card grid min-w-0 place-items-center gap-4 p-4 sm:p-8">
         <div className="tabular text-[clamp(56px,12vw,104px)] font-semibold leading-none">{bpm}<span className="ms-2 text-[20px] font-medium text-muted">BPM</span></div>
         <div className="text-muted">{name}</div>
-        <div className="flex gap-3" aria-hidden>{Array.from({ length: beats }, (_, i) => <span key={i} className={`h-5 w-5 rounded-full transition-colors duration-75 ${beat === i ? (i === 0 && accent ? "bg-brand scale-125" : "bg-ink") : "bg-surface-2"}`} />)}</div>
+        <div className="flex max-w-full flex-wrap justify-center gap-3" aria-hidden>{Array.from({ length: beats }, (_, i) => <span key={i} className={`h-5 w-5 rounded-full transition-colors duration-75 ${beat === i ? (i === 0 && accent ? "bg-brand scale-125" : "bg-ink") : "bg-surface-2"}`} />)}</div>
         <input type="range" min={20} max={300} value={bpm} onChange={(e) => setBpm(+e.target.value)} className="w-full max-w-[520px]" aria-label={t("Tempo")} />
       </div>
       <div className="flex flex-wrap gap-2">
