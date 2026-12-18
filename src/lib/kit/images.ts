@@ -645,7 +645,7 @@ const sizeOpts: Opt[] = [
   { ...sel("setKind", "Sizes", [["widths", "Widths for srcset"], ["retina", "1×, 2× and 3× of one width"]]), when: { key: "mode", is: ["set"] } },
   { ...tx("widths", "Widths (px, comma-separated)", "320, 640, 960, 1280, 1920"), when: { key: "setKind", is: ["widths"] } },
   { ...nm("base", "1× width", 400, 1, 10000, 1, "px"), when: { key: "setKind", is: ["retina"] } },
-  { ...sel("fit", "Fit", [["contain", "Fit inside (no crop)"], ["cover", "Fill and crop"], ["stretch", "Stretch"], ["pad", "Fit and pad"]]), when: { key: "mode", is: ["exact", "preset", "print"] } },
+  { ...sel("fit", "Fit", [["contain", "Fit inside (no crop)"], ["cover", "Fill and crop"], ["stretch", "Stretch"], ["pad", "Fit and pad"], ["pad-alpha", "Transparent background"]]), when: { key: "mode", is: ["exact", "preset", "print"] }, help: "Kept in PNG, WebP, AVIF and the other formats with transparency. JPG and BMP get the background colour." },
   { ...col("padc", "Pad colour", "#ffffff"), when: { key: "fit", is: ["pad"] } },
   tog("noUp", "Don't enlarge small images"),
   tog("noDown", "Don't shrink large images"),
@@ -683,7 +683,13 @@ function resizeTo(img: Src, o: Vals, size?: [number, number, boolean]): Cv {
   }
   // Fit can crop or pad the destination without scaling up on both axes.
   // Judge the image pixels after calculating fit and rounding, not the box.
-  if ((o.noUp && (actualW > W || actualH > H)) || (o.noDown && (actualW < W || actualH < H))) return draw(img);
+  if (o.noDown && (actualW < W || actualH < H)) return draw(img);
+  if (o.noUp && (actualW > W || actualH > H)) {
+    // Exact padding can reserve the requested box without enlarging the
+    // picture. Keep the source pixels as-is when they fit within that box.
+    if (!scaleToFit || (o.fit !== "pad" && o.fit !== "pad-alpha") || W > w || H > h) return draw(img);
+    actualW = W; actualH = H;
+  }
   const shrink = actualW < W && actualH < H;
   const finish = (c: Cv) => (o.sharp && shrink ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], 0.25) : c);
   const resized = resizeWith(img, actualW, actualH, method);
