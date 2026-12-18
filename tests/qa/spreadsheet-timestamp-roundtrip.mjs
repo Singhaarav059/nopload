@@ -48,7 +48,17 @@ async function run(engine){
    const bar=w.getByRole('textbox',{name:'Formula bar'});
    await p.waitForFunction(el=>el.value==='7',await bar.elementHandle());
    try {
-    await bar.fill('8');await bar.press('Enter');
+    // Transfer focus before the Name box's deferred select-all can run.
+    // Native input.select() would otherwise steal the next keystroke.
+    const focusRetained = await p.evaluate(async () => {
+     const nameBox=document.querySelector('.sx-name'), formula=document.querySelector('[data-formula-bar]');
+     nameBox.focus();
+     formula.focus();
+     await new Promise(requestAnimationFrame);
+     return document.activeElement===formula;
+    });
+    assert.equal(focusRetained,true,'Name box stole focus back from the formula bar');
+    await p.keyboard.press('ControlOrMeta+a');await p.keyboard.type('8');await p.keyboard.press('Enter');
     await inputGrid.locator('.sx-cell').filter({hasText:/^8$/}).first().waitFor();
     await report.click();await grid.locator('.sx-cell').filter({hasText:/^11$/}).first().waitFor();console.log('RECALC',engine,width,'formula 11');
    }catch(original){
