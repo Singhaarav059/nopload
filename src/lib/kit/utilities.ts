@@ -414,7 +414,16 @@ export const UTILITY_TOOLS: KitTool[] = [
   } }),
   u({ slug: "scientific-calculator", name: "Scientific Calculator", desc: "Type an expression: sin(30), 2^10, sqrt(2), 5!, ln(e), one per line", input: "text", sample: "sqrt(2) * 2^10 + sin(30) - ln(e)", opts: [sel("ang", "Angles", [["deg", "Degrees"], ["rad", "Radians"]]), nm("dp", "Decimals", 10, 0, 15), sel("not", "Show results as", [["plain", "Plain (1234.5)"], ["sci", "Scientific (1.2345e+3)"], ["eng", "Engineering (1.2345e+3, powers of 1,000)"]])], run: ({ text, o }) => {
     const d = +o.dp;
-    const show = (x: number) => { if (!Number.isFinite(x)) return Number.isNaN(x) ? km("Not a number") : x > 0 ? "∞" : "−∞"; if (o.not === "sci") return x.toExponential(Math.min(d, 20)); if (o.not === "eng") { if (!x) return "0"; const e = Math.floor(Math.log10(Math.abs(x)) / 3) * 3; return `${+(x / 10 ** e).toFixed(Math.min(d, 15))}e${e >= 0 ? "+" : ""}${e}`; } return fmt(x, d); };
+    const show = (x: number) => { if (!Number.isFinite(x)) return Number.isNaN(x) ? km("Not a number") : x > 0 ? "∞" : "−∞"; if (o.not === "sci") return x.toExponential(Math.min(d, 20)); if (o.not === "eng") {
+      if (!x) return "0";
+      const [coefficient, exponent] = x.toExponential(16).split("e"), power = Number(exponent);
+      let engineering = Math.floor(power / 3) * 3;
+      // Dividing by 10**engineering can lose precision or underflow to zero.
+      const scaled = engineering < -306 ? Number(coefficient) * 10 ** (power - engineering) : x / 10 ** engineering;
+      let rounded = +scaled.toFixed(Math.min(d, 15));
+      if (Math.abs(rounded) >= 1000) { rounded /= 1000; engineering += 3; }
+      return `${rounded}e${engineering >= 0 ? "+" : ""}${engineering}`;
+    } return fmt(x, d); };
     const lines = text.split(/\r?\n/).filter((l) => l.trim()); if (!lines.length) return { error: km("Type an expression, like 2^10 or sqrt(2).") };
     return { table: { head: [km("Expression"), km("Result")], rows: lines.map((l) => { try { return [l, show(calc(l, o.ang === "deg"))]; } catch (e) { return [l, (e as Error).message]; } }) } };
   } }),
