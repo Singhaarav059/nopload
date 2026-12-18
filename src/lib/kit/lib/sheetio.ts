@@ -87,7 +87,7 @@ export async function readBook(file: File): Promise<Book> {
         const formula = (val as { formula?: string; sharedFormula?: string } | null)?.formula ?? (cell.formula || undefined);
         // Newer functions are stored with a prefix (_xlfn.XLOOKUP, _xlfn._xlws.FILTER): read as Excel shows them.
         if (formula) v = `=${formula.replace(/_xlfn\.(_xlws\.)?/gi, "")}`;
-        else if (val instanceof Date) { v = String(toSerial(val.getUTCFullYear(), val.getUTCMonth() + 1, val.getUTCDate()) + (val.getUTCHours() * 3600 + val.getUTCMinutes() * 60 + val.getUTCSeconds()) / 86400); if (!s.fmt) s.fmt = "date"; }
+        else if (val instanceof Date) { v = String(toSerial(val.getUTCFullYear(), val.getUTCMonth() + 1, val.getUTCDate()) + (val.getUTCHours() * 3600000 + val.getUTCMinutes() * 60000 + val.getUTCSeconds() * 1000 + val.getUTCMilliseconds()) / 86400000); if (!s.fmt) s.fmt = "date"; }
         else if (typeof val === "number") v = String(val);
         else if (typeof val === "boolean") v = val ? "TRUE" : "FALSE";
         else if (typeof val === "string") v = asText(val);
