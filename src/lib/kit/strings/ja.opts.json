@@ -2969,6 +2969,7 @@
 "0.5× (slow motion)": "0.5×（スローモーション）",
 "4× (time-lapse)": "4×（タイムラプス）",
 "Drop the sound": "音声を削除",
+"Preserve audio pitch": "音声のピッチを維持",
 "MP4 (where supported)": "MP4（対応している場合）",
 "Dark box behind": "背景に暗いボックス",
 "Show from (m:ss, optional)": "表示開始（m:ss、任意）",

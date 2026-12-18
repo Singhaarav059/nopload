@@ -70,8 +70,34 @@ const videoPixel = (r, at, x, y) => {
   } finally { rmSync(path, { force: true }); }
 };
 
+const speedTone = (result, expectedHz) => {
+  must(result.files?.length === 1, result.error ?? "Expected one video export");
+  const path = join(FX, "speed-check.webm");
+  writeFileSync(path, Buffer.from(result.files[0].b64, "base64"));
+  try {
+    const pcm = ff("-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1");
+    const seconds = pcm.length / 16000;
+    near(seconds, 2, 0.3, "audio seconds at 2×");
+    const n = 6400, offset = 3200;
+    const amplitude = hz => {
+      let sin = 0, cos = 0;
+      for (let i = 0; i < n; i++) {
+        const y = pcm.readInt16LE((offset + i) * 2), a = i * 2 * Math.PI * hz / 8000;
+        sin += y * Math.sin(a); cos += y * Math.cos(a);
+      }
+      return Math.hypot(sin, cos) / n;
+    };
+    const expected = amplitude(expectedHz), other = amplitude(expectedHz === 440 ? 880 : 440);
+    must(expected > 100 && expected > 5 * other, `wanted audible ${expectedHz} Hz, amplitudes ${expected.toFixed(0)} vs ${other.toFixed(0)}`);
+    console.log(`decoded 2× ${seconds.toFixed(3)}s, tone ${expectedHz}Hz amplitude ${expected.toFixed(0)} vs ${other.toFixed(0)}`);
+  } finally { rmSync(path, { force: true }); }
+};
+
 // [name, slug, files, options, check(result, probes)]
 const CASES = [
+  ["speed pitch kept", "video-speed-changer", ["a.mp4"], { s: "2", fmt: "webm", pitch: true }, r => speedTone(r, 440)],
+  ["speed pitch follows playback", "video-speed-changer", ["a.mp4"], { s: "2", fmt: "webm", pitch: false }, r => speedTone(r, 880)],
+  ["speed pitch hidden by mute exports no audio", "video-speed-changer", ["a.mp4"], { s: "2", fmt: "webm", pitch: false, mute: true }, (_r, p) => must(p[0]?.v && !p[0].a, "expected picture only")],
   ["converter mp4 copy", "video-converter", ["c.webm"], { to: "mp4", vcodec: "vp9" }, (r, p) => { must(/mp4/.test(p[0].fmt), p[0].fmt); must(p[0].v.codec === "vp9", p[0].v.codec); near(p[0].dur, 4, 0.2, "length"); }],
   ["converter mp4 → h264 720p 24fps", "video-converter", ["c.webm"], { to: "mp4", vcodec: "avc", vh: "720", vfps: "24", vmode: "exact" }, (r, p) => { must(p[0].v.codec === "h264", p[0].v.codec); must(p[0].v.h === 720 && p[0].v.w === 1280, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 96, 3, "frames"); }],
   ["converter mov", "video-converter", ["a.mp4"], { to: "mov" }, (r, p) => { must(/mov/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); must(r.files[0].name.endsWith(".mov"), r.files[0].name); }],
@@ -192,6 +218,45 @@ for (const engine of engines()) {
       return r.error ? `says: ${r.error.slice(0, 90)}` : `${r.files.length} file(s) · ${probes.map((x) => `${x.fmt.split(",")[0]} ${x.v ? `${x.v.codec} ${x.v.w}x${x.v.h} ${x.v.frames}f` : ""}${x.a ? ` +${x.a.codec}` : ""} ${x.dur}s`).join(" | ")} · ${r.ms} ms`;
     });
   }
+  const pitchUiName = "ui speed pitch phone native download";
+  if (engine === "chromium" && (!only || only.test(pitchUiName))) await R.test(engine, pitchUiName, async () => {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 850 }, isMobile: true, hasTouch: true, acceptDownloads: true });
+    const pg = await cx.newPage();
+    try {
+      const slug = "video-speed-changer";
+      await pg.goto(`${base}/en/${slug}`, { waitUntil: "commit" });
+      const app = pg.locator(`[data-kit-tool="${slug}"]`);
+      await pg.waitForFunction(() => {
+        const field = document.querySelector('[data-kit-tool="video-speed-changer"] [data-tray] input[type=file]');
+        return field && Object.keys(field).some(k => k.startsWith("__reactProps") && field[k]?.onChange);
+      }, null, { timeout: 30000 });
+      const handle = app.locator(".kw-panel .tk-grab").first();
+      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "false") await handle.click();
+      const pitch = app.getByRole("checkbox", { name: "Preserve audio pitch", exact: true });
+      const mute = app.getByRole("checkbox", { name: "Drop the sound", exact: true });
+      await pitch.waitFor();
+      must(await pitch.isChecked(), "keep pitch must be on by default");
+      await mute.check();
+      await pitch.waitFor({ state: "detached" });
+      await mute.uncheck();
+      await pitch.waitFor();
+      must(await pitch.isChecked(), "unmuting must retain the selected pitch setting");
+      await pitch.uncheck();
+      await app.locator("#opt-s").selectOption("2");
+      await app.locator("#opt-fmt").selectOption("webm");
+      await app.locator("[data-tray] input[type=file]").first().setInputFiles(join(FX, "a.mp4"));
+      await app.locator("[data-kit-run]").click();
+      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "true") await handle.click();
+      const download = app.locator("section.kw-out").getByRole("button", { name: "Download", exact: true });
+      await download.waitFor({ timeout: 45000 });
+      const [event] = await Promise.all([pg.waitForEvent("download", { timeout: 15000 }), download.click()]);
+      must(event.suggestedFilename() === "a-2x.webm", event.suggestedFilename());
+      const bytes = readFileSync(await event.path()), result = probe(bytes, event.suggestedFilename());
+      must(result.v?.w === 640 && result.v?.h === 360 && result.v?.frames > 1 && result.a?.codec === "opus", JSON.stringify(result));
+      speedTone({ files: [{ b64: bytes.toString("base64") }] }, 880);
+      return { ok: true, slug, scope: "mounted-decoded-output", optionKeys: ["s", "pitch", "mute", "fmt"], optionValues: { s: "2", pitch: false, mute: false, fmt: "webm" }, detail: "Mute hides pitch; native WebM contains 880 Hz audio at 2×" };
+    } finally { await cx.close(); }
+  });
   // Through the real page, at desktop and phone width: two clips in, MKV out, the ZIP holds both.
   for (const [label, vp] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 360, height: 700 }]]) {
     if (only && !only.test(`ui ${label}`)) continue;

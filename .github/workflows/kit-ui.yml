@@ -93,7 +93,7 @@ jobs:
         run: |
           result=0
           node --test tests/data-launch.mjs || result=1
-          BASE_URL=http://localhost:3202 node tests/qa/video.mjs --browsers chromium --only 'slideshow|images to video|add audio|flip quadrants' || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/video.mjs --browsers chromium --only 'slideshow|images to video|add audio|flip quadrants|speed pitch' || result=1
           BASE_URL=http://localhost:3202 node tests/qa/image-constraints.mjs --browsers chromium || result=1
           exit "$result"
       - name: Launch support and option controls
