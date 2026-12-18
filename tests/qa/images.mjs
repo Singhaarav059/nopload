@@ -40,7 +40,7 @@ ff("-f", "lavfi", "-i", "testsrc2=size=6000x4000:duration=1", "-vf", "noise=alls
 ff("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1", "-loop", "0", join(FX, "anim.gif"));
 // A photo with a Display P3 profile and a GPS position (made with Pillow; macOS has the profile).
 const P3 = "/System/Library/ColorSync/Profiles/Display P3.icc";
-try { execFileSync("python3", ["-c", `
+if (!only || only.source !== "^compress ") try { execFileSync("python3", ["-c", `
 import sys
 from PIL import Image
 im = Image.new("RGB", (64, 48), (200, 40, 40))
@@ -50,7 +50,7 @@ ex = im.getexif(); ex[0x010f] = "QACam"
 g = ex.get_ifd(0x8825); g[1] = "N"; g[2] = (12.0, 58.0, 17.76); g[3] = "E"; g[4] = (77.0, 35.0, 40.56)
 icc = open(sys.argv[2], "rb").read() if sys.argv[2] else None
 im.save(sys.argv[1], "JPEG", exif=ex, icc_profile=icc, quality=95)`, join(FX, "gps.jpg"), existsSync(P3) ? P3 : ""]); } catch { /* no Pillow: the case below fails and says so */ }
-execFileSync("python3", ["-c", "import sys\nfrom PIL import Image\nImage.open(sys.argv[1]).save(sys.argv[2], 'WEBP', quality=80)", join(FX, "tall.jpg"), join(FX, "photo.webp")]); // simple lossy (VP8)
+ff("-i", join(FX, "tall.jpg"), "-frames:v", "1", "-c:v", "libwebp", "-lossless", "0", "-q:v", "80", join(FX, "photo.webp")); // simple lossy (VP8)
 ff("-i", join(FX, "wide.png"), "-frames:v", "1", join(FX, "wide.tif"));
 // Three photos laid on a white scanner bed, with a speck of dust.
 ff("-f", "lavfi", "-i", "color=white:s=1600x1200", "-f", "lavfi", "-i", "testsrc2=size=400x300", "-f", "lavfi", "-i", "testsrc2=size=500x350", "-f", "lavfi", "-i", "testsrc2=size=360x480", "-filter_complex", "[0][1]overlay=100:100[a];[a][2]overlay=800:150[b];[b][3]overlay=300:620,drawbox=x=1400:y=1000:w=4:h=4:color=black:t=fill", "-frames:v", "1", join(FX, "scan.png"));
@@ -83,7 +83,7 @@ ff("-f", "lavfi", "-i", "testsrc2=size=160x120:duration=1", "-frames:v", "1", "-
   writeFileSync(join(FX, "camera.jpg"), Buffer.concat([photo.subarray(0, at), app1, xmp, photo.subarray(at)]));
 }
 // The same details in a PNG (eXIf) and a WebP (EXIF chunk), written by Pillow.
-try { execFileSync("python3", ["-c", `
+if (!only || only.source !== "^compress ") try { execFileSync("python3", ["-c", `
 import sys
 from PIL import Image
 src = Image.open(sys.argv[1]); ex = src.getexif()
