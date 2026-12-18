@@ -546,9 +546,9 @@ export const UTILITY_TOOLS: KitTool[] = [
     const diff = (+at - +from) / 1000, rtf = new Intl.RelativeTimeFormat(String(o.loc), { numeric: o.auto ? "auto" : "always", style: o.style as Intl.RelativeTimeFormatStyle });
     const units: [number, Intl.RelativeTimeFormatUnit][] = [[31536000, "year"], [2592000, "month"], [604800, "week"], [86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]];
     const [sz, un] = units.find(([sec]) => Math.abs(diff) >= sec) ?? [1, "second"];
-    const a = Math.abs(Math.round(diff)), d = Math.floor(a / 86400), h = Math.floor((a % 86400) / 3600), m = Math.floor((a % 3600) / 60), sec = a % 60;
+    const a = Math.round(Math.abs(diff)), d = Math.floor(a / 86400), h = Math.floor((a % 86400) / 3600), m = Math.floor((a % 3600) / 60), sec = a % 60;
     const exact = [d ? km("{n|one:# day|other:# days}", { n: fmt(d) }) : "", h ? km("{n|one:# hour|other:# hours}", { n: fmt(h) }) : "", m ? km("{n|one:# minute|other:# minutes}", { n: fmt(m) }) : "", sec || !a ? km("{n|one:# second|other:# seconds}", { n: fmt(sec) }) : ""].filter(Boolean).join(", ");
-    return { stats: [[km("Relative"), rtf.format(Math.round(diff / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
+    return { stats: [[km("Relative"), rtf.format(Math.sign(diff) * Math.round(Math.abs(diff) / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
   } }),
   u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow(INDIA_ZONE); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), INDIA_ZONE), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
     let instants: Date[] | null;
