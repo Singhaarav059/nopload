@@ -293,7 +293,7 @@ export const FILE_TOOLS: KitTool[] = [
       let dec: TextDecoder;
       try { dec = new TextDecoder(enc.trim()); } catch { throw new Error(km("\"{enc}\" isn't an encoding this browser knows (try euc-kr, koi8-r or windows-874).", { enc })); }
       let t = dec.decode(b).replace(/^﻿/, "");
-      if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r?\n/g, "\r\n");
+      if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r\n?|\n/g, "\r\n");
       out.push({ name: x.name, blob: new Blob([o.bom ? "﻿" : "", t], { type: "text/plain;charset=utf-8" }) });
     }
     return { files: out, zip: "utf8.zip", note: km("Saved as UTF-8.") };
