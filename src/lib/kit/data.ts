@@ -270,7 +270,7 @@ export const DATA_TOOLS: KitTool[] = [
     let rows = t.rows.map((r) => (o.trim ? r.map((x) => x.trim().replace(/\s{2,}/g, " ")) : r));
     if (o.empty) rows = rows.filter((r) => r.some((x) => x.trim()));
     if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = r.join("\u0001"); if (seen.has(k)) return false; seen.add(k); return true; }); }
-    let head = t.head.map((h) => (o.snake ? h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : h.trim()));
+    let head = t.head.map((h, i) => (o.snake ? (h.trim().normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_|_$/g, "") || `column_${i + 1}`) : h.trim()));
     if (o.emptyCols) { const keep = head.map((_, i) => rows.some((r) => r[i]?.trim())); head = head.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
     return { parts: [{ stats: [[km("Rows before"), t.rows.length], [km("Rows after"), rows.length]] }, ...([tableOut({ head, rows }, "clean.csv")] as Out[])] };
   } }),
