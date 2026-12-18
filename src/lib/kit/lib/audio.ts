@@ -116,7 +116,7 @@ export function recorderMime(prefer: "mp4" | "webm" = "webm", strict = false) {
 }
 
 // Play the clip into a canvas (drawing each frame through `paint`) and record it, with its audio.
-export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; strict?: boolean; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
+export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; preservePitch?: boolean; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; strict?: boolean; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
   const { v, url } = await videoEl(file);
   try {
     const start = o.start ?? 0, end = Math.min(o.end ?? v.duration, v.duration), rot = o.rotate ?? 0;
@@ -137,6 +137,7 @@ export async function reencode(file: Blob, o: { start?: number; end?: number; wi
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: o.bitrate ?? 2_500_000 });
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     await seek(v, start);
+    if (!o.mute && o.preservePitch !== undefined && "preservesPitch" in v) v.preservesPitch = o.preservePitch;
     v.playbackRate = o.speed ?? 1;
     const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
     let raf = 0;

@@ -70,8 +70,34 @@ const videoPixel = (r, at, x, y) => {
   } finally { rmSync(path, { force: true }); }
 };
 
+const speedTone = (result, expectedHz) => {
+  must(result.files?.length === 1, result.error ?? "Expected one video export");
+  const path = join(FX, "speed-check.webm");
+  writeFileSync(path, Buffer.from(result.files[0].b64, "base64"));
+  try {
+    const pcm = ff("-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1");
+    const seconds = pcm.length / 16000;
+    near(seconds, 2, 0.3, "audio seconds at 2×");
+    const n = 6400, offset = 3200;
+    const amplitude = hz => {
+      let sin = 0, cos = 0;
+      for (let i = 0; i < n; i++) {
+        const y = pcm.readInt16LE((offset + i) * 2), a = i * 2 * Math.PI * hz / 8000;
+        sin += y * Math.sin(a); cos += y * Math.cos(a);
+      }
+      return Math.hypot(sin, cos) / n;
+    };
+    const expected = amplitude(expectedHz), other = amplitude(expectedHz === 440 ? 880 : 440);
+    must(expected > 100 && expected > 5 * other, `wanted audible ${expectedHz} Hz, amplitudes ${expected.toFixed(0)} vs ${other.toFixed(0)}`);
+    console.log(`decoded 2× ${seconds.toFixed(3)}s, tone ${expectedHz}Hz amplitude ${expected.toFixed(0)} vs ${other.toFixed(0)}`);
+  } finally { rmSync(path, { force: true }); }
+};
+
 // [name, slug, files, options, check(result, probes)]
 const CASES = [
+  ["speed pitch kept", "video-speed-changer", ["a.mp4"], { s: "2", fmt: "webm", pitch: true }, r => speedTone(r, 440)],
+  ["speed pitch follows playback", "video-speed-changer", ["a.mp4"], { s: "2", fmt: "webm", pitch: false }, r => speedTone(r, 880)],
+  ["speed pitch hidden by mute exports no audio", "video-speed-changer", ["a.mp4"], { s: "2", fmt: "webm", pitch: false, mute: true }, (_r, p) => must(p[0]?.v && !p[0].a, "expected picture only")],
   ["converter mp4 copy", "video-converter", ["c.webm"], { to: "mp4", vcodec: "vp9" }, (r, p) => { must(/mp4/.test(p[0].fmt), p[0].fmt); must(p[0].v.codec === "vp9", p[0].v.codec); near(p[0].dur, 4, 0.2, "length"); }],
   ["converter mp4 → h264 720p 24fps", "video-converter", ["c.webm"], { to: "mp4", vcodec: "avc", vh: "720", vfps: "24", vmode: "exact" }, (r, p) => { must(p[0].v.codec === "h264", p[0].v.codec); must(p[0].v.h === 720 && p[0].v.w === 1280, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 96, 3, "frames"); }],
   ["converter mov", "video-converter", ["a.mp4"], { to: "mov" }, (r, p) => { must(/mov/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); must(r.files[0].name.endsWith(".mov"), r.files[0].name); }],

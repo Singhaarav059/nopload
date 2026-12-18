@@ -2969,6 +2969,7 @@
 "0.5× (slow motion)": "0.5× (สโลว์โมชัน)",
 "4× (time-lapse)": "4× (ไทม์แลปส์)",
 "Drop the sound": "ตัดเสียงทิ้ง",
+"Preserve audio pitch": "คงระดับเสียงสูงต่ำเดิม",
 "MP4 (where supported)": "MP4 (หากรองรับ)",
 "Dark box behind": "กล่องสีเข้มด้านหลัง",
 "Show from (m:ss, optional)": "แสดงตั้งแต่ (m:ss ไม่บังคับ)",
