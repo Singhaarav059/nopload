@@ -1,7 +1,8 @@
 // Mounted smoke for exact known preview, not a bundled engine run.
 // BASE_URL=https://e10248bc.nopload.pages.dev ENGINE=webkit node tests/qa/audio-channel-peaks-mounted.cjs
 // Optional: WEBKIT_PATH, CHROME_PATH, HTTPS_PROXY, PHONE=1.
-// On the exact c338478 preview desktop WebKit downloaded three 44100 Hz,
+// On the exact c338478 preview desktop WebKit and Chromium (Chrome for Testing
+// 156.0.8078.4) each downloaded three 44100 Hz,
 // 16-bit stereo WAVs with a 0.5 s duration at the default -1 dBFS target:
 // linked [0.8912353515625, 0.222808837890625], independent
 // [0.8912353515625, 0.8912353515625], silent-right [0.8912353515625, 0].
