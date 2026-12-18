@@ -1,5 +1,5 @@
 // Mounted smoke for exact known preview, not a bundled engine run.
-// BASE_URL=https://e10248bc.nopload.pages.dev ENGINE=webkit node tests/qa/audio-channel-peaks-mounted.cjs
+// BASE_URL=https://e10248bc.nopload.pages.dev ENGINE=webkit node tests/qa/audio-channel-peaks-mounted.mjs
 // Optional: WEBKIT_PATH, CHROME_PATH, HTTPS_PROXY, PHONE=1.
 // On the exact c338478 preview desktop WebKit and Chromium (Chrome for Testing
 // 156.0.8078.4) each downloaded three 44100 Hz,
@@ -7,7 +7,9 @@
 // linked [0.8912353515625, 0.222808837890625], independent
 // [0.8912353515625, 0.8912353515625], silent-right [0.8912353515625, 0].
 if (!process.env.BASE_URL) throw new Error("Set BASE_URL to the immutable preview being tested.");
-const assert=require("node:assert/strict"), fs=require("node:fs"), pw=require("playwright-core");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import * as pw from "playwright-core";
 const src=(peaks)=>{const n=peaks.length, hz=48000, len=24000,d=Buffer.alloc(44+len*n*2);d.write("RIFF");d.writeUInt32LE(d.length-8,4);d.write("WAVEfmt ",8);d.writeUInt32LE(16,16);d.writeUInt16LE(1,20);d.writeUInt16LE(n,22);d.writeUInt32LE(hz,24);d.writeUInt32LE(hz*n*2,28);d.writeUInt16LE(n*2,32);d.writeUInt16LE(16,34);d.write("data",36);d.writeUInt32LE(d.length-44,40);for(let i=0;i<len;i++)for(let c=0;c<n;c++)d.writeInt16LE(Math.round(32767*peaks[c]*Math.sin(2*Math.PI*400*i/hz)),44+(i*n+c)*2);return d;};
 (async()=>{const engine=process.env.ENGINE||"webkit", mobile=process.env.PHONE==="1", browser=await pw[engine].launch({executablePath:engine==="webkit"?process.env.WEBKIT_PATH:process.env.CHROME_PATH,...(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})});
 try {for(const [fixture,config,expect] of [["linked",[0.6,0.15],[1,.25]],["independent",[0.6,0.15],[1,1]],["silent-right",[0.6,0],[1,0]]]) {
