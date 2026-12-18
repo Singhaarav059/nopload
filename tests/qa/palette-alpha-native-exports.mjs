@@ -23,7 +23,7 @@ for(const engine of engines){
    assert.equal(d.suggestedFilename(),expectedFilename);
    if(format==='css'){
     const values=await p.evaluate(source=>{const sheet=new CSSStyleSheet();sheet.replaceSync(source);
-      const rule=sheet.cssRules[0];return Object.fromEntries([...rule.style].map(name=>[name.slice(2),rule.style.getPropertyValue(name).trim()]));},out);
+      const rule=sheet.cssRules[0];return Object.fromEntries(Array.from(rule.style).map(name=>[name.slice(2),rule.style.getPropertyValue(name).trim()]));},out);
     assert.deepEqual(values,css);
    }else if(format==='json'){
     assert.deepEqual(JSON.parse(out),Object.fromEntries(Object.entries(css).map(([name,value])=>[name,{$type:'color',$value:value}])));
