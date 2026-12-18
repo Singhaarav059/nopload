@@ -7,6 +7,7 @@ for (const engine of process.argv.length > 2 ? process.argv.slice(2) : ["chromiu
   const browser = await pw[engine].launch({ executablePath: engine === "webkit" ? process.env.WEBKIT_PATH : process.env.CHROME_PATH });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 850 }, isMobile: true, hasTouch: true, timezoneId: "America/New_York", locale: "en-US" });
+    const pFixed = iso => page.clock.setFixedTime(new Date(iso));
     let scope;
     const open = async slug => {
       const response = await page.goto(base + "/en/" + slug, { waitUntil: "commit", timeout: 45000 });
@@ -75,12 +76,16 @@ for (const engine of process.argv.length > 2 ? process.argv.slice(2) : ["chromiu
       await fill("at","2026-01-02T"+at);
       await expected("Mirrored rounding "+at,"stats",{Relative:relative,Exactly:detail,Seconds:seconds});
     }
-    await fill("at","2026-01-02T11:59:59.600");
+    // The datetime-local UI has minute precision. Use the controllable wall clock
+    // to put a whole-minute input 0.4 seconds on either side of the reference.
+    await pFixed("2026-01-02T17:00:00.400Z");
+    await toggle("Compare with right now",true); await fill("at","2026-01-02T12:00");
     await expected("Subsecond past retains zero wording","stats",{Relative:"0 seconds ago",Exactly:"0 seconds before"});
-    await fill("at","2026-01-02T12:00:00.400");
+    await pFixed("2026-01-02T16:59:59.600Z");
+    await fill("at","2026-01-02T12:01"); await fill("at","2026-01-02T12:00");
     await expected("Subsecond future retains zero wording","stats",{Relative:"in 0 seconds",Exactly:"0 seconds after"});
-    await page.clock.setFixedTime(new Date("2026-01-02T17:00:00Z"));
-    await toggle("Compare with right now",true); await toggle(auto,true); await fill("at","2026-01-01T12:00");
+    await pFixed("2026-01-02T17:00:00Z");
+    await toggle(auto,true); await fill("at","2026-01-01T12:00");
     await expected("Fixed current time and automatic wording","stats",{Relative:"yesterday",Exactly:"1 day before"});
   } finally { await browser.close(); }
 }
