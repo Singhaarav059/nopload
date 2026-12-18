@@ -9,4 +9,4 @@ node tests/csv-composite-join.mjs
 BASE_URL=https://<preview> node tests/qa/csv-composite-native-exports.mjs webkit
 ```
 
-Phone-width WebKit confirmed native full-join and first-match exports against an immutable `80bef318` preview with an attested equivalent UI and source substitution. This is not a hosted patched deployment. 31 locale dictionaries were checked for all eight new messages and required placeholders. Full visual/locale, large-input, physical-device and deployment coverage is separate.
+Phone-width WebKit confirmed three native exports (full, first, conflicts) and two browser validation errors (fuzzy and mismatched lists) against an immutable `80bef318` preview with an attested equivalent UI and source substitution. This is not a hosted patched deployment. 31 locale dictionaries were checked for all eight new messages and required placeholders. Chromium could not hydrate the preview within the run; no Chromium pass is claimed. Full visual/locale, large-input, physical-device and deployment coverage is separate.
