@@ -39,9 +39,13 @@ const spec = {
       check: async (r) => {
         const [w, h] = [310, 215].map((mm) => mm * 72 / 25.4);
         must(r.type === "pdf" && r.pages === 10, "expected ten landscape sides");
-        must(r.size.every(([a, b]) => Math.abs(a - w) < 0.2 && Math.abs(b - h) < 0.2), "wrong custom sheet dimensions");
+        const bytes = readFileSync(r.path);
+        const pdf = await PDFDocument.load(bytes);
+        // The shared result summary rounds sizes to whole points. Check the original MediaBoxes.
+        const sizes = pdf.getPages().map((page) => { const { width, height } = page.getMediaBox(); return [width, height]; });
+        must(sizes.every(([a, b]) => Math.abs(a - w) < 0.2 && Math.abs(b - h) < 0.2), `expected each MediaBox to be ${w}×${h} pt; got ${JSON.stringify(sizes)}`);
         const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-        const task = getDocument({ data: new Uint8Array(readFileSync(r.path)), verbosity: 0 });
+        const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
         try {
           const doc = await task.promise;
           const sides = [];
