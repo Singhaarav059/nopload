@@ -250,7 +250,20 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "csv-to-json", name: "CSV to JSON", desc: "Rows to an array of objects, with numbers typed", opts: [delimOpt, hdr, tog("types", "Detect numbers and booleans", true), sel("shape", "Shape", [["objects", "Array of objects"], ["arrays", "Array of arrays"], ["columns", "Object of columns"]])], run: ({ text, o }) => {
     const t = T(text, o);
     const val = (v: string) => !o.types ? v : v === "" ? null : isNum(v) && !/^0\d/.test(v.trim()) ? toNum(v) : /^(true|false)$/i.test(v) ? v.toLowerCase() === "true" : v;
-    const out = o.shape === "arrays" ? [t.head, ...t.rows.map((r) => r.map(val))] : o.shape === "columns" ? Object.fromEntries(t.head.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(t.head.map((h, i) => [h, val(r[i])])));
+    if (o.shape === "arrays") return { text: JSON.stringify([t.head, ...t.rows.map((r) => r.map(val))], null, 2), name: "data.json" };
+    // JSON keys must be unique. Reserve source names before suffixing duplicates,
+    // so an existing header like "Name (2)" keeps its original value and spelling.
+    const reserved = new Set(t.head), nextSuffix = new Map<string, number>();
+    const keys = t.head.map((header) => {
+      let suffix = nextSuffix.get(header);
+      if (suffix === undefined) { nextSuffix.set(header, 2); return header; }
+      while (reserved.has(`${header} (${suffix})`)) suffix++;
+      const key = `${header} (${suffix})`;
+      reserved.add(key);
+      nextSuffix.set(header, suffix + 1);
+      return key;
+    });
+    const out = o.shape === "columns" ? Object.fromEntries(keys.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(keys.map((h, i) => [h, val(r[i])])));
     return { text: JSON.stringify(out, null, 2), name: "data.json" };
   } }),
   c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened, columns in the order you want", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" }), tx("sep", "Nested field separator", "."), sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), { ...tx("joiner", "Join lists with", "; "), when: { key: "arr", is: ["join"] } }, tx("cols", "Columns (blank = all, in this order)", ""), tog("header", "Header row", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: ({ text, o }) => {
