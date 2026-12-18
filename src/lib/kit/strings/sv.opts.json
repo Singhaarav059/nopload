@@ -2856,6 +2856,7 @@
 "Cover picture": "Omslagsbild",
 "Silence between": "Tystnad mellan",
 "Loudness target (LUFS)": "Mål för ljudstyrka (LUFS)",
+"Normalize channels independently": "Normalisera varje kanal för sig",
 "Normalise peak": "Normalisera topp",
 "Change by dB": "Ändra med dB",
 "Target": "Mål",

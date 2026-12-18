@@ -2856,6 +2856,7 @@
 "Cover picture": "Image de pochette",
 "Silence between": "Silence entre les morceaux",
 "Loudness target (LUFS)": "Sonie cible (LUFS)",
+"Normalize channels independently": "Normaliser chaque canal séparément",
 "Normalise peak": "Normaliser la crête",
 "Change by dB": "Modifier de dB",
 "Target": "Cible",

@@ -2856,6 +2856,7 @@
 "Cover picture": "Kapak resmi",
 "Silence between": "Aradaki sessizlik",
 "Loudness target (LUFS)": "Ses yüksekliği hedefi (LUFS)",
+"Normalize channels independently": "Her kanalı ayrı ayrı normalleştir",
 "Normalise peak": "Tepe değerini normalleştir",
 "Change by dB": "dB ile değiştir",
 "Target": "Hedef değer",

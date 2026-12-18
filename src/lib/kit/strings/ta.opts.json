@@ -2856,6 +2856,7 @@
 "Cover picture": "அட்டைப் படம்",
 "Silence between": "இடையே அமைதி",
 "Loudness target (LUFS)": "ஒலியளவு இலக்கு (LUFS)",
+"Normalize channels independently": "ஒவ்வொரு சேனலையும் தனித்தனியாகச் சீராக்கு",
 "Normalise peak": "உச்சத்தை இயல்பாக்கு",
 "Change by dB": "dB அளவில் மாற்று",
 "Target": "இலக்கு நிலை",

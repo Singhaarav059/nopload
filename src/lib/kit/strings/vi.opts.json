@@ -2856,6 +2856,7 @@
 "Cover picture": "Ảnh bìa",
 "Silence between": "Khoảng lặng ở giữa",
 "Loudness target (LUFS)": "Độ lớn mục tiêu (LUFS)",
+"Normalize channels independently": "Chuẩn hóa từng kênh riêng biệt",
 "Normalise peak": "Chuẩn hóa đỉnh",
 "Change by dB": "Thay đổi theo dB",
 "Target": "Mức mục tiêu",

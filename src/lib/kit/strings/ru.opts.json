@@ -2856,6 +2856,7 @@
 "Cover picture": "Обложка",
 "Silence between": "Тишина между",
 "Loudness target (LUFS)": "Целевая громкость (LUFS)",
+"Normalize channels independently": "Нормализовать каждый канал отдельно",
 "Normalise peak": "Нормализовать пик",
 "Change by dB": "Изменить на dB",
 "Target": "Цель",

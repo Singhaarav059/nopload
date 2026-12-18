@@ -2856,6 +2856,7 @@
 "Cover picture": "Hoesafbeelding",
 "Silence between": "Stilte ertussen",
 "Loudness target (LUFS)": "Luidheidsdoel (LUFS)",
+"Normalize channels independently": "Elk kanaal apart normaliseren",
 "Normalise peak": "Piek normaliseren",
 "Change by dB": "Wijzigen met dB",
 "Target": "Doel",

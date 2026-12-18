@@ -2856,6 +2856,7 @@
 "Cover picture": "커버 이미지",
 "Silence between": "사이 무음",
 "Loudness target (LUFS)": "목표 음량(LUFS)",
+"Normalize channels independently": "채널별로 따로 정규화",
 "Normalise peak": "피크 정규화",
 "Change by dB": "dB만큼 변경",
 "Target": "목표",

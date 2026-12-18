@@ -2856,6 +2856,7 @@
 "Cover picture": "封面图片",
 "Silence between": "间隔静音",
 "Loudness target (LUFS)": "响度目标（LUFS）",
+"Normalize channels independently": "分别归一化各声道",
 "Normalise peak": "峰值标准化",
 "Change by dB": "按分贝调整",
 "Target": "目标",

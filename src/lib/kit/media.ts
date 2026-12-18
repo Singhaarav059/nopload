@@ -4,7 +4,7 @@ import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { editTimestamp } from "./lib/timestamps";
-import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, reencode, recorderMime } from "./lib/audio";
+import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, normalizeChannelPeaks, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, reencode, recorderMime } from "./lib/audio";
 
 // Read the track metadata without decoding or allocating a copy of the file.
 async function fileRate(f: Blob): Promise<number | undefined> {
@@ -266,7 +266,7 @@ export const MEDIA_TOOLS: KitTool[] = [
       return audioOut(out, "joined", o, overlaps.some((n) => n < xf) ? km("Crossfade shortened where a clip was too short for the selected duration.") : undefined);
     },
   }),
-  me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter: to a loudness target in LUFS (Spotify, Apple, broadcast), to a peak level, or by dB, with a true-peak limiter", keywords: "volume booster normalize louder lufs loudness normalization ebu r128 -14 lufs", accept: AUDIO, opts: [sel("mode", "Mode", [["lufs", "Loudness target (LUFS)"], ["normalize", "Normalise peak"], ["gain", "Change by dB"]], "lufs"), { ...own(sel("preset", "Target", LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string]), "spotify"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), when: { key: "mode", is: ["lufs"] } } as Opt, { ...rg("tp", "Peak ceiling", -1, -6, 0, 0.1, "dBTP"), when: { key: "mode", is: ["lufs"] }, help: "Peaks that would pass this are held down by a limiter, measured between samples (true peak) as streaming services do." } as Opt, { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, { ...tog("limit", "Prevent clipping", true), when: { key: "mode", is: ["normalize", "gain"] } } as Opt, ...bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter: to a loudness target in LUFS (Spotify, Apple, broadcast), to a peak level, or by dB, with a true-peak limiter", keywords: "volume booster normalize louder lufs loudness normalization ebu r128 -14 lufs", accept: AUDIO, opts: [sel("mode", "Mode", [["lufs", "Loudness target (LUFS)"], ["normalize", "Normalise peak"], ["gain", "Change by dB"]], "lufs"), { ...own(sel("preset", "Target", LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string]), "spotify"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), when: { key: "mode", is: ["lufs"] } } as Opt, { ...rg("tp", "Peak ceiling", -1, -6, 0, 0.1, "dBTP"), when: { key: "mode", is: ["lufs"] }, help: "Peaks that would pass this are held down by a limiter, measured between samples (true peak) as streaming services do." } as Opt, { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...tog("channelPeaks", "Normalize channels independently"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, { ...tog("limit", "Prevent clipping", true), when: { key: "mode", is: ["normalize", "gain"] } } as Opt, ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), p0 = peak(b);
     if (o.mode === "lufs") {
       const { toLoudness } = await import("./lib/loudness");
@@ -276,6 +276,10 @@ export const MEDIA_TOOLS: KitTool[] = [
       if (!Number.isFinite(before.integrated)) return { error: km("This recording is silent (below −70 LUFS), so there's no loudness to set.") };
       const missed = Math.abs(after.integrated - want) > 0.5 ? km("{want} LUFS can't be reached with peaks under {tp} dBTP without distorting: raise the ceiling or pick a quieter target", { want: fmt(want, 1), tp: fmt(+o.tp, 1) }) : "";
       return audioOut(b, `${base(files[0].name)}-${fmt(want, 1)}LUFS`, o, [km("Loudness {a} → {b} LUFS", { a: fmt(before.integrated, 1), b: fmt(after.integrated, 1) }), km("true peak {a} → {b} dBTP", { a: fmt(db(before.truePeak), 1), b: fmt(db(after.truePeak), 1) }), limited ? km("limiter worked on {n}% of the sound", { n: fmt(limited * 100, 1) }) : "", missed].filter(Boolean).join(" · "));
+    }
+    if (o.mode === "normalize" && o.channelPeaks) {
+      normalizeChannelPeaks(b, 10 ** (+o.target / 20), !!o.limit);
+      return audioOut(b, `${base(files[0].name)}-volume`, o);
     }
     let k = o.mode === "normalize" ? 10 ** (+o.target / 20) / Math.max(1e-6, p0) : 10 ** (+o.db / 20);
     if (o.limit && p0 * k > 0.999) k = 0.999 / p0;

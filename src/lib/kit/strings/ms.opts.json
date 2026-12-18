@@ -2856,6 +2856,7 @@
 "Cover picture": "Gambar sampul",
 "Silence between": "Senyap di antara",
 "Loudness target (LUFS)": "Sasaran kenyaringan (LUFS)",
+"Normalize channels independently": "Normalkan setiap saluran secara berasingan",
 "Normalise peak": "Normalkan puncak",
 "Change by dB": "Ubah mengikut dB",
 "Target": "Sasaran",

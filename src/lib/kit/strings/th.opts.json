@@ -2856,6 +2856,7 @@
 "Cover picture": "ภาพปกเพลง",
 "Silence between": "ช่วงเงียบระหว่างเพลง",
 "Loudness target (LUFS)": "เป้าหมายความดัง (LUFS)",
+"Normalize channels independently": "ปรับระดับสูงสุดของแต่ละช่องแยกกัน",
 "Normalise peak": "ปรับพีกให้เป็นมาตรฐาน",
 "Change by dB": "ปรับเป็น dB",
 "Target": "เป้าหมายความดัง",

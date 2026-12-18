@@ -2856,6 +2856,7 @@
 "Cover picture": "カバー画像",
 "Silence between": "間の無音",
 "Loudness target (LUFS)": "ラウドネス目標（LUFS）",
+"Normalize channels independently": "チャンネルごとに個別にノーマライズ",
 "Normalise peak": "ピークをノーマライズ",
 "Change by dB": "dB で変更",
 "Target": "目標",
