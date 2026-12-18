@@ -43,6 +43,7 @@ import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
 import { PageView, ellipsePath, rectPath, type Drawn, type Pick, type Tool } from "./PageView";
 import { Find } from "./Find";
+import { uniqueEditableMatch } from "@/lib/pdf/edit/find-editable";
 import { TextBox, indexAt, laidOut, typeAhead, type Editing } from "./TextBox";
 import { sizeOf, toScreen, type View } from "./geometry";
 import { fileKey, forget, keep, kept, tidy, type Kept } from "./autosave";
@@ -397,7 +398,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
 
   // ---- text editing ----
   const styleOf = useCallback((p: Para | null): TextStyle => p?.styles[p.lines[0]?.styles[0] ?? 0] ?? { font: "plain:arimo:r:n", size: 12, color: { space: "g", c: [0] }, mode: 0, tc: 0, tw: 0, tz: 1, rise: 0 }, []);
-  const startEditing = useCallback((page: number, para: Para, at: Pt | null) => {
+  const startEditing = useCallback((page: number, para: Para, at: Pt | null, range?: { from: number; to: number }) => {
     const chars: RichChar[] = paraChars(para);
     const left: Pt = [para.lines[0].origin[0] + para.dir[0] * para.left, para.lines[0].origin[1] + para.dir[1] * para.left];
     const e: Editing = {
@@ -406,6 +407,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       caret: chars.length, anchor: chars.length, changed: false, undo: [], redo: [],
     };
     if (at) { const i = indexAt(e, laidOut(e, measure), at); e.caret = e.anchor = i; }
+    if (range) { e.anchor = range.from; e.caret = range.to; }
     typeAhead.on = true;
     typeAhead.buf = "";
     setEditing(e);
@@ -980,7 +982,17 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} aria-hidden /> {actionLabel}</button>
         {phone && <button type="button" className="pe2-btn pe2-options" aria-pressed={sheetOpen || !!editing || !!pick} onClick={() => setSheetOpen((o) => !o)}><SlidersHorizontal size={18} aria-hidden /><span>{t("pe2.options")}</span></button>}
       </div>
-      {findOpen && doc && <Find doc={doc.pdf} go={goToFoundPage} close={closeFind} />}
+      {findOpen && doc && <Find doc={doc.pdf} go={goToFoundPage} close={closeFind} editAction={(position, query, matchCase, wholeWords) => {
+        const page = order[position], model = models[page]?.model;
+        if (busy || editing || !model) return null;
+        const match = uniqueEditableMatch(model.paras, paraChars, query, matchCase, wholeWords);
+        if (!match) return null;
+        return () => {
+          setFindOpen(false);
+          startEditing(page, match.para, null, match);
+          requestAnimationFrame(() => scroller.current?.querySelector(".pe2-caret")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+        };
+      }} />}
       {restore && (
         <div className="pe2-banner" role="status">
           <span>{restoreFailed && <strong>{t("res.error")}. </strong>}{t("pe2.restoreAsk", { n: restore.ops.length })}</span>

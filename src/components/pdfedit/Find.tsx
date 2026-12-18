@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useI18n } from "../I18n";
@@ -12,7 +12,7 @@ import { useI18n } from "../I18n";
 // not guaranteed to match as a single word. Search does not OCR image scans.
 const searchable = (s: string) => s.normalize("NFKC").replace(/\s+/gu, " ").trim();
 
-export function Find({ doc, go, close }: { doc: PDFDocumentProxy; go: (page: number) => void; close: () => void }) {
+export function Find({ doc, go, close, editAction }: { doc: PDFDocumentProxy; go: (page: number) => void; close: () => void; editAction?: (page: number, query: string, matchCase: boolean, wholeWords: boolean) => (() => void) | null }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState<{ doc: PDFDocumentProxy; pages: string[] | null } | null>(null);
@@ -51,6 +51,7 @@ export function Find({ doc, go, close }: { doc: PDFDocumentProxy; go: (page: num
   }, [term, current, matchCase, wholeWords]);
   const active = Math.min(selected, hits.length - 1);
   const page = hits[active];
+  const edit = page === undefined ? null : editAction?.(page, query, matchCase, wholeWords);
   useEffect(() => { if (page !== undefined) go(page); }, [go, page]);
 
   const step = (by: number) => {
@@ -77,6 +78,7 @@ export function Find({ doc, go, close }: { doc: PDFDocumentProxy; go: (page: num
       </span>
       <button type="button" className="pe2-btn" aria-label={t("viewer.prevMatch")} title={t("viewer.prevMatch")} disabled={!hits.length} onClick={() => step(-1)}><ChevronUp size={17} aria-hidden /></button>
       <button type="button" className="pe2-btn" aria-label={t("viewer.nextMatch")} title={t("viewer.nextMatch")} disabled={!hits.length} onClick={() => step(1)}><ChevronDown size={17} aria-hidden /></button>
+      {edit && <button type="button" className="pe2-btn" data-find-edit aria-label={t("ed.editText")} title={t("ed.editText")} onClick={edit}><Pencil size={17} aria-hidden /></button>}
       <button type="button" className="pe2-btn" aria-label={t("pe2.closePanel")} title={t("pe2.closePanel")} onClick={close}><X size={17} aria-hidden /></button>
     </div>
   );
