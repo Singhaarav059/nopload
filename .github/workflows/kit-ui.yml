@@ -115,6 +115,7 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/csv-cleaner-unicode.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-duplicates-ui.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/delimited-conversion-downloads.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/json-csv-number-tokens.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/spreadsheet-timestamp-roundtrip.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/utils-pace-tip-discount-options.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/utils-engineering-amount-options.mjs ${{ matrix.engine }} || result=1
@@ -225,6 +226,18 @@ jobs:
           test -f "$plan"
           mapfile -t reports < <(find kit-evidence -type f \( -name 'kit-coverage-*.json' -o -name 'kit-ui*-coverage.json' -o -name 'image-resize-fit.json' -o -name 'image-resizer-padding.json' \) | sort)
           node tests/qa/kit-evidence-inventory.mjs --sha "$GITHUB_SHA" --run "$GITHUB_RUN_ID" "$plan" "${reports[@]}" > kit-evidence-inventory.json
+          node <<'NODE'
+          const { readFileSync, appendFileSync } = require("node:fs");
+          const { provenance, counts, gaps } = JSON.parse(readFileSync("kit-evidence-inventory.json", "utf8"));
+          const summary = JSON.stringify({
+            provenance, counts,
+            topGaps: gaps.filter(row => row.problems.length || row.unverified.length || row.lacksFocusedEvidence.length)
+              .slice(0, 15).map(({ slug, problems, unverified, lacksFocusedEvidence }) => ({ slug, problems, unverified, lacksFocusedEvidence })),
+            notice: "Workflow and focused evidence are distinct. No claim is made about all options."
+          });
+          console.log("KIT_EVIDENCE_SUMMARY " + summary);
+          if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Kit evidence gaps\n\n```json\n" + summary + "\n```\n");
+          NODE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: kit-evidence-inventory
