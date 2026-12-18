@@ -27,11 +27,25 @@ const decode=(txt,quote)=>{
 };
 const expectedDouble=JSON.stringify(values);
 await audit('Quoted backslashes and embedded double quotes',expectedDouble);
-assert.deepEqual(JSON.parse(await saved()),values);console.log('PASS',engine,'Native quoted JSON roundtrip');
-for(const quote of ["'",String.fromCharCode(96)]){
- await set('quote',quote);
- await p.waitForFunction(quote=>document.querySelector('.kw-out textarea[readonly]')?.value[1]===quote,quote);
- assert.deepEqual(decode(await saved(),quote),values);console.log('PASS',engine,'Native quote roundtrip '+quote);
+for(const quote of ['"', "'", String.fromCharCode(96)]){
+ // Use a fresh context: a headless WebKit session can suppress repeated same-name TXT downloads.
+ const c=await b.newContext({viewport:{width:390,height:850},hasTouch:true,isMobile:true,acceptDownloads:true,locale:'en-US'});
+ try{
+  const page=await c.newPage();page.setDefaultTimeout(23000);
+  await page.goto(base+'/en/join-lines',{waitUntil:'commit',timeout:45000});
+  const scope=page.locator('[data-kit-tool=join-lines]'),handle=scope.locator('.tk-grab');
+  await page.waitForFunction(()=>{const n=document.querySelector('[data-kit-tool=join-lines] .tk-grab');return n&&Object.keys(n).some(k=>k.startsWith('__reactProps')&&n[k]?.onClick);});
+  await handle.tap();await scope.locator('[data-sheet=open]').waitFor();
+  await scope.locator('#opt-sep').selectOption(',');await scope.locator('#opt-quote').selectOption(quote);await scope.locator('#opt-wrap').fill('[ ]');
+  await scope.locator('textarea[id^=area-]').first().fill(values.join('\n'));
+  const expected='['+values.map(v=>quote+v.split(slash).join(slash+slash).split(quote).join(slash+quote)+quote).join(',')+']';
+  await page.waitForFunction(e=>document.querySelector('.kw-out textarea[readonly]')?.value===e,expected);
+  await handle.press('Enter');await scope.locator('[data-sheet=shut]').waitFor();
+  const save=scope.locator('.kw-out').getByRole('button',{name:'Save',exact:true});await save.scrollIntoViewIfNeeded();
+  const [d]=await Promise.all([page.waitForEvent('download',{timeout:23000}),save.press('Enter')]);const file=await readFile(await d.path(),'utf8');
+  assert.equal(file,expected);assert.deepEqual(quote==='"'?JSON.parse(file):decode(file,quote),values);
+  console.log('PASS',engine,'Native quote roundtrip '+quote);
+ }finally{await c.close();}
 }
 await set('quote','');await audit('Raw join preserves backslashes without escaping','['+values.join(',')+']');
 await set('mode','split');await set('sep','|');await tick('Trim each item',false);await tick('Skip empty items',false);await input(' café |東京||\u00a0 fin\u00a0');await audit('Split preserves deliberate empty and whitespace',' café \n東京\n\n\u00a0 fin\u00a0');
