@@ -674,6 +674,7 @@ for (const engine of engines()) {
   if (!only || only.test(privacyUi)) await R.test(engine, privacyUi, async () => {
     const cx = await browser.newContext({ viewport:{width:390,height:850}, isMobile:true, hasTouch:true, acceptDownloads:true });
     const page = await cx.newPage();
+    let phase = "navigate";
     try {
       const slug = "image-compressor";
       await page.goto(`${base}/en/${slug}`,{waitUntil:"commit"});
@@ -682,20 +683,38 @@ for (const engine of engines()) {
         const field=document.querySelector('[data-kit-tool="image-compressor"] [data-tray] input[type=file]');
         return field&&Object.keys(field).some(k=>k.startsWith("__reactProps")&&field[k]?.onChange);
       },null,{timeout:30000});
+      phase = "open phone Settings";
       const drawer=app.locator(".kw-panel .tk-grab").first();
       if(await drawer.isVisible()&&await drawer.getAttribute("aria-expanded")==="false")await drawer.click();
-      const meta=app.getByRole("checkbox",{name:/Keep the photo's details/});
-      const fallback=app.getByRole("checkbox",{name:"Keep the original when it's already smaller",exact:true});
-      await meta.waitFor();must(!(await meta.isChecked()),"photo details are opt-in");
+      const reveal = async (field, label) => {
+        phase = "reveal " + label;
+        await field.waitFor({state:"attached"});
+        const group = field.locator("xpath=ancestor::details[1]");
+        if (await group.count() && !(await group.evaluate(el=>el.open))) await group.locator("summary").click();
+        await field.waitFor();
+      };
+      const meta=app.getByRole("checkbox",{name:/Keep the photo's details/,includeHidden:true});
+      const fallback=app.getByRole("checkbox",{name:"Keep the original when it's already smaller",exact:true,includeHidden:true});
+      await reveal(meta,"photo details");
+      must(!(await meta.isChecked()),"photo details are opt-in");
+      phase = "confirm smaller-original fallback detached by default";
       await fallback.waitFor({state:"detached"});
-      await meta.check();await fallback.waitFor();
-      await meta.uncheck();await fallback.waitFor({state:"detached"});
-      await app.locator("#opt-fmt").selectOption("png");
-      await app.locator("#opt-e_colors").selectOption("0");
-      await app.locator("#opt-maxw").fill("320");
+      await meta.check();
+      await reveal(fallback,"smaller-original fallback after preserving metadata");
+      await reveal(meta,"photo details after inspecting fallback");
+      await meta.uncheck();
+      phase = "confirm smaller-original fallback detached after stripping metadata";
+      await fallback.waitFor({state:"detached"});
+      const format=app.locator("#opt-fmt"),colors=app.locator("#opt-e_colors"),width=app.locator("#opt-maxw");
+      await reveal(format,"output format");await format.selectOption("png");
+      await reveal(colors,"PNG colors");await colors.selectOption("0");
+      await reveal(width,"maximum width");await width.fill("320");
+      phase = "upload synthetic JPEG";
       await app.locator("[data-tray] input[type=file]").first().setInputFiles(join(FX,"marked.jpg"));
       if(await drawer.isVisible()&&await drawer.getAttribute("aria-expanded")==="true")await drawer.click();
+      phase = "wait for native PNG Download";
       const download=app.locator("section.kw-out").getByRole("button",{name:"Download",exact:true});await download.waitFor({timeout:45000});
+      phase = "download and decode 320×240 PNG and check EXIF";
       const [event]=await Promise.all([page.waitForEvent("download",{timeout:15000}),download.click()]);
       must(event.suggestedFilename()==="marked.png",event.suggestedFilename());
       const bytes=readFileSync(await event.path()), h=Buffer.from([137,80,78,71,13,10,26,10]);
@@ -703,7 +722,8 @@ for (const engine of engines()) {
       const out=join(FX,"native-private.png");writeFileSync(out,bytes);ff("-xerror","-i",out,"-f","null","-");
       must(!bytes.includes(marker)&&!hasSyntheticGPS(bytes),"invented EXIF must not survive by default");
       return {ok:true,slug,scope:"mounted-decoded-output",optionKeys:["fmt","maxw","keepExif","keepSmaller"],optionValues:{fmt:"png",maxw:320,keepExif:false},detail:"Native 320×240 PNG; invented Artist and GPS tags absent"};
-    }finally{await cx.close();}
+    }catch(error){throw new Error(`Mounted compressor (${phase}): ${error.message}`,{cause:error});}
+    finally{await cx.close();}
   });
   await browser.close();
 }
