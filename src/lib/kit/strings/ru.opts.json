@@ -992,6 +992,7 @@
 "Histogram bins": "Интервалы гистограммы",
 "Compare columns (empty = all)": "Сравнивать столбцы (пусто = все)",
 "Rows without duplicates": "Строки без дубликатов",
+"Keep last matching row": "Сохранить последнюю совпадающую строку",
 "Only the duplicates": "Только дубликаты",
 "Then": "Затем",
 "Just report": "Только отчёт",

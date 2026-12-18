@@ -992,6 +992,7 @@
 "Histogram bins": "হিস্টোগ্রামের বিন",
 "Compare columns (empty = all)": "কলাম তুলনা করুন (খালি = সব)",
 "Rows without duplicates": "ডুপ্লিকেট ছাড়া সারি",
+"Keep last matching row": "শেষ মিলে যাওয়া সারিটি রাখুন",
 "Only the duplicates": "শুধু ডুপ্লিকেটগুলো",
 "Then": "তারপর",
 "Just report": "শুধু রিপোর্ট",

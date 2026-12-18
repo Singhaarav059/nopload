@@ -992,6 +992,7 @@
 "Histogram bins": "Інтервали гістограми",
 "Compare columns (empty = all)": "Порівнювати стовпці (порожньо = усі)",
 "Rows without duplicates": "Рядки без дублікатів",
+"Keep last matching row": "Зберегти останній рядок, що збігається",
 "Only the duplicates": "Лише дублікати",
 "Then": "Потім",
 "Just report": "Лише звіт",

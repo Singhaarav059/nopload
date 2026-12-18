@@ -992,6 +992,7 @@
 "Histogram bins": "直方圖分組數",
 "Compare columns (empty = all)": "比較的欄（留空 = 全部）",
 "Rows without duplicates": "無重複的列",
+"Keep last matching row": "保留最後一筆符合的資料列",
 "Only the duplicates": "僅重複項",
 "Then": "然後",
 "Just report": "僅報告",

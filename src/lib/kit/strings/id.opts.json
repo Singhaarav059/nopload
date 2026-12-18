@@ -992,6 +992,7 @@
 "Histogram bins": "Bin histogram",
 "Compare columns (empty = all)": "Bandingkan kolom (kosong = semua)",
 "Rows without duplicates": "Baris tanpa duplikat",
+"Keep last matching row": "Pertahankan baris terakhir yang cocok",
 "Only the duplicates": "Hanya duplikatnya",
 "Then": "Lalu",
 "Just report": "Laporkan saja",

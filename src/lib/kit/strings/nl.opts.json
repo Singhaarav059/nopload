@@ -992,6 +992,7 @@
 "Histogram bins": "Histogramklassen",
 "Compare columns (empty = all)": "Kolommen vergelijken (leeg = alle)",
 "Rows without duplicates": "Rijen zonder dubbelen",
+"Keep last matching row": "Laatste overeenkomende rij behouden",
 "Only the duplicates": "Alleen de dubbelen",
 "Then": "Daarna",
 "Just report": "Alleen rapporteren",

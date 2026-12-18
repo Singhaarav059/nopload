@@ -992,6 +992,7 @@
 "Histogram bins": "Histogramfack",
 "Compare columns (empty = all)": "Jämför kolumner (tomt = alla)",
 "Rows without duplicates": "Rader utan dubbletter",
+"Keep last matching row": "Behåll den sista matchande raden",
 "Only the duplicates": "Bara dubbletterna",
 "Then": "Sedan",
 "Just report": "Bara rapportera",

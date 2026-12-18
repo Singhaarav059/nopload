@@ -992,6 +992,7 @@
 "Histogram bins": "हिस्टोग्राम बिन",
 "Compare columns (empty = all)": "कॉलम मिलाएँ (खाली = सभी)",
 "Rows without duplicates": "बिना दोहराव वाली पंक्तियाँ",
+"Keep last matching row": "आखिरी मेल खाने वाली पंक्ति रखें",
 "Only the duplicates": "सिर्फ़ दोहराव",
 "Then": "फिर",
 "Just report": "सिर्फ़ रिपोर्ट करें",

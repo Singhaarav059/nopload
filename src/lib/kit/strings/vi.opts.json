@@ -992,6 +992,7 @@
 "Histogram bins": "Số khoảng histogram",
 "Compare columns (empty = all)": "So sánh cột (trống = tất cả)",
 "Rows without duplicates": "Các hàng không trùng",
+"Keep last matching row": "Giữ dòng khớp cuối cùng",
 "Only the duplicates": "Chỉ các hàng trùng",
 "Then": "Sau đó",
 "Just report": "Chỉ báo cáo",

@@ -992,6 +992,7 @@
 "Histogram bins": "Histogram aralıkları",
 "Compare columns (empty = all)": "Karşılaştırılacak sütunlar (boş = tümü)",
 "Rows without duplicates": "Yinelenenler olmadan satırlar",
+"Keep last matching row": "Eşleşen son satırı tut",
 "Only the duplicates": "Yalnızca yinelenenler",
 "Then": "Ardından",
 "Just report": "Yalnızca raporla",

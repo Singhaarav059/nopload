@@ -992,6 +992,7 @@
 "Histogram bins": "فئات المدرج التكراري",
 "Compare columns (empty = all)": "مقارنة الأعمدة (فارغ = الكل)",
 "Rows without duplicates": "الصفوف دون التكرارات",
+"Keep last matching row": "الاحتفاظ بآخر صف مطابق",
 "Only the duplicates": "التكرارات فقط",
 "Then": "ثم",
 "Just report": "التقرير فقط",

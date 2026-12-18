@@ -992,6 +992,7 @@
 "Histogram bins": "Przedziały histogramu",
 "Compare columns (empty = all)": "Porównaj kolumny (puste = wszystkie)",
 "Rows without duplicates": "Wiersze bez duplikatów",
+"Keep last matching row": "Zachowaj ostatni pasujący wiersz",
 "Only the duplicates": "Tylko duplikaty",
 "Then": "Następnie",
 "Just report": "Tylko raport",
