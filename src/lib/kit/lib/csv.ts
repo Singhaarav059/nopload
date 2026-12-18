@@ -120,7 +120,7 @@ function editDistance(a: string, b: string) {
 export const similarity = (a: string, b: string) => { const m = Math.max(a.length, b.length); return m ? 1 - editDistance(a, b) / m : 1; };
 
 export type JoinOptions = { key: number; keyOther: number; kind: "left" | "inner" | "full"; fuzzy: boolean; all: boolean; threshold?: number;
-  exact?: boolean; reviewDuplicates?: boolean; maxRows?: number };
+  keyParts?: number[]; otherKeyParts?: number[]; exact?: boolean; reviewDuplicates?: boolean; maxRows?: number };
 export type Joined = { head: string[]; rows: string[][]; unmatched: string[][]; unused: string[][]; fuzzyPairs: { a: string; b: string; score: number }[];
   conflicts: { key: string; matches: number; reason: "duplicate" | "tie"; candidates: string[] }[]; rowLimitExceeded: boolean };
 
@@ -128,30 +128,38 @@ export type Joined = { head: string[]; rows: string[][]; unmatched: string[][]; 
 // key above the threshold if there is no exact one. `all`: every matching row (rows repeat); otherwise the first, as VLOOKUP does.
 export function joinTables(main: Table, other: Table, op: JoinOptions): Joined {
   const th = op.threshold ?? 0.84;
-  const otherCols = other.head.map((_, i) => i).filter((i) => i !== op.keyOther);
+  const mainKeys = [op.key, ...(op.keyParts ?? [])], otherKeys = [op.keyOther, ...(op.otherKeyParts ?? [])];
+  const composite = mainKeys.length > 1;
+  const otherKeySet = new Set(otherKeys);
+  const otherCols = other.head.map((_, i) => i).filter((i) => !otherKeySet.has(i));
   const taken = new Set(main.head);
   const addHead = otherCols.map((i) => { const base = other.head[i] || `Column ${i + 1}`; let h = base, n = 2; while (taken.has(h)) h = `${base} (${n++})`; taken.add(h); return h; });
   const head = [...main.head, ...addHead];
   const exact = new Map<string, number[]>(), loose = new Map<string, number[]>();
-  const keyOf = op.exact ? (value: string) => value.trim() : plainKey;
+  const normalize = op.exact ? (value: string) => value.trim() : plainKey;
+  const keyOf = (row: string[], keys: number[]) => {
+    const parts = keys.map((i) => normalize(row[i] ?? ""));
+    return composite ? (parts.every(Boolean) ? JSON.stringify(parts) : "") : parts[0];
+  };
+  const displayKey = (row: string[], keys: number[]) => composite ? JSON.stringify(keys.map((i) => row[i] ?? "")) : row[keys[0]] ?? "";
   const push = (m: Map<string, number[]>, k: string, i: number) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
   other.rows.forEach((r, i) => {
-    const k = keyOf(r[op.keyOther] ?? ""); if (!k) return;
-    push(exact, k, i); push(loose, fuzzyKey(r[op.keyOther] ?? "") || k, i);
+    const k = keyOf(r, otherKeys); if (!k) return;
+    push(exact, k, i); if (!composite) push(loose, fuzzyKey(r[op.keyOther] ?? "") || k, i);
   });
   const looseKeys = [...loose.keys()];
   const used = new Set<number>(), rows: string[][] = [], unmatched: string[][] = [], fuzzyPairs: Joined["fuzzyPairs"] = [];
   const conflicts: Joined["conflicts"] = [];
   const capped = (): Joined => ({ head, rows: [], unmatched, unused: [], fuzzyPairs, conflicts, rowLimitExceeded: true });
   const report = (key: string, matches: number[], reason: "duplicate" | "tie") => {
-    conflicts.push({ key, reason, matches: matches.length, candidates: matches.slice(0, 10).map((i) => other.rows[i][op.keyOther] ?? "") });
+    conflicts.push({ key, reason, matches: matches.length, candidates: matches.slice(0, 10).map((i) => displayKey(other.rows[i], otherKeys)) });
   };
   const blank = otherCols.map(() => "");
   for (const r of main.rows) {
-    const raw = r[op.key] ?? "", k = keyOf(raw);
+    const raw = displayKey(r, mainKeys), k = keyOf(r, mainKeys);
     let fuzzyHit = false;
     let hit = k ? exact.get(k) : undefined;
-    if (!hit && op.fuzzy && k) {
+    if (!hit && op.fuzzy && !composite && k) {
       const f = fuzzyKey(raw) || k;
       hit = loose.get(f);
       if (!hit) {
@@ -181,7 +189,7 @@ export function joinTables(main: Table, other: Table, op: JoinOptions): Joined {
   }
   const unused = other.rows.filter((_, i) => !used.has(i));
   if (op.kind === "full" && rows.length + unused.length > (op.maxRows ?? Infinity)) return capped();
-  if (op.kind === "full") for (const r of unused) { const row = main.head.map(() => ""); row[op.key] = r[op.keyOther] ?? ""; rows.push([...row, ...otherCols.map((c) => r[c] ?? "")]); }
+  if (op.kind === "full") for (const r of unused) { const row = main.head.map(() => ""); mainKeys.forEach((key, i) => { row[key] = r[otherKeys[i]] ?? ""; }); rows.push([...row, ...otherCols.map((c) => r[c] ?? "")]); }
   return { head, rows, unmatched, unused, fuzzyPairs, conflicts, rowLimitExceeded: false };
 }
 
