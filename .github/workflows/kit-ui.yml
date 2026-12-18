@@ -131,6 +131,7 @@ jobs:
           node tests/qa/images.mjs --browsers ${{ matrix.engine }} --only '^compress ' || result=1
           BASE_URL=http://localhost:3202 node tests/qa/countdown-timer-options.mjs ${{ matrix.engine }} || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/image-color-picker-options.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/pdf-slideshow-options.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio.mjs --browsers ${{ matrix.engine }} --only '^joiner' || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 ENGINE=${{ matrix.engine }} PHONE=0 node tests/qa/audio-channel-peaks-mounted.mjs || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
