@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { chromium, webkit } from "playwright";
+import { chromium, webkit } from "playwright-core";
 const engine = process.argv[2] ?? "chromium";
-const browser = await { chromium, webkit }[engine].launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {});
+const browser = await { chromium, webkit }[engine].launch({ ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } } : {}), executablePath: process.env[engine === "chromium" ? "CHROME_PATH" : "WEBKIT_PATH"] });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 850 }, ignoreHTTPSErrors: true });
   await page.addInitScript(() => {
