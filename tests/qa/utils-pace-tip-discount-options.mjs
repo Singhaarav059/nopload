@@ -42,9 +42,17 @@ await sel('find','time');await f('p','8:00');await stat('Custom 5 means 5 miles'
 await sel('find','dist');await f('t','30:00');await f('p','6:00');await stat('Miles distance calculation ignores preset input',{Distance:'5 mi',Time:'30:00'});
 await sel('find','time');await stat('Custom 5 survives mode switch',{Distance:'5 mi',Time:'30:00'});
 await p.evaluate(()=>localStorage.setItem('allkit:settings:kit:pace-calculator',JSON.stringify({unit:'mi',find:'time',d:'10'})));
-await open('pace-calculator');await f('p','8:00');await stat('Saved old numeric 10 remains 10 miles',{Distance:'10 mi',Time:'1:20:00'});
+await open('pace-calculator');
+await w.getByRole('spinbutton',{name:'Distance, custom',exact:true}).waitFor();
+assert.equal(await w.getByRole('spinbutton',{name:'Distance, custom',exact:true}).inputValue(),'10');
+assert.equal(await w.locator('#opt-unit').inputValue(),'mi');
+await f('p','8:00');await w.locator('.kw-out dd').filter({hasText:/^1:20:00$/}).waitFor();
+await stat('Saved old numeric 10 remains 10 miles',{Distance:'10 mi',Time:'1:20:00'});
 await p.evaluate(()=>localStorage.setItem('allkit:settings:kit:pace-calculator',JSON.stringify({unit:'mi',find:'time',d:'21.0975'})));
-await open('pace-calculator');await f('p','8:00');await stat('Saved half preset retains its fixed race distance',{Distance:'13.11 mi',Time:'1:44:53'});
+await open('pace-calculator');
+await p.waitForFunction(()=>document.querySelector('#opt-d')?.value==='21.0975'&&document.querySelector('#opt-unit')?.value==='mi');
+await f('p','8:00');await w.locator('.kw-out dd').filter({hasText:/^1:44:53$/}).waitFor();
+await stat('Saved half preset retains its fixed race distance',{Distance:'13.11 mi',Time:'1:44:53'});
 console.log('TOTAL',engine,b.version(),n);
 }finally{await b.close();}
 }
