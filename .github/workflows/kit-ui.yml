@@ -114,6 +114,8 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/csv-duplicates-ui.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/delimited-conversion-downloads.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/spreadsheet-timestamp-roundtrip.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/utils-pace-tip-discount-options.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/utils-engineering-amount-options.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1

@@ -29,9 +29,13 @@ async function run(engine){
    const report=w.getByRole('tab',{name:'Report',exact:true});await report.click();await w.getByRole('application',{name:'Spreadsheet, Report'}).waitFor();
    const grid=w.getByRole('application',{name:'Spreadsheet, Report'});
    await grid.locator('.sx-cell').filter({hasText:/^10$/}).first().waitFor();console.log('INITIAL',engine,width,'formula 10');
-   await w.getByRole('tab',{name:'Input Data',exact:true}).click();await w.getByRole('application',{name:'Spreadsheet, Input Data'}).waitFor();
+   await w.getByRole('tab',{name:'Input Data',exact:true}).click();
+   const inputGrid=w.getByRole('application',{name:'Spreadsheet, Input Data'});await inputGrid.waitFor();
    const name=w.getByRole('textbox',{name:'Name box'});await name.fill('A2');await name.press('Enter');
-   const bar=w.getByRole('textbox',{name:'Formula bar'});await bar.fill('8');await bar.press('Enter');
+   const bar=w.getByRole('textbox',{name:'Formula bar'});
+   await p.waitForFunction(el=>el.value==='7',await bar.elementHandle());
+   await bar.fill('8');await bar.press('Enter');
+   await inputGrid.locator('.sx-cell').filter({hasText:/^8$/}).first().waitFor();
    await report.click();await grid.locator('.sx-cell').filter({hasText:/^11$/}).first().waitFor();console.log('RECALC',engine,width,'formula 11');
    await w.getByRole('combobox',{name:'Save as'}).selectOption('xlsx');await w.getByRole('button',{name:'Save',exact:true}).click();
    const dl=w.getByRole('button',{name:'Download precision.xlsx',exact:true});await dl.waitFor({timeout:35000});await dl.scrollIntoViewIfNeeded();console.log('NATIVE TARGET',engine,width,await dl.getAttribute('aria-label'));
