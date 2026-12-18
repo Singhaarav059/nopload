@@ -218,6 +218,45 @@ for (const engine of engines()) {
       return r.error ? `says: ${r.error.slice(0, 90)}` : `${r.files.length} file(s) · ${probes.map((x) => `${x.fmt.split(",")[0]} ${x.v ? `${x.v.codec} ${x.v.w}x${x.v.h} ${x.v.frames}f` : ""}${x.a ? ` +${x.a.codec}` : ""} ${x.dur}s`).join(" | ")} · ${r.ms} ms`;
     });
   }
+  const pitchUiName = "ui speed pitch phone native download";
+  if (engine === "chromium" && (!only || only.test(pitchUiName))) await R.test(engine, pitchUiName, async () => {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 850 }, isMobile: true, hasTouch: true, acceptDownloads: true });
+    const pg = await cx.newPage();
+    try {
+      const slug = "video-speed-changer";
+      await pg.goto(`${base}/en/${slug}`, { waitUntil: "commit" });
+      const app = pg.locator(`[data-kit-tool="${slug}"]`);
+      await pg.waitForFunction(() => {
+        const field = document.querySelector('[data-kit-tool="video-speed-changer"] [data-tray] input[type=file]');
+        return field && Object.keys(field).some(k => k.startsWith("__reactProps") && field[k]?.onChange);
+      }, null, { timeout: 30000 });
+      const handle = app.locator(".kw-panel .tk-grab").first();
+      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "false") await handle.click();
+      const pitch = app.getByRole("checkbox", { name: "Preserve audio pitch", exact: true });
+      const mute = app.getByRole("checkbox", { name: "Drop the sound", exact: true });
+      await pitch.waitFor();
+      must(await pitch.isChecked(), "keep pitch must be on by default");
+      await mute.check();
+      await pitch.waitFor({ state: "detached" });
+      await mute.uncheck();
+      await pitch.waitFor();
+      must(await pitch.isChecked(), "unmuting must retain the selected pitch setting");
+      await pitch.uncheck();
+      await app.locator("#opt-s").selectOption("2");
+      await app.locator("#opt-fmt").selectOption("webm");
+      await app.locator("[data-tray] input[type=file]").first().setInputFiles(join(FX, "a.mp4"));
+      await app.locator("[data-kit-run]").click();
+      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "true") await handle.click();
+      const download = app.locator("section.kw-out").getByRole("button", { name: "Download", exact: true });
+      await download.waitFor({ timeout: 45000 });
+      const [event] = await Promise.all([pg.waitForEvent("download", { timeout: 15000 }), download.click()]);
+      must(event.suggestedFilename() === "a-2x.webm", event.suggestedFilename());
+      const bytes = readFileSync(await event.path()), result = probe(bytes, event.suggestedFilename());
+      must(result.v?.w === 640 && result.v?.h === 360 && result.v?.frames > 1 && result.a?.codec === "opus", JSON.stringify(result));
+      speedTone({ files: [{ b64: bytes.toString("base64") }] }, 880);
+      return { ok: true, slug, scope: "mounted-decoded-output", optionKeys: ["s", "pitch", "mute", "fmt"], optionValues: { s: "2", pitch: false, mute: false, fmt: "webm" }, detail: "Mute hides pitch; native WebM contains 880 Hz audio at 2×" };
+    } finally { await cx.close(); }
+  });
   // Through the real page, at desktop and phone width: two clips in, MKV out, the ZIP holds both.
   for (const [label, vp] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 360, height: 700 }]]) {
     if (only && !only.test(`ui ${label}`)) continue;
