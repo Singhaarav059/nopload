@@ -1907,6 +1907,9 @@
   ],
   "data": [
    "No column “{name}” in {file}. Columns: {cols}",
+   "Multiple key columns need Exact keys or normalized matching.",
+   "Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.",
+   "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}",
    "No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}",
    "Joining {file} would produce more than {n} rows. Use unique keys, first match only, or smaller batches.",
    "File",
