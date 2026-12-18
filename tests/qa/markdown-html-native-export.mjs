@@ -7,7 +7,7 @@ const b=await pw[engine].launch({executablePath:engine==='webkit'?process.env.WE
 for(const [full,toc] of [[false,false],[false,true],[true,true]]){
 const p=await b.newPage({viewport:{width:390,height:850},hasTouch:true,isMobile:true,acceptDownloads:true,locale:'en-US'});p.setDefaultTimeout(22000);
 try{const slug='markdown-to-html';const res=await p.goto(base+'/en/'+slug,{waitUntil:'commit',timeout:45000});assert.equal(res.status(),200);
-const w=p.locator('[data-kit-tool]').first(),h=w.locator('.tk-grab');await p.waitForFunction(()=>{const n=document.querySelector('[data-kit-tool] .tk-grab');return n&&Object.keys(n).some(k=>k.startsWith('__reactProps')&&n[k]?.onClick);},null,{timeout:45000});await h.tap();await w.locator('[data-sheet=open]').waitFor();
+const w=p.locator('[data-kit-tool=markdown-to-html]'),h=w.locator('.tk-grab');await p.waitForFunction(()=>{const n=document.querySelector('[data-kit-tool=markdown-to-html] .tk-grab');return n&&Object.keys(n).some(k=>k.startsWith('__reactProps')&&n[k]?.onClick);},null,{timeout:45000});await h.press('Enter');await w.locator('[data-sheet=open]').waitFor();
 
 assert.equal(await w.locator('#opt-from').inputValue(),'md');assert.equal(await w.locator('#opt-to').inputValue(),'html');
 if(full){await w.getByRole('checkbox',{name:'Full HTML page',exact:true}).setChecked(true);await w.locator('#opt-title').fill('Café & <Planning>');await w.locator('#opt-theme').selectOption('none');}
