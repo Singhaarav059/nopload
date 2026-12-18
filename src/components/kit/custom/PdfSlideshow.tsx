@@ -197,7 +197,7 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
                 <span className="tabular min-w-[64px] text-center">{page} / {total}</span>
                 <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Next page")} onClick={() => go(1)}><ChevronRight size={18} /></button>
                 <span className="tabular px-2 text-white/70">{fmtTime(Math.max(0, now - started) / 1000)}</span>
-                {!full && document.fullscreenEnabled && typeof stage.current?.requestFullscreen === "function" && <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Full screen")} onClick={() => void stage.current?.requestFullscreen().catch(() => {})}><Maximize size={16} /></button>}
+                {!full && document.fullscreenEnabled && typeof HTMLElement.prototype.requestFullscreen === "function" && <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Full screen")} onClick={() => void stage.current?.requestFullscreen().catch(() => {})}><Maximize size={16} /></button>}
                 <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("End the slideshow")} onClick={exit}><X size={18} /></button>
               </div>
             </div>
