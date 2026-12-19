@@ -296,8 +296,10 @@ export const DESIGN_TOOLS: KitTool[] = [
   d({ slug: "gradient-generator", name: "CSS Gradient Generator", desc: "Linear, radial and conic gradients with any number of stops", featured: true, opts: [sel("type", "Type", ["linear", "radial", "conic"]), { ...rg("angle", "Angle", 135, 0, 360, 1, "°"), when: { key: "type", is: ["linear", "conic"] } }, col("c1", "Colour 1", "#ff7eb3"), col("c2", "Colour 2", "#7afcff"), col("c3", "Colour 3", "#feffb7"), tog("use3", "Use colour 3", false), col("c4", "Colour 4", "#58e2c2"), tog("use4", "Use colour 4", false), ta("more", "More stops, one a line: a colour and an optional position (e.g. #ffd166 70%)", "", 3), { ...sel("shape", "Radial shape", [["circle", "Circle"], ["ellipse", "Ellipse"]]), when: { key: "type", is: ["radial"] } }, { ...sel("at", "Centre (radial and conic)", [["center", "Centre"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["top left", "Top left"], ["top right", "Top right"], ["bottom left", "Bottom left"], ["bottom right", "Bottom right"]]), when: { key: "type", is: ["radial", "conic"] } }, sel("interp", "Interpolation", [["", "sRGB (classic)"], ["in oklab", "OKLab (no grey middle)"], ["in oklch", "OKLCH (vivid)"]])], run: ({ o }) => {
     // Extra stops: a colour (hex, a name or a colour function) and an optional position in % or px.
     const more = String(o.more ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-      const m = l.match(/^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([-\w\s.,%/+]*\))(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?$/i);
-      if (!m) throw new Error(km("\"{line}\" isn't a colour with an optional position, like #ffd166 70%", { line: l }));
+      const m = l.match(/^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([-\w\s.,%/+]*\))(?:\s+(-?\d+(?:\.\d+)?(?:%|px|deg|grad|rad|turn)))?(?:\s+(-?\d+(?:\.\d+)?(?:%|px|deg|grad|rad|turn)))?$/i);
+      const conic = o.type === "conic";
+      const validPosition = (position?: string) => !position || position.endsWith("%") || (conic ? /(?:deg|grad|rad|turn)$/i.test(position) : /px$/i.test(position));
+      if (!m || ![m[2], m[3]].every(validPosition)) throw new Error(km("\"{line}\" isn't a colour with an optional position, like #ffd166 70%", { line: l }));
       return [m[1], m[2], m[3]].filter(Boolean).join(" ");
     });
     const stops = [o.c1, o.c2, o.use3 && o.c3, o.use4 && o.c4, ...more].filter(Boolean).join(", ");
