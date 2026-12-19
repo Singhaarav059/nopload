@@ -190,7 +190,9 @@ export const FILE_TOOLS: KitTool[] = [
     const types = Object.entries(byType).sort((a, b) => b[1].size - a[1].size), total = files.reduce((a, x) => a + x.size, 0);
     return { parts: [{ stats: [[km("Files"), files.length], [km("Total"), bytes(total)], [km("Largest"), files.length ? `${[...files].sort((a, b) => b.size - a.size)[0].name}` : "—"], [km("Average"), bytes(total / Math.max(1, files.length))]] }, { svg: chart("donut", types.slice(0, 8).map(([t]) => `.${t}`), [{ name: km("Size"), values: types.slice(0, 8).map(([, v]) => v.size) }], km("Space by type")), name: "sizes.svg" }, { table: { head: [km("File"), km("Size"), km("% of total")], rows: [...files].sort((a, b) => b.size - a.size).map((x) => [x.name, bytes(x.size), `${fmt((x.size / Math.max(1, total)) * 100, 1)}%`]) } }] };
   } }),
-  f({ slug: "batch-file-renamer", name: "Batch File Renamer", desc: "Rename many files with numbering, find and replace, case and dates", featured: true, live: true, opts: [tx("pattern", "Pattern ({name} {n} {ext} {date})", "{name}-{n}"), nm("start", "Start number", 1, 0, 1e6), nm("pad", "Number digits", 3, 1, 8), tx("find", "Find", ""), tx("rep", "Replace with", ""), sel("case", "Case", [["keep", "Keep"], ["lower", "lowercase"], ["upper", "UPPERCASE"], ["kebab", "kebab-case"], ["snake", "snake_case"], ["title", "Title Case"]]), sel("sort", "Order", [["given", "As added"], ["name", "By name"], ["date", "By date modified"], ["size", "By size"]])], run: async ({ files, o }) => {
+  f({ slug: "batch-file-renamer", name: "Batch File Renamer", desc: "Rename many files with numbering, find and replace, case and dates", featured: true, live: true, opts: [tx("pattern", "Pattern ({name} {n} {ext} {date})", "{name}-{n}"), nm("start", "Start number", 1, 0, 1e6), nm("step", "Step", 1, 1, 1e6), nm("pad", "Number digits", 3, 1, 8), tx("find", "Find", ""), tx("rep", "Replace with", ""), sel("case", "Case", [["keep", "Keep"], ["lower", "lowercase"], ["upper", "UPPERCASE"], ["kebab", "kebab-case"], ["snake", "snake_case"], ["title", "Title Case"]]), sel("sort", "Order", [["given", "As added"], ["name", "By name"], ["date", "By date modified"], ["size", "By size"]])], run: async ({ files, o }) => {
+    const step = o.step === undefined ? 1 : Number(o.step);
+    if (!Number.isSafeInteger(step) || step < 1 || step > 1e6) return { error: km("Bad step in \"{field}\": it must be a whole number from 1", { field: km("Step") }) };
     const list = [...files];
     if (o.sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (o.sort === "date") list.sort((a, b) => a.lastModified - b.lastModified);
@@ -200,7 +202,7 @@ export const FILE_TOOLS: KitTool[] = [
       const dot = x.name.lastIndexOf("."), base = dot > 0 ? x.name.slice(0, dot) : x.name, ext = dot > 0 ? x.name.slice(dot + 1) : "";
       let nb = base; if (String(o.find)) nb = nb.split(String(o.find)).join(String(o.rep));
       const d = new Date(x.lastModified), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const tokens = { name: nb, n: String(+o.start + i).padStart(+o.pad, "0"), date, ext };
+      const tokens = { name: nb, n: String(+o.start + i * step).padStart(+o.pad, "0"), date, ext };
       // Expand only tokens written in the pattern, not braces or dollar signs from a filename.
       let n = String(o.pattern).replace(/\{(name|n|date|ext)\}/g, (_, key: keyof typeof tokens) => tokens[key]);
       n = caseFn(n, String(o.case)).replace(/[\\/:*?"<>|]/g, "_");
