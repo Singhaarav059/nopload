@@ -660,14 +660,9 @@ export function upgradeVideo(tools: KitTool[]) {
       const f = c.files[0], fmt = (c.o.fmt === "same" ? sameFormat(f) : String(c.o.fmt)) as VideoFormatId;
       const exact = c.o.vmode === "exact";
       const r = await convert(f, { format: fmt, start: a, end: b, mode: exact ? "exact" : "copy", ...(exact ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
-      // Read the exported duration, not the requested interval. A source
-      // keyframe lookup cannot establish the output's start or whether it copied.
-      let duration = "";
-      try {
-        const actual = (await probeVideo(r.blob)).duration;
-        if (Number.isFinite(actual) && actual > 0) duration = fmtTime(actual);
-      } catch { /* Keep the usable download and any converter warning. */ }
-      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [duration, bytes(r.blob.size), r.note].filter(Boolean).join(" · ") };
+      // The requested interval and the source keyframe tell us nothing certain
+      // about the downloaded clip's duration, first frame or whether it copied.
+      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [bytes(r.blob.size), r.note].filter(Boolean).join(" · ") };
     };
   }
   const comp = find("video-compressor");
