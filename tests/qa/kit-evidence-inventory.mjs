@@ -1,7 +1,7 @@
 // Read existing machine evidence; no build, browser, or inference from test names.
 // node tests/qa/kit-evidence-inventory.mjs --sha <40-hex> --run <id> kit-option-plan.json [evidence.json ...]
 import { readFileSync } from "node:fs";
-import { probeCases } from "./kit-probe-cases.mjs";
+import { probeCases, cssCase } from "./kit-probe-cases.mjs";
 const [shaFlag, sha, runFlag, run, planPath, ...paths] = process.argv.slice(2);
 if (shaFlag !== "--sha" || !/^[a-f0-9]{40}$/i.test(sha ?? "") || runFlag !== "--run" || !/^[0-9]+$/.test(run ?? "") || !planPath) {
   throw Error("Usage: kit-evidence-inventory.mjs --sha <40-hex> --run <id> kit-option-plan.json [evidence.json ...]");
@@ -20,6 +20,7 @@ for (const path of paths) {
   if (Array.isArray(report)) {
     for (const row of report) {
       const context = row.browser + "/" + row.viewport;
+      if (row.slug === "css-playground" && (row.scope !== cssCase.scope || row.test !== cssCase.test)) continue;
       if (row.scope === "browser-ui-behavior") {
         const expected = Object.hasOwn(probeCases, row.slug) && probeCases[row.slug];
         if (expected?.scope !== row.scope || expected.test !== row.test || row.ok !== true ||

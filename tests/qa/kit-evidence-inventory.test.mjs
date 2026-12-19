@@ -60,3 +60,23 @@ test("focus receipts credit phone behavior and native exports without promoting 
     assert.equal(output.gaps.find(x => x.slug === a.slug).lacksFocusedEvidence.includes("webkit/phone"), false);
   } finally { rmSync(dir, {recursive:true,force:true}); }
 });
+
+test("CSS receipts do not credit missing, failed or malformed contexts", async () => {
+  const { receipt } = await import("./kit-probe-cases.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "css-probe-"));
+  try {
+    const [phone, desktop] = receipt("css-playground", "chromium");
+    const plan = join(dir,"plan"), results = join(dir,"results");
+    writeFileSync(plan, JSON.stringify([{slug:phone.slug,family:"design"}]));
+    writeFileSync(results, JSON.stringify([phone, desktop, {...phone,browser:"webkit",ok:false},
+      {...desktop,browser:"webkit",test:"not the approved case"}, {...phone,viewport:"tablet"}]));
+    const script = fileURLToPath(new URL("./kit-evidence-inventory.mjs", import.meta.url));
+    const { rows, gaps } = JSON.parse(execFileSync(process.execPath, [script,"--sha","a".repeat(40),"--run","1",plan,results]));
+    assert.deepEqual(rows[0].evidence["chromium/phone"].nativePasses,[phone.test]);
+    assert.deepEqual(rows[0].evidence["chromium/desktop"].nativePasses,[desktop.test]);
+    assert.deepEqual(rows[0].evidence["webkit/phone"].nativePasses,[]);
+    assert.deepEqual(rows[0].evidence["webkit/desktop"].nativePasses,[]);
+    assert.equal(rows[0].evidence["chromium/desktop"].status,"unavailable");
+    assert.equal(gaps[0].allOptionsVerified,false);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
