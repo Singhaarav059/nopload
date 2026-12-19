@@ -20,7 +20,7 @@ const colorOut = (c: RGB): Out => ({ parts: [
   { stats: [[km("On white"), `${fmt(wcag(c, { r: 255, g: 255, b: 255, a: 1 }), 2)}:1`], [km("On black"), `${fmt(wcag(c, { r: 0, g: 0, b: 0, a: 1 }), 2)}:1`], [km("Best text on it"), onColor(c) === "#000000" ? km("Black") : km("White")]] },
 ] });
 
-const harmonies: Record<string, number[]> = { complementary: [0, 180], analogous: [-30, 0, 30], triadic: [0, 120, 240], tetradic: [0, 90, 180, 270], "split-complementary": [0, 150, 210], square: [0, 90, 180, 270] };
+const harmonies: Record<string, number[]> = { complementary: [0, 180], analogous: [-30, 0, 30], triadic: [0, 120, 240], tetradic: [0, 60, 180, 240], "split-complementary": [0, 150, 210], square: [0, 90, 180, 270] };
 
 const cssVars = (name: string, list: string[], keys?: (string | number)[]) => `:root {\n${list.map((c, i) => `  --${name}-${keys?.[i] ?? i + 1}: ${c};`).join("\n")}\n}`;
 
