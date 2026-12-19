@@ -344,11 +344,56 @@ for (const engine of engines()) {
     // In WebKit under heavy load, about one Save in 36 brought no result and no
     // error (not reproducible on its own). A second press is what a person does;
     // it's reported as a warning, not hidden.
-    await s.getByRole("button", { name: /Save photo/ }).click();
     const download = s.getByRole("button", { name: /^Download/ }).first();
-    const again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
-    if (again) await s.getByRole("button", { name: /Save photo/ }).click();
-    const file = await dl(page, () => download.click(), dir);
+    let again, file, phase = "Save photo", clickCompleted = false, eventFired = false;
+    const onDownload = () => { eventFired = true; };
+    page.on("download", onDownload);
+    await page.evaluate(() => {
+      const tool = document.querySelector('[data-kit-tool="photo-editor"]');
+      const trace = window.__photoExportTrace = [];
+      const record = (event) => {
+        const el = event.target.closest?.('button,a');
+        if (!el || !(tool?.contains(el) || el.download)) return;
+        trace.push({ trusted: event.isTrusted, label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 80), anchor: el.tagName === 'A', blob: el.href?.startsWith('blob:') ?? false });
+      };
+      document.addEventListener('click', record, true);
+      tool?.addEventListener('click', e => { if (e.target.closest?.('button')?.textContent.includes('Save photo')) trace.push({ bubbled: true }); });
+    });
+    try {
+      await s.getByRole("button", { name: /Save photo/ }).click();
+      phase = "result after Save";
+      again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
+      if (again) {
+        phase = "fallback Save photo";
+        await s.getByRole("button", { name: /Save photo/ }).click();
+      }
+      phase = "Download activation and receipt";
+      file = await dl(page, async () => { await download.click(); clickCompleted = true; }, dir);
+    } catch (error) {
+      // Diagnose only after the original action fails. No added wait or retry.
+      const state = await page.evaluate(() => {
+        const tool = document.querySelector('[data-kit-tool="photo-editor"]');
+        if (!tool) return null;
+        const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
+        const text = (el) => (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 180);
+        const downloads = [...tool.querySelectorAll("button")].filter((el) => /^Download/.test(el.getAttribute("aria-label") ?? text(el)));
+        return {
+          clickTrace: window.__photoExportTrace ?? [],
+          resultBars: tool.querySelectorAll("[data-gallery-bar]").length,
+          downloads: downloads.map((el) => {
+            const r = el.getBoundingClientRect();
+            const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return { label: el.getAttribute("aria-label") ?? text(el), visible: visible(el), disabled: el.disabled, centerHit: !!center && el.contains(center) };
+          }),
+          save: [...tool.querySelectorAll("button")].filter((el) => /Save photo|Saving/.test(text(el))).map((el) => ({ text: text(el), disabled: el.disabled })),
+          messages: [...new Set([...tool.querySelectorAll('[role="alert"],[role="status"],[aria-live]')].filter(visible).map(text).filter(Boolean))],
+        };
+      }).catch(() => null);
+      console.error("Photo Editor drawing export failure:", JSON.stringify({ phase, again, clickCompleted, eventFired, state }));
+      throw error;
+    } finally {
+      page.off("download", onDownload);
+    }
     const px = await pixelOf(page, file, 0.5, 0.5);
     must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
     const detail = `stroke kept through rotate (${px.rgb})`;
