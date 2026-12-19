@@ -50,6 +50,32 @@ for (const engine of process.argv.slice(2)) {
     const repeat = real.getByRole('checkbox',{name:'Start again when it ends'});
     await repeat.check();
     assert.equal(await repeat.isChecked(),true);
+    const pageErrors = [];
+    real.on('pageerror', error => pageErrors.push(error.message));
+    await real.evaluate(() => {
+      const face = [...document.querySelectorAll('[aria-live=off]')]
+        .find(el => /^\d\d:\d\d$/.test(el.textContent.trim()));
+      const root = face?.parentElement?.parentElement;
+      if (!face || !root) throw Error('Countdown trace could not find the timer');
+      const trace = [];
+      let previous = '';
+      const sample = () => {
+        const state = {face: face.textContent.trim(), title: document.title,
+          repeat: root.querySelector('input[type=checkbox]')?.checked,
+          controls: [...root.querySelectorAll('button')].slice(-3).map(button => button.textContent.trim()),
+          hidden: document.hidden};
+        const key = JSON.stringify(state);
+        if (key !== previous) {
+          previous = key;
+          if (trace.length < 100) trace.push({ms: Math.round(performance.now()), ...state});
+        }
+      };
+      globalThis.__allKitCountdownTrace = trace;
+      new MutationObserver(sample).observe(root, {subtree:true,childList:true,characterData:true});
+      new MutationObserver(sample).observe(document.head.querySelector('title'), {subtree:true,childList:true,characterData:true});
+      sample();
+    });
+    try {
     await real.getByRole('button',{name:'Start',exact:true}).tap();
     const running = real.getByRole('button',{name:'Pause',exact:true});
     await running.waitFor();
@@ -60,6 +86,9 @@ for (const engine of process.argv.slice(2)) {
     assert.equal(await real.title(),'00:04 · Timer','the title must restart with the face');
     await realFace.filter({hasText:/^00:0[123]$/}).waitFor({timeout:8000});
     console.log(engine,{early,paused,repeat:'native countdown → reset → countdown'});
+    } finally {
+      console.log('COUNTDOWN_STATE_TRACE', engine, JSON.stringify({trace: await real.evaluate(() => globalThis.__allKitCountdownTrace), pageErrors}));
+    }
     await cx.close();
   } finally { await browser.close(); }
 }
