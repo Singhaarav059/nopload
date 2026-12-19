@@ -589,12 +589,12 @@ function shift(a: Float32Array, b: Float32Array, w: number, h: number, r: number
 export function parseSubs(src: string) {
   const t = (s: string) => { const m = s.trim().match(/(?:(\d+):)?(\d+):(\d+)[.,](\d+)/); return m ? +(m[1] ?? 0) * 3600 + +m[2] * 60 + +m[3] + +m[4].padEnd(3, "0").slice(0, 3) / 1000 : NaN; };
   return src.replace(/\r/g, "").split(/\n{2,}/).map((blk) => {
-    const lines = blk.split("\n").filter((l) => l.trim() && !/^WEBVTT/.test(l) && !/^\d+$/.test(l.trim()));
+    const lines = blk.split("\n");
     const i = lines.findIndex((l) => l.includes("-->"));
     if (i < 0) return null;
     const [a, b] = lines[i].split("-->").map(t);
-    const text = lines.slice(i + 1).join("\n").replace(/<[^>]+>/g, "");
-    return Number.isFinite(a) && Number.isFinite(b) && text ? { a, b, text } : null;
+    const text = lines.slice(i + 1).join("\n").replace(/<[^>]+>/g, "").trim();
+    return Number.isFinite(a) && Number.isFinite(b) && b > a && text ? { a, b, text } : null;
   }).filter((x): x is { a: number; b: number; text: string } => !!x);
 }
 function wrap(g: OffscreenCanvasRenderingContext2D, text: string, max: number, px: number) {
