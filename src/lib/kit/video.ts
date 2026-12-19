@@ -651,8 +651,8 @@ export function upgradeVideo(tools: KitTool[]) {
   const trim = find("video-trimmer");
   if (trim) {
     const old = trim.run!;
-    trim.desc = "Cut a clip from a video: lossless in seconds (cuts on keyframes) or frame-exact, in MP4, MOV, MKV or WebM";
-    trim.opts = [...(trim.opts ?? []).map((x) => (x.key === "fmt" ? ({ ...vfmt("fmt", "same", [["same", "Same as the original"]]), } as Opt) : x.key === "q" ? ({ ...x, when: { key: "vmode", is: ["exact"] } } as Opt) : x)), vmode];
+    trim.desc = "Cut a clip from a video.";
+    trim.opts = [...(trim.opts ?? []).map((x) => (x.key === "fmt" ? ({ ...vfmt("fmt", "same", [["same", "Same as the original"]]), } as Opt) : x.key === "q" ? ({ ...x, when: { key: "vmode", is: ["exact"] } } as Opt) : x)), { ...vmode, help: "Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing." }];
     trim.run = async (c) => {
       const a = parseTime(String(c.o.from)), b = parseTime(String(c.o.to));
       if (!(b > a)) return { error: km("The end must come after the start.") };
@@ -662,7 +662,7 @@ export function upgradeVideo(tools: KitTool[]) {
       const r = await convert(f, { format: fmt, start: a, end: b, mode: exact ? "exact" : "copy", ...(exact ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
       // The requested interval and the source keyframe tell us nothing certain
       // about the downloaded clip's duration, first frame or whether it copied.
-      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [bytes(r.blob.size), r.note].filter(Boolean).join(" · ") };
+      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [bytes(r.blob.size), r.note, exact ? "" : km("Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.")].filter(Boolean).join(" · ") };
     };
   }
   const comp = find("video-compressor");

@@ -4011,6 +4011,7 @@
    "GIF failed.",
    "Sound failed.",
    "The end must come after the start.",
+   "Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.",
    "rotation set in the file, picture untouched",
    "Write the shape like 3:2.",
    "Container",
