@@ -4,7 +4,7 @@ const engine = process.argv[2];
 const browser = await ({ chromium, webkit })[engine].launch({ executablePath: process.env[engine === "chromium" ? "CHROME_PATH" : "WEBKIT_PATH"] });
 try {
   for (const portrait of [false, true]) {
-    const page = await browser.newPage({ viewport: { width: 390, height: 850 }, isMobile: true, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: portrait ? 320 : 390, height: 850 }, isMobile: true, hasTouch: true });
     await page.goto((process.env.BASE_URL ?? "http://localhost:3202") + "/en/image-editor");
     const png = await page.evaluate((portrait) => {
       const c = document.createElement("canvas"); c.width = portrait ? 80 : 120; c.height = portrait ? 120 : 80;
@@ -17,6 +17,11 @@ try {
     const dialog = page.getByRole("dialog", { name: "Export" });
     const button = dialog.getByRole("button", { name: "Save PNG" });
     await dialog.getByRole("button", { name: "Custom size" }).click();
+    const geometry = await dialog.evaluate(e => {
+      const r = e.getBoundingClientRect();
+      return { left: r.left, right: r.right, width: innerWidth, excess: e.scrollWidth - e.clientWidth };
+    });
+    assert.ok(geometry.left >= -1 && geometry.right <= geometry.width + 1 && geometry.excess <= 1, JSON.stringify(geometry));
     for (const [label, value, width, height] of (portrait ? [["Width (px)", "31", 31, 47], ["Height (px)", "61", 41, 61]] : [["Width (px)", "61", 61, 41], ["Height (px)", "31", 47, 31]])) {
       await dialog.getByLabel(label, { exact: true }).fill(value);
       const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
