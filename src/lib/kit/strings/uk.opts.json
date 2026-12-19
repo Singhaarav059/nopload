@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "записано в реальному часі (тут немає WebCodecs)",
 "GIF failed.": "GIF не вдалося.",
 "Sound failed.": "Звук не вдався.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "скопійовано без перекодування; починається з {t}, ключового кадру за {d} с до вашого початку (оберіть «Перекодувати все» для точного кадру)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "скопійовано без перекодування; ваш початок припадає на ключовий кадр, тож розріз точний",
 "rotation set in the file, picture untouched": "поворот задано у файлі, зображення не змінено",
 "Write the shape like 3:2.": "Запишіть співвідношення так: 3:2.",
 "Container": "Контейнер",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Перевірте ключові стовпці у файлі {file}. Використовуйте різні назви або номери стовпців. Стовпці: {cols}",
 "Crossfade curve": "Крива плавного переходу",
 "Equal power": "Стала потужність",
-"Reduced the output level to prevent clipping.": "Рівень виходу знижено, щоб уникнути кліпінгу."
+"Reduced the output level to prevent clipping.": "Рівень виходу знижено, щоб уникнути кліпінгу.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Швидкий режим може залишити у файлі додаткові кадри, навіть якщо їх не видно. Якщо кліп містить чутливі дані, перекодуйте його та перевірте експортований файл перед поширенням."
 }

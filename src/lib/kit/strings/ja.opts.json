@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "リアルタイムで録画しました (ここではWebCodecsなし)",
 "GIF failed.": "GIFに失敗しました。",
 "Sound failed.": "音声に失敗しました。",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "再エンコードせずにコピー。開始位置の{d}秒前のキーフレーム({t})から始まります(正確なフレームにするには「すべて再エンコード」を選択)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "再エンコードせずにコピー。開始位置がキーフレーム上のため、カットは正確です",
 "rotation set in the file, picture untouched": "回転はファイルに設定し、映像はそのままです",
 "Write the shape like 3:2.": "比率は 3:2 のように書いてください。",
 "Container": "コンテナ",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file} のキー列を確認してください。重複しない列名または列番号を指定してください。列：{cols}",
 "Crossfade curve": "クロスフェード曲線",
 "Equal power": "等パワー",
-"Reduced the output level to prevent clipping.": "クリッピングを防ぐため出力レベルを下げました。"
+"Reduced the output level to prevent clipping.": "クリッピングを防ぐため出力レベルを下げました。",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "高速モードでは、表示されない余分なフレームがファイル内に残ることがあります。機密性のあるクリップは、再エンコードして出力を確認してから共有してください。"
 }

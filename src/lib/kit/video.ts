@@ -7,7 +7,7 @@
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
 import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
-import { bitrateFor, convert, convertToSize, encodableCodec, inspect, keyframeBefore, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
+import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 import { editTimestamp } from "./lib/timestamps";
 
@@ -651,18 +651,18 @@ export function upgradeVideo(tools: KitTool[]) {
   const trim = find("video-trimmer");
   if (trim) {
     const old = trim.run!;
-    trim.desc = "Cut a clip from a video: lossless in seconds (cuts on keyframes) or frame-exact, in MP4, MOV, MKV or WebM";
-    trim.opts = [...(trim.opts ?? []).map((x) => (x.key === "fmt" ? ({ ...vfmt("fmt", "same", [["same", "Same as the original"]]), } as Opt) : x.key === "q" ? ({ ...x, when: { key: "vmode", is: ["exact"] } } as Opt) : x)), vmode];
+    trim.desc = "Cut a clip from a video.";
+    trim.opts = [...(trim.opts ?? []).map((x) => (x.key === "fmt" ? ({ ...vfmt("fmt", "same", [["same", "Same as the original"]]), } as Opt) : x.key === "q" ? ({ ...x, when: { key: "vmode", is: ["exact"] } } as Opt) : x)), { ...vmode, help: "Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing." }];
     trim.run = async (c) => {
       const a = parseTime(String(c.o.from)), b = parseTime(String(c.o.to));
       if (!(b > a)) return { error: km("The end must come after the start.") };
       if (noWebCodecs()) return old({ ...c, o: { ...c.o, fmt: c.o.fmt === "webm" ? "webm" : "mp4" } });
       const f = c.files[0], fmt = (c.o.fmt === "same" ? sameFormat(f) : String(c.o.fmt)) as VideoFormatId;
-      const exact = c.o.vmode === "exact", kf = exact ? null : await keyframeBefore(f, a);
+      const exact = c.o.vmode === "exact";
       const r = await convert(f, { format: fmt, start: a, end: b, mode: exact ? "exact" : "copy", ...(exact ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
-      // Be straight about where a lossless cut begins: it can only start on a keyframe.
-      const snap = kf !== null && a - kf >= 0.05 ? km("copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)", { t: fmtTime(kf), d: (a - kf).toFixed(1) }) : exact ? "" : km("copied without re-encoding; your start is on a keyframe, so the cut is exact");
-      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [fmtTime(b - a), bytes(r.blob.size), snap].filter(Boolean).join(" · ") };
+      // The requested interval and the source keyframe tell us nothing certain
+      // about the downloaded clip's duration, first frame or whether it copied.
+      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [bytes(r.blob.size), r.note, exact ? "" : km("Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.")].filter(Boolean).join(" · ") };
     };
   }
   const comp = find("video-compressor");

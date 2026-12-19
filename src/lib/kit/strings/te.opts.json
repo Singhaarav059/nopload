@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "రియల్ టైమ్‌లో రికార్డ్ చేయబడింది (ఇక్కడ WebCodecs లేదు)",
 "GIF failed.": "GIF విఫలమైంది.",
 "Sound failed.": "ధ్వని విఫలమైంది.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "తిరిగి ఎన్‌కోడ్ చేయకుండా కాపీ చేయబడింది; ఇది {t} వద్ద మొదలవుతుంది, మీ ఆరంభానికి {d} సె ముందున్న కీఫ్రేమ్ (ఖచ్చితమైన ఫ్రేమ్ కోసం అన్నీ తిరిగి ఎన్‌కోడ్ చేయండి ఎంచుకోండి)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "తిరిగి ఎన్‌కోడ్ చేయకుండా కాపీ చేయబడింది; మీ ఆరంభం కీఫ్రేమ్‌పై ఉంది, కాబట్టి కట్ ఖచ్చితమైనది",
 "rotation set in the file, picture untouched": "భ్రమణం ఫైల్‌లో సెట్ చేయబడింది, చిత్రం తాకలేదు",
 "Write the shape like 3:2.": "ఆకారాన్ని 3:2 లాగా రాయండి.",
 "Container": "కంటైనర్",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file}లోని కీ కాలమ్‌లను తనిఖీ చేయండి. వేర్వేరు కాలమ్ పేర్లు లేదా సంఖ్యలను వాడండి. కాలమ్‌లు: {cols}",
 "Crossfade curve": "క్రాస్‌ఫేడ్ వక్రరేఖ",
 "Equal power": "సమాన శక్తి",
-"Reduced the output level to prevent clipping.": "క్లిప్పింగ్‌ను నివారించడానికి అవుట్‌పుట్ స్థాయిని తగ్గించాం."
+"Reduced the output level to prevent clipping.": "క్లిప్పింగ్‌ను నివారించడానికి అవుట్‌పుట్ స్థాయిని తగ్గించాం.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "వేగవంతమైన మోడ్‌లో కనిపించని అదనపు ఫ్రేమ్‌లు ఫైల్‌లో మిగలవచ్చు. సున్నితమైన క్లిప్‌లను పంచుకునే ముందు మళ్లీ ఎన్‌కోడ్ చేసి, ఎగుమతి చేసిన ఫైల్‌ను తనిఖీ చేయండి."
 }

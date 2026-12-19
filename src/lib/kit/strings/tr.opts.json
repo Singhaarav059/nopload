@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "gerçek zamanlı kaydedildi (burada WebCodecs yok)",
 "GIF failed.": "GIF başarısız oldu.",
 "Sound failed.": "Ses başarısız oldu.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "yeniden kodlanmadan kopyalandı; {t} anında başlar, başlangıcınızdan {d} sn önceki anahtar kare (tam kare için Hepsini yeniden kodla'yı seçin)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "yeniden kodlanmadan kopyalandı; başlangıcınız bir anahtar karede, bu yüzden kesim tam",
 "rotation set in the file, picture untouched": "döndürme dosyada ayarlandı, görüntüye dokunulmadı",
 "Write the shape like 3:2.": "Şekli 3:2 gibi yazın.",
 "Container": "Kapsayıcı",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file} dosyasındaki anahtar sütunlarını kontrol edin. Farklı sütun adları veya numaraları kullanın. Sütunlar: {cols}",
 "Crossfade curve": "Çapraz geçiş eğrisi",
 "Equal power": "Sabit güç",
-"Reduced the output level to prevent clipping.": "Kırpılmayı önlemek için çıkış seviyesi düşürüldü."
+"Reduced the output level to prevent clipping.": "Kırpılmayı önlemek için çıkış seviyesi düşürüldü.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Hızlı mod, görünmeseler bile dosyada fazladan kare bırakabilir. Hassas klipleri paylaşmadan önce yeniden kodlayın ve dışa aktarılan dosyayı kontrol edin."
 }

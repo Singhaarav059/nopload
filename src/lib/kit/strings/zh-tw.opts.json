@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "即時錄製（這裡不支援 WebCodecs）",
 "GIF failed.": "GIF 製作失敗。",
 "Sound failed.": "聲音處理失敗。",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "未重新編碼直接複製;從 {t} 開始,即起點前 {d} 秒的關鍵影格(選擇「全部重新編碼」可精確到影格)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "未重新編碼直接複製;起點正好在關鍵影格上,剪輯精確",
 "rotation set in the file, picture untouched": "已在檔案中設定旋轉，畫面未變動",
 "Write the shape like 3:2.": "比例請寫成 3:2 這樣的格式。",
 "Container": "容器格式",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "請檢查 {file} 中的鍵值欄。欄位名稱或欄號不得重複。欄位：{cols}",
 "Crossfade curve": "交叉淡化曲線",
 "Equal power": "等功率",
-"Reduced the output level to prevent clipping.": "已降低輸出電平以防止削波。"
+"Reduced the output level to prevent clipping.": "已降低輸出電平以防止削波。",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "快速模式可能會在檔案中保留額外的影格，即使播放時看不到。分享敏感片段前，請重新編碼並檢查匯出的檔案。"
 }

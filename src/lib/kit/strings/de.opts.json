@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "in Echtzeit aufgenommen (hier kein WebCodecs)",
 "GIF failed.": "GIF fehlgeschlagen.",
 "Sound failed.": "Ton fehlgeschlagen.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "ohne Neucodierung kopiert; beginnt bei {t}, dem Keyframe {d} s vor deinem Start (wähle „Alles neu codieren“ für das exakte Bild)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "ohne Neucodierung kopiert; dein Start liegt auf einem Keyframe, der Schnitt ist also exakt",
 "rotation set in the file, picture untouched": "Drehung in der Datei gesetzt, Bild unverändert",
 "Write the shape like 3:2.": "Schreib das Format wie 3:2.",
 "Container": "Container",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Prüfe die Schlüsselspalten in {file}. Verwende unterschiedliche Spaltennamen oder -nummern. Spalten: {cols}",
 "Crossfade curve": "Überblendkurve",
 "Equal power": "Konstante Leistung",
-"Reduced the output level to prevent clipping.": "Ausgangspegel reduziert, um Übersteuerung zu vermeiden."
+"Reduced the output level to prevent clipping.": "Ausgangspegel reduziert, um Übersteuerung zu vermeiden.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Der Schnellmodus kann zusätzliche Frames in der Datei belassen, auch wenn sie nicht sichtbar sind. Codiere sensible Clips neu und prüfe die exportierte Datei vor dem Teilen."
 }

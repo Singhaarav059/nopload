@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "записано в реално време (тук няма WebCodecs)",
 "GIF failed.": "GIF се провали.",
 "Sound failed.": "Звукът се провали.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "копирано без прекодиране; започва от {t}, ключовия кадър {d} s преди вашето начало (изберете Прекодирай всичко за точния кадър)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "копирано без прекодиране; началото ви е на ключов кадър, затова срезът е точен",
 "rotation set in the file, picture untouched": "завъртането е зададено във файла, картината е непроменена",
 "Write the shape like 3:2.": "Пишете формата като 3:2.",
 "Container": "Контейнер",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Проверете ключовите колони в {file}. Използвайте различни имена или номера на колони. Колони: {cols}",
 "Crossfade curve": "Крива на преливането",
 "Equal power": "Равна мощност",
-"Reduced the output level to prevent clipping.": "Изходното ниво е намалено, за да се избегне клипинг."
+"Reduced the output level to prevent clipping.": "Изходното ниво е намалено, за да се избегне клипинг.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Бързият режим може да остави допълнителни кадри във файла, дори да не се виждат. За чувствителни клипове кодирайте отново и проверете експортирания файл, преди да го споделите."
 }

@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "gravat en temps real (aquí no hi ha WebCodecs)",
 "GIF failed.": "El GIF ha fallat.",
 "Sound failed.": "El so ha fallat.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "copiat sense recodificar; comença a {t}, el fotograma clau {d} s abans del teu inici (tria Recodifica-ho tot per al fotograma exacte)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "copiat sense recodificar; el teu inici és en un fotograma clau, així que el tall és exacte",
 "rotation set in the file, picture untouched": "rotació definida al fitxer, imatge intacta",
 "Write the shape like 3:2.": "Escriu la forma com 3:2.",
 "Container": "Contenidor",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Revisa les columnes clau de {file}. Utilitza noms o números de columna diferents. Columnes: {cols}",
 "Crossfade curve": "Corba de fosa encadenada",
 "Equal power": "Potència constant",
-"Reduced the output level to prevent clipping.": "S’ha reduït el nivell de sortida per evitar la saturació."
+"Reduced the output level to prevent clipping.": "S’ha reduït el nivell de sortida per evitar la saturació.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "El mode ràpid pot deixar fotogrames addicionals al fitxer encara que no es vegin. Si el clip és delicat, torna'l a codificar i revisa el fitxer exportat abans de compartir-lo."
 }

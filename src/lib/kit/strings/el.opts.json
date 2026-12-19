@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "εγγράφηκε σε πραγματικό χρόνο (δεν υπάρχει WebCodecs εδώ)",
 "GIF failed.": "Το GIF απέτυχε.",
 "Sound failed.": "Ο ήχος απέτυχε.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "αντιγράφηκε χωρίς επανακωδικοποίηση· ξεκινά στο {t}, το καρέ-κλειδί {d} s πριν από την αρχή σας (επιλέξτε Επανακωδικοποίηση όλων για το ακριβές καρέ)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "αντιγράφηκε χωρίς επανακωδικοποίηση· η αρχή σας είναι σε καρέ-κλειδί, άρα η κοπή είναι ακριβής",
 "rotation set in the file, picture untouched": "περιστροφή ορισμένη στο αρχείο, εικόνα αναλλοίωτη",
 "Write the shape like 3:2.": "Γράψτε το σχήμα όπως 3:2.",
 "Container": "Κοντέινερ",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Ελέγξτε τις στήλες κλειδιού στο {file}. Χρησιμοποιήστε διαφορετικά ονόματα ή αριθμούς στηλών. Στήλες: {cols}",
 "Crossfade curve": "Καμπύλη σταδιακής μίξης",
 "Equal power": "Σταθερή ισχύς",
-"Reduced the output level to prevent clipping.": "Η στάθμη εξόδου μειώθηκε για να αποφευχθεί ο ψαλιδισμός."
+"Reduced the output level to prevent clipping.": "Η στάθμη εξόδου μειώθηκε για να αποφευχθεί ο ψαλιδισμός.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Η γρήγορη λειτουργία μπορεί να αφήσει επιπλέον καρέ στο αρχείο, ακόμη κι αν δεν φαίνονται. Για ευαίσθητα κλιπ, κωδικοποιήστε τα ξανά και ελέγξτε την εξαγωγή πριν την κοινοποίηση."
 }

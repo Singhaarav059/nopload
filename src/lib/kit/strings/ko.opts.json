@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "실시간으로 녹화됨 (여기서는 WebCodecs 없음)",
 "GIF failed.": "GIF 생성에 실패했습니다.",
 "Sound failed.": "소리 생성에 실패했습니다.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "다시 인코딩하지 않고 복사됨, 시작점보다 {d}초 앞의 키프레임({t})에서 시작합니다(정확한 프레임은 모두 다시 인코딩 선택)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "다시 인코딩하지 않고 복사됨, 시작점이 키프레임이라 컷이 정확합니다",
 "rotation set in the file, picture untouched": "회전은 파일에 설정되었고 영상은 그대로입니다",
 "Write the shape like 3:2.": "비율은 3:2처럼 쓰세요.",
 "Container": "컨테이너",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file}의 키 열을 확인하세요. 서로 다른 열 이름이나 번호를 사용하세요. 열: {cols}",
 "Crossfade curve": "크로스페이드 곡선",
 "Equal power": "등전력",
-"Reduced the output level to prevent clipping.": "클리핑을 방지하기 위해 출력 레벨을 낮췄습니다."
+"Reduced the output level to prevent clipping.": "클리핑을 방지하기 위해 출력 레벨을 낮췄습니다.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "빠른 모드에서는 화면에 보이지 않는 추가 프레임이 파일에 남을 수 있습니다. 민감한 클립은 다시 인코딩하고 내보낸 파일을 확인한 뒤 공유하세요."
 }

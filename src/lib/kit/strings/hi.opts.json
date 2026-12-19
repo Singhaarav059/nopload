@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "रीयल टाइम में रिकॉर्ड किया गया (यहाँ WebCodecs नहीं है)",
 "GIF failed.": "GIF विफल रहा।",
 "Sound failed.": "ध्वनि विफल रही।",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "दोबारा एन्कोड किए बिना कॉपी हुआ; यह {t} से शुरू होता है, आपकी शुरुआत से {d} सेकंड पहले का कीफ़्रेम (सटीक फ़्रेम के लिए सब दोबारा एन्कोड करें चुनें)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "दोबारा एन्कोड किए बिना कॉपी हुआ; आपकी शुरुआत कीफ़्रेम पर है, इसलिए कट सटीक है",
 "rotation set in the file, picture untouched": "घुमाव फ़ाइल में सेट है, चित्र अछूता",
 "Write the shape like 3:2.": "आकृति 3:2 की तरह लिखें।",
 "Container": "कंटेनर",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file} में कुंजी कॉलम जाँचें। अलग-अलग कॉलम नाम या नंबर इस्तेमाल करें। कॉलम: {cols}",
 "Crossfade curve": "क्रॉसफ़ेड वक्र",
 "Equal power": "समान शक्ति",
-"Reduced the output level to prevent clipping.": "क्लिपिंग रोकने के लिए आउटपुट स्तर घटाया गया।"
+"Reduced the output level to prevent clipping.": "क्लिपिंग रोकने के लिए आउटपुट स्तर घटाया गया।",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "तेज़ मोड फ़ाइल में अतिरिक्त फ़्रेम रख सकता है, भले ही वे दिखाई न दें। संवेदनशील क्लिप शेयर करने से पहले उसे दोबारा एन्कोड करें और एक्सपोर्ट की गई फ़ाइल जाँचें।"
 }

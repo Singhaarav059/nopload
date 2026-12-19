@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "dirakam dalam masa nyata (tiada WebCodecs di sini)",
 "GIF failed.": "GIF gagal.",
 "Sound failed.": "Bunyi gagal.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "disalin tanpa pengekodan semula; bermula pada {t}, bingkai kunci {d} s sebelum permulaan anda (pilih Kod semula semuanya untuk bingkai tepat)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "disalin tanpa pengekodan semula; permulaan anda berada pada bingkai kunci, jadi potongan tepat",
 "rotation set in the file, picture untouched": "putaran ditetapkan dalam fail, gambar tidak diusik",
 "Write the shape like 3:2.": "Tulis bentuk seperti 3:2.",
 "Container": "Bekas",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "Semak lajur kunci dalam {file}. Gunakan nama atau nombor lajur yang berbeza. Lajur: {cols}",
 "Crossfade curve": "Lengkung silang pudar",
 "Equal power": "Kuasa malar",
-"Reduced the output level to prevent clipping.": "Aras output dikurangkan untuk mengelakkan keratan audio."
+"Reduced the output level to prevent clipping.": "Aras output dikurangkan untuk mengelakkan keratan audio.",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Mod pantas boleh meninggalkan bingkai tambahan dalam fail walaupun tidak kelihatan. Untuk klip sensitif, kodkan semula dan semak fail eksport sebelum berkongsi."
 }

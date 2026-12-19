@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "রিয়েল টাইমে রেকর্ড করা (এখানে WebCodecs নেই)",
 "GIF failed.": "GIF ব্যর্থ হয়েছে।",
 "Sound failed.": "শব্দ ব্যর্থ হয়েছে।",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "আবার এনকোড না করে কপি হয়েছে; এটি {t} থেকে শুরু, আপনার শুরুর {d} সেকেন্ড আগের কিফ্রেম (সঠিক ফ্রেমের জন্য সব আবার এনকোড বেছে নিন)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "আবার এনকোড না করে কপি হয়েছে; আপনার শুরু কিফ্রেমে, তাই কাট সঠিক",
 "rotation set in the file, picture untouched": "ফাইলে ঘূর্ণন সেট করা, ছবি অপরিবর্তিত",
 "Write the shape like 3:2.": "আকৃতি লিখুন 3:2-এর মতো।",
 "Container": "কন্টেইনার",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "{file}-এ কী কলামগুলি পরীক্ষা করুন। আলাদা কলামের নাম বা নম্বর ব্যবহার করুন। কলাম: {cols}",
 "Crossfade curve": "ক্রসফেডের রেখা",
 "Equal power": "সমান শক্তি",
-"Reduced the output level to prevent clipping.": "ক্লিপিং এড়াতে আউটপুটের মাত্রা কমানো হয়েছে।"
+"Reduced the output level to prevent clipping.": "ক্লিপিং এড়াতে আউটপুটের মাত্রা কমানো হয়েছে।",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "দ্রুত মোডে দেখা না গেলেও ফাইলে অতিরিক্ত ফ্রেম থেকে যেতে পারে। সংবেদনশীল ক্লিপ শেয়ার করার আগে পুনরায় এনকোড করে রপ্তানি করা ফাইলটি যাচাই করুন।"
 }

@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "实时录制（此处不支持 WebCodecs）",
 "GIF failed.": "GIF 生成失败。",
 "Sound failed.": "声音处理失败。",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "未重新编码直接复制;从 {t} 开始,即起点前 {d} 秒的关键帧(选择“全部重新编码”可精确到帧)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "未重新编码直接复制;起点正好在关键帧上,剪切精确",
 "rotation set in the file, picture untouched": "已在文件中设置旋转，画面未改动",
 "Write the shape like 3:2.": "比例请写成 3:2 这样的格式。",
 "Container": "容器格式",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "请检查 {file} 中的键列。列名或列序号不得重复。列：{cols}",
 "Crossfade curve": "交叉淡化曲线",
 "Equal power": "等功率",
-"Reduced the output level to prevent clipping.": "已降低输出电平以防止削波。"
+"Reduced the output level to prevent clipping.": "已降低输出电平以防止削波。",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "快速模式可能会在文件中保留额外的帧，即使播放时看不到。分享敏感片段前，请重新编码并检查导出的文件。"
 }

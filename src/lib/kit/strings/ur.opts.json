@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "اصل وقت میں ریکارڈ کیا گیا (یہاں WebCodecs نہیں)",
 "GIF failed.": "GIF ناکام ہو گئی۔",
 "Sound failed.": "آواز ناکام ہو گئی۔",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "دوبارہ انکوڈ کیے بغیر کاپی ہوا؛ یہ {t} سے شروع ہوتا ہے، آپ کے آغاز سے {d} سیکنڈ پہلے کا کی فریم (درست فریم کے لیے سب کچھ دوبارہ انکوڈ کریں چنیں)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "دوبارہ انکوڈ کیے بغیر کاپی ہوا؛ آپ کا آغاز کی فریم پر ہے، اس لیے کٹ درست ہے",
 "rotation set in the file, picture untouched": "گھماؤ فائل میں سیٹ ہے، تصویر کو نہیں چھیڑا گیا",
 "Write the shape like 3:2.": "شکل 3:2 کی طرح لکھیں۔",
 "Container": "کنٹینر",
@@ -5784,5 +5782,6 @@
 "Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}": "فائل {file} میں کلیدی کالم چیک کریں۔ کالموں کے مختلف نام یا نمبر استعمال کریں۔ کالم: {cols}",
 "Crossfade curve": "کراس فیڈ کا منحنی خاکہ",
 "Equal power": "یکساں طاقت",
-"Reduced the output level to prevent clipping.": "کلپنگ سے بچنے کے لیے آؤٹ پٹ کی سطح کم کی گئی۔"
+"Reduced the output level to prevent clipping.": "کلپنگ سے بچنے کے لیے آؤٹ پٹ کی سطح کم کی گئی۔",
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "تیز موڈ فائل میں اضافی فریم رکھ سکتا ہے، چاہے وہ نظر نہ آئیں۔ حساس کلپس شیئر کرنے سے پہلے انہیں دوبارہ انکوڈ کریں اور برآمد شدہ فائل چیک کریں۔"
 }
