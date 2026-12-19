@@ -37,3 +37,26 @@ test("inventory keeps failed, unavailable, unclaimed and native evidence distinc
     assert.deepEqual(output.unknown, [{slug:"unlisted",context:"webkit/desktop",status:"not-catalogued"}]);
   } finally { rmSync(dir, {recursive:true,force:true}); }
 });
+
+test("focus receipts credit phone behavior and native exports without promoting route status", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kit-probe-"));
+  try {
+    const write = (name, data) => { const path = join(dir, name); writeFileSync(path, JSON.stringify(data)); return path; };
+    const timer = {slug:"countdown-timer",browser:"webkit",viewport:"phone",scope:"browser-ui-behavior",test:"Countdown pause, resume, expiry, reset and repeat",ok:true};
+    const picker = {slug:"image-color-picker",browser:"chromium",viewport:"phone",scope:"browser-ui-decoded-download",test:"Single pixel, edge average, alpha and exact touch CSS download",ok:true};
+    const plan = write("plan", [timer, picker]);
+    const proofs = write("proofs", [timer, picker, {...timer,browser:"chromium",ok:false}, {...timer,viewport:"desktop"}, {...timer,browser:"chromium",test:"unapproved"}, {...picker,browser:"webkit",ok:"true"}]);
+    const script = fileURLToPath(new URL("./kit-evidence-inventory.mjs", import.meta.url));
+    const output = JSON.parse(execFileSync(process.execPath, [script, "--sha", "a".repeat(40), "--run", "123", plan, proofs], {encoding:"utf8"}));
+    const [a,b] = output.rows;
+    assert.deepEqual(a.evidence["webkit/phone"].behaviorPasses, [timer.test]);
+    assert.deepEqual(a.evidence["chromium/phone"].behaviorPasses, []);
+    assert.deepEqual(a.evidence["webkit/desktop"].behaviorPasses, []);
+    assert.deepEqual(a.evidence["webkit/phone"].nativePasses, []);
+    assert.deepEqual(b.evidence["chromium/phone"].nativePasses, [picker.test]);
+    assert.deepEqual(b.evidence["webkit/phone"].nativePasses, []);
+    assert.equal(b.evidence["chromium/phone"].status, "unavailable");
+    assert.equal(output.gaps.find(x => x.slug === a.slug).allOptionsVerified, false);
+    assert.equal(output.gaps.find(x => x.slug === a.slug).lacksFocusedEvidence.includes("webkit/phone"), false);
+  } finally { rmSync(dir, {recursive:true,force:true}); }
+});

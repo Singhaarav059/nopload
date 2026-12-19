@@ -108,6 +108,8 @@ jobs:
         if: matrix.part == 'custom' && !cancelled()
         run: |
           result=0
+          rm -f tests/qa/.results/kit-probe-*.json
+          probe_receipt() { node tests/qa/kit-probe-receipt.mjs "$1" "${{ matrix.engine }}"; }
           node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-file-workflows.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/csv-stack-native-exports.mjs ${{ matrix.engine }} || result=1
@@ -129,8 +131,10 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/file-split-join-native-exports.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/images.mjs --browsers ${{ matrix.engine }} --only '^compress ' || result=1
-          BASE_URL=http://localhost:3202 node tests/qa/countdown-timer-options.mjs ${{ matrix.engine }} || result=1
-          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/image-color-picker-options.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/countdown-timer-options.mjs ${{ matrix.engine }} && probe_receipt countdown-timer || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/image-color-picker-options.mjs ${{ matrix.engine }} && probe_receipt image-color-picker || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/metronome-options.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/pdf-slideshow-options.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio.mjs --browsers ${{ matrix.engine }} --only '^joiner' || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 ENGINE=${{ matrix.engine }} PHONE=0 node tests/qa/audio-channel-peaks-mounted.mjs || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
@@ -227,7 +231,7 @@ jobs:
           plan=kit-evidence/kit-ui-chromium-custom/kit-option-plan.json
           if [[ ! -f "$plan" ]]; then plan=kit-evidence/kit-ui-webkit-custom/kit-option-plan.json; fi
           test -f "$plan"
-          mapfile -t reports < <(find kit-evidence -type f \( -name 'kit-coverage-*.json' -o -name 'kit-ui*-coverage.json' -o -name 'image-resize-fit.json' -o -name 'image-resizer-padding.json' \) | sort)
+          mapfile -t reports < <(find kit-evidence -type f \( -name 'kit-coverage-*.json' -o -name 'kit-ui*-coverage.json' -o -name 'image-resize-fit.json' -o -name 'image-resizer-padding.json' -o -name 'kit-probe-*.json' \) | sort)
           node tests/qa/kit-evidence-inventory.mjs --sha "$GITHUB_SHA" --run "$GITHUB_RUN_ID" "$plan" "${reports[@]}" > kit-evidence-inventory.json
           node <<'NODE'
           const { readFileSync, appendFileSync } = require("node:fs");

@@ -1,6 +1,7 @@
 // Read existing machine evidence; no build, browser, or inference from test names.
 // node tests/qa/kit-evidence-inventory.mjs --sha <40-hex> --run <id> kit-option-plan.json [evidence.json ...]
 import { readFileSync } from "node:fs";
+import { probeCases } from "./kit-probe-cases.mjs";
 const [shaFlag, sha, runFlag, run, planPath, ...paths] = process.argv.slice(2);
 if (shaFlag !== "--sha" || !/^[a-f0-9]{40}$/i.test(sha ?? "") || runFlag !== "--run" || !/^[0-9]+$/.test(run ?? "") || !planPath) {
   throw Error("Usage: kit-evidence-inventory.mjs --sha <40-hex> --run <id> kit-option-plan.json [evidence.json ...]");
@@ -10,7 +11,7 @@ const plan = read(planPath);
 const catalog = new Map(plan.map(row => [row.slug, row]));
 if (!catalog.size || catalog.size !== plan.length || catalog.has(undefined)) throw Error("Invalid catalog");
 const contexts = ["chromium/desktop", "chromium/phone", "webkit/desktop", "webkit/phone"];
-const reports = new Map(), raw = new Map(), native = new Map(), unknown = [];
+const reports = new Map(), raw = new Map(), native = new Map(), behavior = new Map(), unknown = [];
 const key = (context, slug) => context + '\0' + slug;
 const allowed = new Set(["default-workflow", "dedicated-round-trip", "dedicated-screen-only", "environment-limited", "desktop-round-trip-not-exercised-on-phone"]);
 for (const path of paths) {
@@ -19,6 +20,13 @@ for (const path of paths) {
   if (Array.isArray(report)) {
     for (const row of report) {
       const context = row.browser + "/" + row.viewport;
+      if (row.scope === "browser-ui-behavior") {
+        const expected = Object.hasOwn(probeCases, row.slug) && probeCases[row.slug];
+        if (expected?.scope !== row.scope || expected.test !== row.test || row.ok !== true ||
+            row.viewport !== "phone" || !contexts.includes(context) || !catalog.has(row.slug)) continue;
+        behavior.set(key(context, row.slug), [row.test]);
+        continue;
+      }
       if (row.scope !== "browser-ui-decoded-download" || !row.slug || !contexts.includes(context)) continue;
       if (!catalog.has(row.slug)) { unknown.push({ slug: row.slug, context, status: "not-catalogued" }); continue; }
       if (row.ok !== true || typeof row.test !== "string" || !row.test.trim()) continue;
@@ -63,7 +71,7 @@ const rows = plan.map(({ slug, family }) => ({
     counts[context][status] = (counts[context][status] ?? 0) + 1;
     // These are already-credited focused cases, not evidence of all options
     // and not necessarily native downloads. Keep them distinct from route status.
-    return [context, { status, focusedPasses: row?.focusedPasses ?? [], nativePasses: native.get(key(context, slug)) ?? [] }];
+    return [context, { status, focusedPasses: row?.focusedPasses ?? [], behaviorPasses: behavior.get(key(context, slug)) ?? [], nativePasses: native.get(key(context, slug)) ?? [] }];
   })),
 }));
 const priority = row => {
@@ -71,7 +79,7 @@ const priority = row => {
   const contextsWith = predicate => checks.filter(([, evidence]) => predicate(evidence)).map(([context]) => context);
   const problems = contextsWith(e => ["failed", "malformed-status"].includes(e.status));
   const unverified = contextsWith(e => !["default-workflow", "dedicated-round-trip"].includes(e.status));
-  const lacksFocusedEvidence = contextsWith(e => !e.focusedPasses.length && !e.nativePasses.length);
+  const lacksFocusedEvidence = contextsWith(e => !e.focusedPasses.length && !e.behaviorPasses.length && !e.nativePasses.length);
   return { slug: row.slug, family: row.family, problems, unverified, lacksFocusedEvidence, allOptionsVerified: false };
 };
 const gaps = rows.map(priority).sort((a, b) => b.problems.length - a.problems.length ||
