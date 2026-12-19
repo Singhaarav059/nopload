@@ -10,6 +10,8 @@ import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
 import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 import { editTimestamp } from "./lib/timestamps";
+import { parseSubs } from "./lib/subtitle-cues";
+export { parseSubs } from "./lib/subtitle-cues";
 
 const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv,.ts,.mts,.m2ts";
 const base = (n: string) => n.replace(/\.[^.]+$/, "");
@@ -585,18 +587,6 @@ function shift(a: Float32Array, b: Float32Array, w: number, h: number, r: number
   return [bx, by];
 }
 
-// SRT or VTT cues: start, end (seconds) and text.
-export function parseSubs(src: string) {
-  const t = (s: string) => { const m = s.trim().match(/(?:(\d+):)?(\d+):(\d+)[.,](\d+)/); return m ? +(m[1] ?? 0) * 3600 + +m[2] * 60 + +m[3] + +m[4].padEnd(3, "0").slice(0, 3) / 1000 : NaN; };
-  return src.replace(/\r/g, "").split(/\n{2,}/).map((blk) => {
-    const lines = blk.split("\n");
-    const i = lines.findIndex((l) => l.includes("-->"));
-    if (i < 0) return null;
-    const [a, b] = lines[i].split("-->").map(t);
-    const text = lines.slice(i + 1).join("\n").replace(/<[^>]+>/g, "").trim();
-    return Number.isFinite(a) && Number.isFinite(b) && b > a && text ? { a, b, text } : null;
-  }).filter((x): x is { a: number; b: number; text: string } => !!x);
-}
 function wrap(g: OffscreenCanvasRenderingContext2D, text: string, max: number, px: number) {
   g.font = `600 ${px}px system-ui, sans-serif`;
   const out: string[] = [];
