@@ -339,20 +339,53 @@ for (const engine of engines()) {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.54, box.y + box.height * 0.5, { steps: 6 });
     await page.mouse.up();
-    await s.getByLabel("Rotate right").click();
-    await page.waitForTimeout(300);
-    // In WebKit under heavy load, about one Save in 36 brought no result and no
-    // error (not reproducible on its own). A second press is what a person does;
-    // it's reported as a warning, not hidden.
-    await s.getByRole("button", { name: /Save photo/ }).click();
-    const download = s.getByRole("button", { name: /^Download/ }).first();
-    const again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
-    if (again) await s.getByRole("button", { name: /Save photo/ }).click();
-    const file = await dl(page, () => download.click(), dir);
-    const px = await pixelOf(page, file, 0.5, 0.5);
-    must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
-    const detail = `stroke kept through rotate (${px.rgb})`;
-    return again ? { ok: "warn", detail: `${detail}; the first Save brought no result, the second did` } : detail;
+    let phase = "Rotate right";
+    try {
+      await s.getByLabel("Rotate right").click();
+      await page.waitForTimeout(300);
+      // In WebKit under heavy load, about one Save in 36 brought no result and no
+      // error (not reproducible on its own). A second press is what a person does;
+      // it's reported as a warning, not hidden.
+      phase = "first Save";
+      await s.getByRole("button", { name: /Save photo/ }).click();
+      const download = s.getByRole("button", { name: /^Download/ }).first();
+      const again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
+      if (again) {
+        phase = "fallback Save";
+        await s.getByRole("button", { name: /Save photo/ }).click();
+      }
+      phase = "Download activation";
+      const file = await dl(page, async () => {
+        await download.click();
+        phase = "Download receipt";
+      }, dir);
+      phase = "exported PNG pixels";
+      const px = await pixelOf(page, file, 0.5, 0.5);
+      must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
+      const detail = `stroke kept through rotate (${px.rgb})`;
+      return again ? { ok: "warn", detail: `${detail}; the first Save brought no result, the second did` } : detail;
+    } catch (error) {
+      // Keep the original failure and collect UI state only when it occurs.
+      let timer;
+      const snapshot = await Promise.race([
+        page.evaluate(() => {
+          const tool = document.querySelector('[data-kit-tool="photo-editor"]');
+          const controls = [...(tool?.querySelectorAll("button") ?? [])];
+          return controls.filter(el => /^(Save photo|Saving|Download)/.test((el.getAttribute("aria-label") || el.textContent || "").trim())).slice(0, 8).map(el => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return {
+              label: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 70),
+              disabled: el.disabled, inViewport: r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0,
+              hit: !!hit && el.contains(hit),
+            };
+          });
+        }).catch(() => null),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000); }),
+      ]).finally(() => clearTimeout(timer));
+      console.error("PHOTO_EXPORT_FAILURE " + JSON.stringify({phase, snapshot, error: String(error).slice(0, 1200)}));
+      throw error;
+    }
   });
 
   await t("redact-image: black box is solid and permanent", async (page) => {
