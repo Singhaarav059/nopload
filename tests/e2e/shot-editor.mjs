@@ -51,7 +51,7 @@ async function exportAs(page, fmt = "PNG", width) {
   const dlg = page.getByRole("dialog", { name: "Export" });
   await dlg.getByRole("button", { name: fmt, exact: true }).click();
   if (width) {
-    await dlg.getByRole("button", { name: "Custom width" }).click();
+    await dlg.getByRole("button", { name: "Custom size", exact: true }).click();
     const target = dlg.getByRole("spinbutton", { name: "Width (px)" });
     await target.fill("0");
     if (!(await dlg.getByRole("button", { name: /^Save PNG/ }).isDisabled())) throw new Error("zero-width export was enabled");

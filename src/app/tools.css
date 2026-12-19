@@ -744,8 +744,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .shot-grab { display: none; }
 
 /* Export. */
-.shot-scrim { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(10 14 24 / .42); }
-.shot-dialog { display: grid; gap: 12px; width: min(400px, 100%); padding: 18px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--b-sh-3); }
+.shot-scrim { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgb(10 14 24 / .42); }
+.shot-dialog { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(400px, 100%); min-width: 0; padding: 18px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--b-sh-3); }
 .shot-dialog-top { display: flex; align-items: center; justify-content: space-between; } .shot-dialog-top h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .shot-fmts button { min-width: 60px; }
 .shot-resume { display: inline-flex; align-items: center; gap: 8px; }
