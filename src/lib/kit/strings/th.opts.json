@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "บันทึกแบบเรียลไทม์ (ที่นี่ไม่มี WebCodecs)",
 "GIF failed.": "GIF ล้มเหลว",
 "Sound failed.": "เสียงล้มเหลว",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "คัดลอกโดยไม่เข้ารหัสใหม่ เริ่มที่ {t} ซึ่งเป็นคีย์เฟรมก่อนจุดเริ่มของคุณ {d} วินาที (เลือกเข้ารหัสใหม่ทั้งหมดเพื่อเฟรมที่แม่นยำ)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "คัดลอกโดยไม่เข้ารหัสใหม่ จุดเริ่มของคุณอยู่บนคีย์เฟรม การตัดจึงแม่นยำ",
 "rotation set in the file, picture untouched": "ตั้งค่าการหมุนไว้ในไฟล์ ภาพไม่ถูกแตะต้อง",
 "Write the shape like 3:2.": "เขียนสัดส่วนแบบ 3:2",
 "Container": "คอนเทนเนอร์",

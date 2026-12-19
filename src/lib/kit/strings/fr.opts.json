@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "enregistré en temps réel (pas de WebCodecs ici)",
 "GIF failed.": "Le GIF a échoué.",
 "Sound failed.": "Le son a échoué.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "copié sans réencodage ; commence à {t}, l'image clé située {d} s avant votre début (choisissez Tout réencoder pour l'image exacte)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "copié sans réencodage ; votre début tombe sur une image clé, la coupe est donc exacte",
 "rotation set in the file, picture untouched": "rotation définie dans le fichier, image intacte",
 "Write the shape like 3:2.": "Écrivez le format comme 3:2.",
 "Container": "Conteneur",

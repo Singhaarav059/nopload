@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "நிகழ்நேரத்தில் பதிவு செய்யப்பட்டது (இங்கே WebCodecs இல்லை)",
 "GIF failed.": "GIF தோல்வியடைந்தது.",
 "Sound failed.": "ஒலி தோல்வியடைந்தது.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "மீண்டும் குறியாக்காமல் நகலெடுக்கப்பட்டது; இது {t} இல் தொடங்கும், உங்கள் தொடக்கத்துக்கு {d} வி முந்தைய கீஃப்ரேம் (துல்லியமான ஃபிரேமுக்கு அனைத்தையும் மீண்டும் குறியாக்கு தேர்ந்தெடுக்கவும்)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "மீண்டும் குறியாக்காமல் நகலெடுக்கப்பட்டது; உங்கள் தொடக்கம் கீஃப்ரேமில் உள்ளது, எனவே வெட்டு துல்லியம்",
 "rotation set in the file, picture untouched": "சுழற்சி கோப்பில் அமைக்கப்பட்டது, படம் தொடப்படவில்லை",
 "Write the shape like 3:2.": "வடிவத்தை 3:2 என எழுதவும்.",
 "Container": "கன்டெய்னர்",

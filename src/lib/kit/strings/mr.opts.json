@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "रिअल टाइममध्ये रेकॉर्ड केले (येथे WebCodecs नाही)",
 "GIF failed.": "GIF अयशस्वी झाले.",
 "Sound failed.": "ध्वनी अयशस्वी झाला.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "पुन्हा एन्कोड न करता कॉपी केले; ते {t} पासून सुरू होते, तुमच्या सुरुवातीच्या {d} से आधीचा कीफ्रेम (अचूक फ्रेमसाठी सर्व पुन्हा एन्कोड करा निवडा)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "पुन्हा एन्कोड न करता कॉपी केले; तुमची सुरुवात कीफ्रेमवर आहे, म्हणून कट अचूक आहे",
 "rotation set in the file, picture untouched": "फाइलमध्ये रोटेशन सेट केले, चित्र जसेच्या तसे",
 "Write the shape like 3:2.": "आकार 3:2 असा लिहा.",
 "Container": "कंटेनर",

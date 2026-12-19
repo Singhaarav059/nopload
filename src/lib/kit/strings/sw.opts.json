@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "imerekodiwa kwa wakati halisi (hakuna WebCodecs hapa)",
 "GIF failed.": "GIF imeshindwa.",
 "Sound failed.": "Sauti imeshindwa.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "imenakiliwa bila kusimba upya; huanza {t}, fremu kuu sekunde {d} kabla ya mwanzo wako (chagua Simba upya vyote kwa fremu kamili)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "imenakiliwa bila kusimba upya; mwanzo wako uko kwenye fremu kuu, kwa hiyo ukataji ni sahihi",
 "rotation set in the file, picture untouched": "mzunguko umewekwa kwenye faili, picha haijaguswa",
 "Write the shape like 3:2.": "Andika umbo kama 3:2.",
 "Container": "Kontena",

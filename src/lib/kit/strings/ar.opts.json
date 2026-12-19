@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "سُجّل في الزمن الحقيقي (لا يوجد WebCodecs هنا)",
 "GIF failed.": "فشل GIF.",
 "Sound failed.": "فشل الصوت.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "نُسخ دون إعادة ترميز؛ يبدأ عند {t}، الإطار الرئيسي قبل بدايتك بـ {d} ث (اختر إعادة ترميز الكل للإطار الدقيق)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "نُسخ دون إعادة ترميز؛ بدايتك على إطار رئيسي، فالقص دقيق",
 "rotation set in the file, picture untouched": "الدوران مضبوط في الملف، والصورة دون تغيير",
 "Write the shape like 3:2.": "اكتب الشكل مثل 3:2.",
 "Container": "الحاوية",

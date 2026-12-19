@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "in realtime opgenomen (hier geen WebCodecs)",
 "GIF failed.": "GIF mislukt.",
 "Sound failed.": "Geluid mislukt.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "gekopieerd zonder hercoderen; begint bij {t}, het keyframe {d} s vóór je start (kies Alles opnieuw coderen voor het exacte beeld)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "gekopieerd zonder hercoderen; je start ligt op een keyframe, dus de snede is exact",
 "rotation set in the file, picture untouched": "rotatie in het bestand ingesteld, beeld onaangeroerd",
 "Write the shape like 3:2.": "Schrijf de verhouding zoals 3:2.",
 "Container": "Container",

@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "inspelad i realtid (ingen WebCodecs här)",
 "GIF failed.": "GIF misslyckades.",
 "Sound failed.": "Ljudet misslyckades.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "kopierad utan omkodning; börjar vid {t}, nyckelbilden {d} s före din start (välj Koda om allt för exakt bild)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "kopierad utan omkodning; din start ligger på en nyckelbild, så snittet är exakt",
 "rotation set in the file, picture untouched": "rotation inställd i filen, bilden orörd",
 "Write the shape like 3:2.": "Skriv formen som 3:2.",
 "Container": "Behållare",

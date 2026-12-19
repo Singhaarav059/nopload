@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "direkam secara real time (tidak ada WebCodecs di sini)",
 "GIF failed.": "GIF gagal.",
 "Sound failed.": "Suara gagal.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "disalin tanpa enkode ulang; dimulai di {t}, keyframe {d} dtk sebelum awal Anda (pilih Enkode ulang semuanya untuk frame yang tepat)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "disalin tanpa enkode ulang; awal Anda berada di keyframe, jadi potongannya tepat",
 "rotation set in the file, picture untouched": "rotasi diatur di file, gambar tidak diubah",
 "Write the shape like 3:2.": "Tulis bentuk seperti 3:2.",
 "Container": "Container",

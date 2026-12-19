@@ -4011,8 +4011,6 @@
    "GIF failed.",
    "Sound failed.",
    "The end must come after the start.",
-   "copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)",
-   "copied without re-encoding; your start is on a keyframe, so the cut is exact",
    "rotation set in the file, picture untouched",
    "Write the shape like 3:2.",
    "Container",

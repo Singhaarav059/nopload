@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "リアルタイムで録画しました (ここではWebCodecsなし)",
 "GIF failed.": "GIFに失敗しました。",
 "Sound failed.": "音声に失敗しました。",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "再エンコードせずにコピー。開始位置の{d}秒前のキーフレーム({t})から始まります(正確なフレームにするには「すべて再エンコード」を選択)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "再エンコードせずにコピー。開始位置がキーフレーム上のため、カットは正確です",
 "rotation set in the file, picture untouched": "回転はファイルに設定し、映像はそのままです",
 "Write the shape like 3:2.": "比率は 3:2 のように書いてください。",
 "Container": "コンテナ",

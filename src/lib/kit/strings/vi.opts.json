@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "ghi theo thời gian thực (ở đây không có WebCodecs)",
 "GIF failed.": "Tạo GIF thất bại.",
 "Sound failed.": "Xử lý âm thanh thất bại.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "đã sao chép không mã hóa lại; bắt đầu tại {t}, khung hình chính trước điểm bắt đầu của bạn {d} giây (chọn Mã hóa lại toàn bộ để có khung hình chính xác)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "đã sao chép không mã hóa lại; điểm bắt đầu của bạn nằm trên khung hình chính nên đường cắt chính xác",
 "rotation set in the file, picture untouched": "đặt hướng xoay trong tệp, hình ảnh giữ nguyên",
 "Write the shape like 3:2.": "Viết tỷ lệ như 3:2.",
 "Container": "Định dạng chứa",

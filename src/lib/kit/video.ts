@@ -7,7 +7,7 @@
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
 import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
-import { bitrateFor, convert, convertToSize, encodableCodec, inspect, keyframeBefore, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
+import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 import { editTimestamp } from "./lib/timestamps";
 
@@ -658,11 +658,16 @@ export function upgradeVideo(tools: KitTool[]) {
       if (!(b > a)) return { error: km("The end must come after the start.") };
       if (noWebCodecs()) return old({ ...c, o: { ...c.o, fmt: c.o.fmt === "webm" ? "webm" : "mp4" } });
       const f = c.files[0], fmt = (c.o.fmt === "same" ? sameFormat(f) : String(c.o.fmt)) as VideoFormatId;
-      const exact = c.o.vmode === "exact", kf = exact ? null : await keyframeBefore(f, a);
+      const exact = c.o.vmode === "exact";
       const r = await convert(f, { format: fmt, start: a, end: b, mode: exact ? "exact" : "copy", ...(exact ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
-      // Be straight about where a lossless cut begins: it can only start on a keyframe.
-      const snap = kf !== null && a - kf >= 0.05 ? km("copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)", { t: fmtTime(kf), d: (a - kf).toFixed(1) }) : exact ? "" : km("copied without re-encoding; your start is on a keyframe, so the cut is exact");
-      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [fmtTime(b - a), bytes(r.blob.size), snap].filter(Boolean).join(" · ") };
+      // Read the exported duration, not the requested interval. A source
+      // keyframe lookup cannot establish the output's start or whether it copied.
+      let duration = "";
+      try {
+        const actual = (await probeVideo(r.blob)).duration;
+        if (Number.isFinite(actual) && actual > 0) duration = fmtTime(actual);
+      } catch { /* Keep the usable download and any converter warning. */ }
+      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [duration, bytes(r.blob.size), r.note].filter(Boolean).join(" · ") };
     };
   }
   const comp = find("video-compressor");

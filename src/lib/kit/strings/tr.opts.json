@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "gerçek zamanlı kaydedildi (burada WebCodecs yok)",
 "GIF failed.": "GIF başarısız oldu.",
 "Sound failed.": "Ses başarısız oldu.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "yeniden kodlanmadan kopyalandı; {t} anında başlar, başlangıcınızdan {d} sn önceki anahtar kare (tam kare için Hepsini yeniden kodla'yı seçin)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "yeniden kodlanmadan kopyalandı; başlangıcınız bir anahtar karede, bu yüzden kesim tam",
 "rotation set in the file, picture untouched": "döndürme dosyada ayarlandı, görüntüye dokunulmadı",
 "Write the shape like 3:2.": "Şekli 3:2 gibi yazın.",
 "Container": "Kapsayıcı",

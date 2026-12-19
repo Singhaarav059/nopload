@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "записано в реальном времени (здесь нет WebCodecs)",
 "GIF failed.": "Не удалось создать GIF.",
 "Sound failed.": "Не удалось обработать звук.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "скопировано без перекодирования; начинается с {t}, ключевого кадра за {d} с до вашего начала (выберите «Перекодировать всё» для точного кадра)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "скопировано без перекодирования; ваше начало приходится на ключевой кадр, поэтому разрез точный",
 "rotation set in the file, picture untouched": "поворот задан в файле, изображение не тронуто",
 "Write the shape like 3:2.": "Пишите пропорции так: 3:2.",
 "Container": "Контейнер",

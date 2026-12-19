@@ -5606,8 +5606,6 @@
 "recorded in real time (no WebCodecs here)": "در زمان واقعی ضبط شد (اینجا WebCodecs نیست)",
 "GIF failed.": "GIF ناموفق بود.",
 "Sound failed.": "صدا ناموفق بود.",
-"copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)": "بدون کدگذاری دوباره کپی شد؛ از {t} شروع می‌شود، کلیدفریمِ {d} ثانیه پیش از شروع شما (برای فریم دقیق «کدگذاری دوبارهٔ همه» را انتخاب کنید)",
-"copied without re-encoding; your start is on a keyframe, so the cut is exact": "بدون کدگذاری دوباره کپی شد؛ شروع شما روی یک کلیدفریم است، پس برش دقیق است",
 "rotation set in the file, picture untouched": "چرخش در فایل تنظیم شده، تصویر دست‌نخورده",
 "Write the shape like 3:2.": "شکل را مثل 3:2 بنویسید.",
 "Container": "کانتینر",
