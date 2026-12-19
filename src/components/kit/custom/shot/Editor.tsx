@@ -105,6 +105,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
   const [cropBox, setCropBoxS] = useState<Rect | null>(null);
   const cropRef = useRef<Rect | null>(null);
   const [sheet, setSheet] = useState(false);
+  const sheetToggle = useRef<HTMLButtonElement>(null);
   const [exporting, setExporting] = useState(false), [putting, setPutting] = useState(false);
   const [note, setNote] = useState("");
   const [phone, setPhone] = useState(false);
@@ -1320,7 +1321,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
           <span className="shot-tool-name">{allTools ? t("Fewer tools") : t("More tools")}</span>
         </button>
         </div>
-        <button type="button" className="shot-tool shot-phone shot-opts" aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
+        <button type="button" className="shot-tool shot-phone shot-opts" ref={sheetToggle} aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
       </nav>
 
       <main className="shot-pane" ref={pane} data-tool={tool} aria-label={t("Picture")}>
@@ -1362,7 +1363,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
       </main>
 
       <aside className="shot-side" ref={side} aria-label={t("Options")}>
-        <button type="button" className="shot-grab shot-phone" aria-label={t("Close options")} onClick={() => setSheet(false)} />
+        <button type="button" className="shot-grab shot-phone" aria-label={t("Close options")} onClick={() => { sheetToggle.current?.focus(); setSheet(false); }} />
         <Panel ed={ed} />
       </aside>
 
