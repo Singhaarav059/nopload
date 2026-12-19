@@ -197,22 +197,27 @@ function KitchenTimer() {
   const [left, setLeft] = useState<number | null>(null); // ms left while paused
   const [end, setEnd] = useState<number | null>(null); // performance.now() deadline while running
   const [done, setDone] = useState(false);
-  const tick = useNow(end !== null, 100);
+  const [tick, setTick] = useState(0);
   const from = left && left > 0 ? left : total;
   const remaining = end !== null ? Math.min(from, end - tick) : left ?? total;
   useEffect(() => {
     if (end === null) return;
-    const h0 = setInterval(() => {
-      if (tnow() < end) return;
+    const timer = setInterval(() => {
+      const now = tnow();
+      if (now < end) { setTick(now); return; }
+      // Update expiry and the display in one callback so repeat never renders
+      // the old deadline with a newer display clock.
+      clearInterval(timer);
+      setTick(now);
+      if (repeat && total) { setEnd(now + total); setLeft(null); } else { setEnd(null); setLeft(0); setDone(true); }
       beep(4); notify(label || t("Timer"), t("Time's up."));
-      if (repeat && total) { setEnd(tnow() + total); setLeft(null); } else { setEnd(null); setLeft(0); setDone(true); }
     }, 100);
-    return () => clearInterval(h0);
+    return () => clearInterval(timer);
   }, [end, repeat, total, label, t]);
   // Show a partial remaining second until it has actually elapsed.
   const time = clock(Math.ceil(Math.max(0, remaining) / 1000) * 1000, false);
   useEffect(() => { setTitle(done ? `⏰ ${t("Time's up")}` : end !== null ? t("{time} · Timer", { time }) : t("Timer")); });
-  const start = () => { if (!total && left === null) return; setDone(false); audio(); setEnd(tnow() + from); };
+  const start = () => { if (!total && left === null) return; setDone(false); audio(); const now = tnow(); setTick(now); setEnd(now + from); };
   const pause = () => { if (end === null) return; setLeft(end - tnow()); setEnd(null); };
   const reset = () => { setEnd(null); setLeft(null); setDone(false); };
   const preset = (min: number) => { reset(); setH(Math.floor(min / 60)); setM(min % 60); setS(0); };

@@ -50,6 +50,13 @@ for (const engine of process.argv.slice(2)) {
     const repeat = real.getByRole('checkbox',{name:'Start again when it ends'});
     await repeat.check();
     assert.equal(await repeat.isChecked(),true);
+    await real.evaluate(() => {
+      const face = [...document.querySelectorAll('[aria-live=off]')].find(el => /^\d\d:\d\d$/.test(el.textContent));
+      if (!face) throw Error('Timer face not mounted');
+      window.repeatFaces = [face.textContent];
+      new MutationObserver(() => window.repeatFaces.push(face.textContent))
+        .observe(face,{characterData:true,childList:true,subtree:true});
+    });
     await real.getByRole('button',{name:'Start',exact:true}).tap();
     const running = real.getByRole('button',{name:'Pause',exact:true});
     await running.waitFor();
@@ -59,6 +66,8 @@ for (const engine of process.argv.slice(2)) {
     assert.equal(await running.isVisible(),true,'the repeat must stay running');
     assert.equal(await real.title(),'00:04 · Timer','the title must restart with the face');
     await realFace.filter({hasText:/^00:0[123]$/}).waitFor({timeout:8000});
+    const faces = await real.evaluate(() => window.repeatFaces);
+    assert.equal(faces.includes('00:00'),false,`repeat must transition directly to the new cycle: ${faces.join(' → ')}`);
     console.log(engine,{early,paused,repeat:'native countdown → reset → countdown'});
     await cx.close();
   } finally { await browser.close(); }
