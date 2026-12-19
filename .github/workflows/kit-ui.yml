@@ -101,7 +101,7 @@ jobs:
         run: |
           result=0
           node tests/qa/site.mjs --browsers ${{ matrix.engine }} --only '^contact page' || result=1
-          node --test tests/qa/kit-evidence-inventory.test.mjs tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
+          node --test tests/qa/folder-path-depth.test.mjs tests/qa/kit-evidence-inventory.test.mjs tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
           node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
           exit "$result"
       - name: Save focused option evidence

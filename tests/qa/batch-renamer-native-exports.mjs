@@ -7,9 +7,10 @@ import {readFile} from 'node:fs/promises';
 const pw=createRequire(import.meta.url)('playwright-core');
 const shared=[['draft 10.txt','Tenth Ω record'],['draft 2.Txt','Second 東京 record']];
 const cases=[
+ {id:'step-sorted-payloads',options:{pattern:'{n}-{name}',start:'10',step:'2',pad:'3',sort:'name',case:'keep'},files:[...shared,['draft 1.txt','First π record']],expected:[['010-draft 1.txt','First π record'],['012-draft 2.txt',shared[1][1]],['014-draft 10.txt',shared[0][1]]]},
  {id:'given',options:{pattern:'{n}-{name}.{ext}',start:'7',pad:'2',sort:'given',case:'keep'},files:shared,expected:[['07-draft 10.txt',shared[0][1]],['08-draft 2.Txt',shared[1][1]]]},
  {id:'numeric-sort-replace',options:{pattern:'{n}-{name}',start:'4',pad:'3',sort:'name',case:'lower',find:'draft',rep:'Release'},files:shared,expected:[['004-release 2.txt',shared[1][1]],['005-release 10.txt',shared[0][1]]]},
- {id:'unique-names',options:{pattern:'intake',start:'1',pad:'3',sort:'given',case:'keep'},files:shared,expected:[['intake.txt',shared[0][1]],['intake-2.txt',shared[1][1]]]},
+ {id:'unique-names',options:{pattern:'intake',start:'1',step:'2',pad:'3',sort:'given',case:'keep'},files:shared,expected:[['intake.txt',shared[0][1]],['intake-2.txt',shared[1][1]]]},
  {id:'literal-source-tokens',options:{pattern:'{name} [copy {n}].{ext}',start:'1',pad:'2',sort:'given',case:'keep'},files:[['Template {n} $&.TXT','Template source one'],['Notes {date}.md','Template source two']],expected:[['Template {n} $& [copy 01].TXT','Template source one'],['Notes {date} [copy 02].md','Template source two']]}
 ];
 const zipRows=path=>JSON.parse(execFileSync('python3',['-c','import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps([[i.filename,z.read(i).decode("utf8")] for i in z.infolist()]))',path],{encoding:'utf8'}));
