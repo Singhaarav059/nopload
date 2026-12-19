@@ -19,7 +19,7 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
   const [fmt, setFmt] = useState<Fmt>("png");
   const [q, setQ] = useState(90);
   const [scale, setScale] = useState<number | "custom">(100);
-  const [customWidth, setCustomWidth] = useState("");
+  const [custom, setCustom] = useState<{ axis: "width" | "height"; value: string } | null>(null);
   const [file, setFile] = useState(() => name.replace(/\.[^.]+$/, "") + "-edited");
   const [made, setMade] = useState<{ doc: Doc; key: string; blob?: Blob; failed?: true } | null>(null);
   const [msg, setMsg] = useState("");
@@ -32,9 +32,11 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
   const padding = doc.frame.on ? 2 * Math.round(doc.frame.pad) : 0;
   const sourceWidth = Math.max(1, Math.round(doc.crop?.w ?? doc.w)) + padding;
   const sourceHeight = Math.max(1, Math.round(doc.crop?.h ?? doc.h)) + padding;
-  const w = scale === "custom" ? Number(customWidth) : Math.max(1, Math.round(sourceWidth * scale / 100));
-  const h = Math.max(1, Math.round(scale === "custom" ? sourceHeight * w / sourceWidth : sourceHeight * scale / 100));
-  const valid = Number.isSafeInteger(w) && w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA;
+  const size = Number(custom?.value);
+  const widthDriven = custom?.axis !== "height";
+  const w = scale === "custom" ? (widthDriven ? size : Math.max(1, Math.round(sourceWidth * size / sourceHeight))) : Math.max(1, Math.round(sourceWidth * scale / 100));
+  const h = scale === "custom" ? (widthDriven ? Math.max(1, Math.round(sourceHeight * size / sourceWidth)) : size) : Math.max(1, Math.round(sourceHeight * scale / 100));
+  const valid = Number.isSafeInteger(w) && Number.isSafeInteger(h) && w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA;
   const key = `${fmt}|${q}|${w}|${h}`;
   const current = made?.doc === doc && made.key === key ? made : null;
 
@@ -81,12 +83,16 @@ export function ExportPop({ doc, name, close }: { doc: Doc; name: string; close:
         )}
         <div className="shot-seg" role="group" aria-label={t("Size")}>
           {[50, 100, 200].map((s) => <button key={s} type="button" aria-pressed={scale === s} onClick={() => setScale(s)}>{s === 100 ? t("Actual size") : `${s / 100}×`}</button>)}
-          <button type="button" aria-pressed={scale === "custom"} onClick={() => { if (!customWidth) setCustomWidth(String(Math.round(sourceWidth))); setScale("custom"); }}>{t("Custom width")}</button>
+          <button type="button" aria-pressed={scale === "custom"} onClick={() => { setCustom((c) => c ?? { axis: "width", value: String(sourceWidth) }); setScale("custom"); }}>{t("Custom size")}</button>
         </div>
-        {scale === "custom" && <label className="shot-row"><span className="shot-lab">{t("Width (px)")}</span><input className="shot-in tabular" type="number" min={1} max={MAX_SIDE} step={1} inputMode="numeric" value={customWidth} onChange={(e) => setCustomWidth(e.target.value)} /></label>}
+        {scale === "custom" && (["width", "height"] as const).map((axis) => (
+          <label className="shot-row" key={axis}><span className="shot-lab">{axis === "width" ? t("Width (px)") : t("Height (px)")}</span>
+            <input className="shot-in tabular" type="number" min={1} max={MAX_SIDE} step={1} inputMode="numeric" value={custom?.axis === axis ? custom.value : size > 0 ? axis === "width" ? w : h : ""} onChange={(e) => setCustom({ axis, value: e.target.value })} />
+          </label>
+        ))}
         <label className="shot-row"><span className="shot-lab">{t("Name")}</span><input className="shot-in" value={file} onChange={(e) => setFile(e.target.value)} aria-label={t("File name")} /></label>
         <p className="shot-meta tabular" data-size aria-live="polite">
-          {!valid ? t("Choose a smaller whole-number width above zero.") : current?.failed ? t("Could not create this export. Try a smaller size or a different format.") : <>{w} × {h} · {current?.blob ? kb(current.blob.size) : t("Working out the size…")}</>}
+          {!valid ? t("Choose smaller whole-number dimensions above zero.") : current?.failed ? t("Could not create this export. Try a smaller size or a different format.") : <>{w} × {h} · {current?.blob ? kb(current.blob.size) : t("Working out the size…")}</>}
         </p>
         <div className="shot-acts">
           <button type="button" className="shot-pill shot-primary" disabled={!valid || !current?.blob} onClick={saveIt}><Download size={16} />{t("Save {fmt}", { fmt: fmt === "jpeg" ? "JPG" : fmt.toUpperCase() })}</button>
