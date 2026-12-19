@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FolderOpen, Loader2 } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { bytes, fmt } from "@/lib/kit/types";
+import { maxFolderPathDepth } from "@/lib/kit/lib/folder-path-depth";
 import { Result } from "../KitWorkspace";
 import { useKitT, type KitT } from "../words";
 
@@ -98,7 +99,7 @@ function report(t: KitT, root: string, entries: Entry[], dirs: Set<string>, base
 
   const sorted = [...entries].sort((a, b) => b.size - a.size);
   const dated = entries.filter((e) => e.modified).sort((a, b) => a.modified - b.modified);
-  const depth = entries.reduce((max, e) => Math.max(max, e.path.split("/").length - 1), 0);
+  const depth = maxFolderPathDepth(entries);
   const hidden = entries.filter((e) => e.path.split("/").some((p, i) => i >= base && p.startsWith("."))).length;
 
   const csv = ["path,bytes,modified", ...entries.map((e) => `"${e.path.replace(/"/g, '""')}",${e.size},${date(e.modified)}`)].join("\n");
