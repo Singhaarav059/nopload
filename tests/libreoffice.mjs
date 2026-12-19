@@ -50,19 +50,6 @@ await test("OpenDocument text converts the same way", async () => {
   eq(fromOdt[0].text.includes("Quarterly Review"), true, "content");
 });
 
-await test("Excel: every sheet, numbers as formatted", async () => {
-  const wb = new ExcelJS.Workbook();
-  const a = wb.addWorksheet("Revenue");
-  a.addRows([["Region", "Q1", "Q2"], ["North", 1200, 1350], ["West", 2040, 2210]]);
-  a.getColumn(2).numFmt = "#,##0";
-  a.getColumn(3).numFmt = "#,##0";
-  wb.addWorksheet("Notes").addRow(["Second sheet note"]);
-  const pdf = await pages(await convert(new Uint8Array(await wb.xlsx.writeBuffer())));
-  const all = pdf.map((p) => p.text).join(" | ");
-  eq(/North 1,200 1,350/.test(all), true, `formatted numbers (got "${all.slice(0, 80)}")`);
-  eq(all.includes("Second sheet note"), true, "second sheet");
-});
-
 await test("PowerPoint: one landscape page per slide", async () => {
   const deck = new PptxGenJS();
   deck.addSlide().addText("Launch plan", { x: 1, y: 1, w: 8, h: 1, fontSize: 36 });
@@ -78,6 +65,21 @@ await test("PowerPoint: one landscape page per slide", async () => {
 // a LibreOffice that stops responding is stopped and started afresh, and the
 // conversion tried again once; a second stall fails the test.
 let worker = await createWorkerConverter({ wasmPath });
+// Match the browser path: LibreOffice receives a named XLSX, not an anonymous ZIP.
+await test("Excel: every sheet, numbers as formatted", async () => {
+  const wb = new ExcelJS.Workbook();
+  const a = wb.addWorksheet("Revenue");
+  a.addRows([["Region", "Q1", "Q2"], ["North", 1200, 1350], ["West", 2040, 2210]]);
+  a.getColumn(2).numFmt = "#,##0";
+  a.getColumn(3).numFmt = "#,##0";
+  wb.addWorksheet("Notes").addRow(["Second sheet note"]);
+  const bytes = new Uint8Array(await wb.xlsx.writeBuffer());
+  const pdf = await pages((await worker.convert(bytes, { outputFormat: "pdf" }, "formatted-workbook.xlsx")).data);
+  const all = pdf.map((p) => p.text).join(" | ");
+  eq(/North 1,200 1,350/.test(all), true, `formatted numbers (got "${all.slice(0, 80)}")`);
+  eq(all.includes("Second sheet note"), true, "second sheet");
+});
+
 const STALL_MS = 120_000;
 const lo = {
   async convert(bytes, options, file) {
