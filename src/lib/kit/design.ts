@@ -1,5 +1,5 @@
 import { type KitTool, type Out, type Opt, xmlProblem, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, pic, bytes, lines, own } from "./types";
-import { type RGB, parseColor, formats, hex, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
+import { type RGB, parseColor, formats, hex, flatten, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
 import { km } from "./msg";
 
 const d = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "design", input: "none", ...x });
@@ -235,13 +235,15 @@ export const DESIGN_TOOLS: KitTool[] = [
     { ...tog("showPass", "Also mark lines that pass", false), group: "Screenshot audit" },
   ], run: async ({ o, progress, signal }) => {
     if (String(o.shot ?? "")) return screenshotAudit(String(o.shot), +o.large || 36, !!o.showPass, progress, signal);
-    const fg = parseColor(String(o.fg)), bg = parseColor(String(o.bg));
-    if (!fg || !bg) return { error: km("Enter two colours.") };
+    const fg = parseColor(String(o.fg)), inputBg = parseColor(String(o.bg));
+    if (!fg || !inputBg) return { error: km("Enter two colours.") };
+    // Use a named opaque backdrop so the numbers, preview and copied CSS agree in every theme.
+    const bg = inputBg.a < 1 ? C(hex(flatten(inputBg, C("#fff")))) : inputBg;
     const r = wcag(fg, bg), lc = apca(fg, bg), ok = (x: boolean) => (x ? km("Pass ✓") : km("Fail ✗"));
     const fix = r < +o.target ? fixContrast(fg, bg, +o.target) : null;
     const prev = (f: string) => `<div style="padding:26px 30px;border-radius:20px;background:${hex(bg)};color:${f};max-width:420px"><div style="font:700 28px/1.2 system-ui">Large heading text</div><p style="font:16px/1.5 system-ui;margin:8px 0 0">Body text at 16px. The quick brown fox jumps over the lazy dog.</p><p style="font:12px/1.5 system-ui;margin:6px 0 0;opacity:1">Small print at 12px.</p></div>`;
     return { parts: [
-      { stats: [[km("Ratio"), `${fmt(r, 2)}:1`], [km("AA normal"), ok(r >= 4.5)], [km("AA large"), ok(r >= 3)], [km("AAA normal"), ok(r >= 7)], [km("AAA large"), ok(r >= 4.5)], [km("UI parts (1.4.11)"), ok(r >= 3)], ["APCA Lc", fmt(lc, 1)], [km("APCA body text"), Math.abs(lc) >= 75 ? km("Good ✓") : Math.abs(lc) >= 60 ? km("Fluent text only") : Math.abs(lc) >= 45 ? km("Large text only") : km("Too low ✗")]] },
+      { stats: [[km("Ratio"), `${fmt(r, 2)}:1`], ...(inputBg.a < 1 ? [[km("On white"), hex(bg)] as [string, string]] : []), [km("AA normal"), ok(r >= 4.5)], [km("AA large"), ok(r >= 3)], [km("AAA normal"), ok(r >= 7)], [km("AAA large"), ok(r >= 4.5)], [km("UI parts (1.4.11)"), ok(r >= 3)], ["APCA Lc", fmt(lc, 1)], [km("APCA body text"), Math.abs(lc) >= 75 ? km("Good ✓") : Math.abs(lc) >= 60 ? km("Fluent text only") : Math.abs(lc) >= 45 ? km("Large text only") : km("Too low ✗")]] },
       { css: `color: ${hex(fg)};\nbackground: ${hex(bg)};${fix ? `\n\n/* Passing alternative (${fmt(wcag(fix, bg), 2)}:1) */\ncolor: ${hex(fix)};` : ""}`, preview: "display:grid;gap:14px", inner: prev(hex(fg)) + (fix ? `<div style="font:600 12px system-ui;text-align:center;color:var(--muted)">${km("Closest passing colour: {colour}", { colour: hex(fix) })}</div>` + prev(hex(fix)) : "") },
     ] };
   } }),
@@ -466,10 +468,20 @@ export const DESIGN_TOOLS: KitTool[] = [
     return { parts: [{ svg, name: "squircle.svg" }, { text: `/* As a CSS mask */\nmask: url("data:image/svg+xml,${encodeURIComponent(svg.replace(`fill="${o.c}"`, 'fill="black"'))}") center / contain no-repeat;` }] };
   } }),
   d({ slug: "aspect-ratio-calculator", name: "Aspect Ratio Calculator", desc: "Simplify a ratio, fill in a missing side, copy aspect-ratio CSS", opts: [nm("w", "Width", 1920, 1), nm("h", "Height", 1080, 1), nm("nw", "New width", 1280, 0), nm("nh", "…or new height", 0, 0)], run: ({ o }) => {
-    const w = +o.w, h = +o.h, g = (a: number, b: number): number => (b ? g(b, a % b) : a), k = g(Math.round(w), Math.round(h)) || 1;
+    const w = +o.w, h = +o.h;
+    if (![w, h].every(x => Number.isFinite(x) && x >= 1 && x <= Number.MAX_SAFE_INTEGER)) {
+      return { error: km("Enter width and height in pixels, like 1920 × 1080.") };
+    }
+    // Work on the decimal digits, not floating-point remainders or rounded sides.
+    const [wi, wf = ""] = String(w).split("."), [hi, hf = ""] = String(h).split(".");
+    const digits = Math.max(wf.length, hf.length);
+    const width = BigInt(wi + wf.padEnd(digits, "0")), height = BigInt(hi + hf.padEnd(digits, "0"));
+    let a = width, b = height;
+    while (b) [a, b] = [b, a % b];
+    const rw = width / a, rh = height / a;
     const known: Record<string, string> = { "16:9": km("HD video, YouTube"), "4:3": km("Classic screens, iPad"), "1:1": km("Square posts"), "9:16": km("Stories, Reels, Shorts"), "3:2": km("35 mm photos"), "4:5": km("Instagram portrait"), "21:9": km("Ultrawide"), "2:3": "Pinterest", "5:4": km("Large format print") };
-    const ratio = `${Math.round(w) / k}:${Math.round(h) / k}`;
-    return { parts: [{ stats: [[km("Ratio"), ratio], [km("Decimal"), fmt(w / h, 4)], [km("Known as"), known[ratio] ?? "—"], [+o.nh ? km("Width at that height") : km("Height at that width"), +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${Math.round(w) / k} / ${Math.round(h) / k};`, preview: `width:${w >= h ? 300 : Math.round((300 * w) / h)}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
+    const ratio = `${rw}:${rh}`;
+    return { parts: [{ stats: [[km("Ratio"), ratio], [km("Decimal"), fmt(w / h, 4)], [km("Known as"), known[ratio] ?? "—"], [+o.nh ? km("Width at that height") : km("Height at that width"), +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${rw} / ${rh};`, preview: `width:${w >= h ? 300 : Math.max(1, Math.round((300 * w) / h))}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
   } }),
   d({ slug: "svg-optimizer", name: "SVG Optimizer", desc: "Strip editor junk, shorten numbers and colours, drop fixed sizes; see the bytes saved", featured: true, input: "text", inputLabel: "SVG code", sample: SVG_SAMPLE, opts: [nm("prec", "Decimals", 2, 0, 6), tog("shortHex", "Shorten colours (#ffffff → #fff)", true), tog("noSize", "Remove width and height (keep viewBox) so it scales"), tog("keepTitle", "Keep <title> (read by screen readers)"), tog("keepIds", "Keep every id (if CSS or scripts use them)"), tog("pretty", "Indent the result (readable, slightly bigger)")], run: ({ text, o }) => {
     if (!/<svg[\s>]/i.test(text)) return { error: km("Paste SVG code (it starts with <svg …>).") };

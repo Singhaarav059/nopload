@@ -140,6 +140,8 @@ jobs:
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/shot-editor-export-dimensions.mjs ${{ matrix.engine }} || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/css-playground-output.mjs ${{ matrix.engine }} && probe_receipt css-playground || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/gradient-stop-units.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/aspect-ratio-outputs.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/contrast-checker-ratios.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio.mjs --browsers ${{ matrix.engine }} --only '^joiner' || result=1
           env -u HTTPS_PROXY BASE_URL=http://localhost:3202 ENGINE=${{ matrix.engine }} PHONE=0 node tests/qa/audio-channel-peaks-mounted.mjs || result=1
           node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
