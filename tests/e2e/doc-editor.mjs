@@ -43,7 +43,7 @@ async function save(page, fmt) {
   return Buffer.concat(chunks);
 }
 
-await suite(async ({ browser, test }) => {
+await suite(async ({ browser, test, name }) => {
   await test("Page setup is visible without opening toolbar overflow at phone and desktop widths", async () => {
     for (const width of [360, 900]) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 } });
@@ -116,6 +116,62 @@ await suite(async ({ browser, test }) => {
       await expect("<p>First</p><ul><li>SecondX</li></ul>", "typing before Enter is its own step");
       return "lists in place; undo, redo and the toolbar's Undo step one change at a time";
     } finally { await page.close(); }
+  });
+
+  await test("at 320px the editor fits and the Save button exports the typed document", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: name !== "firefox", acceptDownloads: true });
+    const page = await ctx.newPage();
+    try {
+      await open(page, "/en/document-editor");
+      const body = page.getByRole("textbox", { name: "Document text" });
+      await body.focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Narrow mobile document 320");
+      const row = page.locator(".ed-bar-row");
+      const numbering = row.getByRole("button", { name: "Numbering", exact: true });
+      const toolbar = () => numbering.evaluate((el) => {
+        const row = el.closest(".ed-bar-row");
+        const button = el.getBoundingClientRect(), view = row.getBoundingClientRect();
+        return { hidden: button.right > view.right, visible: button.left >= view.left - 1 && button.right <= view.right + 1, scrolled: row.scrollLeft > 0, fits: document.documentElement.scrollWidth <= innerWidth + 1 };
+      });
+      if (!(await toolbar()).hidden) throw new Error("the numbering control did not overflow the toolbar");
+      await row.locator("button:enabled,select:enabled").first().focus();
+      const focused = () => numbering.evaluate((el) => el === document.activeElement);
+      for (let i = 0; i < 32 && !(await focused()); i++) await page.keyboard.press("Tab");
+      if (!(await focused())) throw new Error("Tab did not reach Numbering");
+      const afterTab = await toolbar();
+      if (!afterTab.visible || !afterTab.scrolled || !afterTab.fits) throw new Error("keyboard focus did not reveal Numbering without overflowing the page");
+      await page.keyboard.press("Enter");
+      await body.locator("ol li").getByText("Narrow mobile document 320", { exact: true }).waitFor();
+      const bounds = await page.evaluate(() => {
+        const ed = document.querySelector(".ed.doc").getBoundingClientRect();
+        const save = document.querySelector(".ed-head button.btn-primary").getBoundingClientRect();
+        return { left: ed.left, right: ed.right, saveLeft: save.left, saveRight: save.right, width: document.documentElement.clientWidth };
+      });
+      // The page may hide overflow; a scrollWidth check alone missed a
+      // clipped 872px editor with the save button outside a 320px viewport.
+      if (bounds.left < -1 || bounds.right > bounds.width + 1 || bounds.saveLeft < -1 || bounds.saveRight > bounds.width + 1) {
+        throw new Error("mobile editor or Save extends beyond the viewport: " + JSON.stringify(bounds));
+      }
+      const zip = await JSZip.loadAsync(await save(page, "docx"));
+      const content = await zip.file("word/document.xml").async("string");
+      if (!/<w:numPr[ >]/.test(content) || !content.includes("Narrow mobile document 320")) throw new Error("the downloaded Word document lost the numbered paragraph");
+      // The bulk controls sit below the file, inside the sheet's scroll area,
+      // not over its single-file download button. Use those controls normally too.
+      const saved = page.locator(".ed-out");
+      const rowSelect = saved.getByRole("checkbox", { name: "Select Document.docx", exact: true });
+      const packButton = saved.locator("[data-gallery-zip]");
+      await rowSelect.tap();
+      if (!(await packButton.isDisabled())) throw new Error("touch did not clear the only selected file");
+      await rowSelect.tap();
+      const [pack] = await Promise.all([page.waitForEvent("download"), packButton.tap()]);
+      const parts = [];
+      for await (const part of await pack.createReadStream()) parts.push(part);
+      const bundle = await JSZip.loadAsync(Buffer.concat(parts));
+      const bundled = await JSZip.loadAsync(await bundle.file("Document.docx").async("uint8array"));
+      if ((await bundled.file("word/document.xml").async("string")) !== content) throw new Error("the ZIP download changed the Word document");
+      return "Tab reveals the overflow tool; downloaded Word retains numbering and text; ZIP contains the same document";
+    } finally { await ctx.close(); }
   });
 
   await test("on a phone the page reflows to the screen", async () => {

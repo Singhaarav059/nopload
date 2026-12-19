@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root, fixtures } from "../kit.mjs";
+import { cropMixedFixture, cropSecondFixture, resizeNavigationFixture } from "../../lib/pdf-option-fixtures.mjs";
 
 // The workspace helpers one spec gets. `fx` resolves a fixture name: the
 // checked-in ones in tests/fixtures, or the ones makeFixtures() writes.
@@ -234,6 +235,28 @@ export async function makeFixtures(browser, dir) {
   cp.drawText("Receipt 7731", { x: 60, y: 780, size: 22, font: await colour.embedFont(StandardFonts.Helvetica), color: rgb(0.8, 0.1, 0.1) });
   cp.drawImage(await colour.embedJpg(readFileSync(join(dir, "photo.jpg"))), { x: 60, y: 200, width: 400, height: 533 });
   writeFileSync(join(dir, "photo-page.pdf"), await colour.save());
+
+  // Unique text is the oracle for the order and physical side of exported pages.
+  for (const [name, count] of [["A", 4], ["B", 3], ["C", 4], ["Book", 6]]) {
+    const source = await PDFDocument.create();
+    const f = await source.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= count; n++) source.addPage([400, 620]).drawText(`${name}${n}`, { x: 30, y: 550, size: 18, font: f });
+    writeFileSync(join(dir, `organize-${name}.pdf`), await source.save());
+  }
+  // Widths distinguish a regular page, pale ink, a small dark mark, a note
+  // inside the outer scan band, and a truly blank page without adding ink.
+  const blank = await PDFDocument.create();
+  blank.addPage([500, 700]).drawRectangle({ x: 130, y: 130, width: 120, height: 80 });
+  blank.addPage([510, 700]).drawRectangle({ x: 130, y: 130, width: 16, height: 16, color: rgb(0.82, 0.82, 0.82) });
+  blank.addPage([520, 700]).drawRectangle({ x: 130, y: 130, width: 8, height: 8 });
+  blank.addPage([530, 700]).drawRectangle({ x: 3, y: 130, width: 9, height: 90 });
+  blank.addPage([540, 700]);
+  writeFileSync(join(dir, "organize-blank-presets.pdf"), await blank.save());
+
+  writeFileSync(join(dir, "organize-resize-navigation.pdf"), await resizeNavigationFixture());
+
+  writeFileSync(join(dir, "organize-crop-mixed.pdf"), await cropMixedFixture());
+  writeFileSync(join(dir, "organize-crop-second.pdf"), await cropSecondFixture());
 
   const report = readFileSync(join(fixtures, "report.pdf"));
   writeFileSync(join(dir, "truncated.pdf"), report.subarray(0, Math.floor(report.length * 0.6)));

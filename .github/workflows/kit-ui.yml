@@ -3,14 +3,17 @@ name: Kit UI
 on:
   workflow_dispatch:
   push:
-    branches: [dot/nopload-kit-ui-verification, dot/allkit-qa-20261215]
+    branches: [main, dot/nopload-kit-ui-verification, 'dot/allkit-*']
     paths:
       - '.github/workflows/kit-ui.yml'
-      - 'src/lib/kit/**'
-      - 'src/components/kit/**'
-      - 'src/components/ResultGallery.tsx'
-      - 'src/components/useDisplayUrl.ts'
-      - 'scripts/serve-static.mjs'
+      - 'src/**'
+      - 'public/**'
+      - 'functions/**'
+      - 'scripts/**'
+      - 'next.config.ts'
+      - 'security-headers.json'
+      - 'package.json'
+      - '.node-version'
       - 'tests/qa/**'
       - 'tests/e2e/**'
       - 'package-lock.json'
@@ -40,6 +43,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:static
+        env:
+          NEXT_PUBLIC_OPERATOR_CONTACT: qa@example.invalid
       - run: npx playwright-core install --with-deps ${{ matrix.engine }}
       - name: Install fixture encoder
         run: sudo apt-get install -y --no-install-recommends ffmpeg
@@ -51,6 +56,9 @@ jobs:
       - name: Exercise Kit routes
         if: matrix.part != 'custom'
         run: node tests/qa/kit-ui.mjs --browsers ${{ matrix.engine }} --strict --shard ${{ matrix.part }}/4
+      - name: Exercise Kit routes at phone width
+        if: matrix.part != 'custom' && !cancelled()
+        run: node tests/qa/kit-ui.mjs --viewport phone --browsers ${{ matrix.engine }} --strict --shard ${{ matrix.part }}/4
       - name: Exercise dedicated workspaces
         if: matrix.part == 'custom'
         run: node tests/qa/kit-custom.mjs --browsers ${{ matrix.engine }}
@@ -75,7 +83,76 @@ jobs:
           E2E_ONLY='^device voices:' node tests/e2e/tts-voices.mjs ${{ matrix.engine }} || result=1
           node tests/qa/editors.mjs --browsers ${{ matrix.engine }} --only '^image editor: (Pixels|Blur) still obscures' || result=1
           node tests/qa/gallery.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/pdf-editor-find.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/editor-handoffs.mjs --browsers ${{ matrix.engine }} || result=1
+          node --test tests/photo-perspective.mjs || result=1
+          node tests/qa/photo-perspective.mjs --browsers ${{ matrix.engine }} || result=1
           exit "$result"
+      - name: Option output regressions
+        if: matrix.part == 'custom' && matrix.engine == 'chromium' && !cancelled()
+        run: |
+          result=0
+          node --test tests/data-launch.mjs || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/video.mjs --browsers chromium --only 'slideshow|images to video|add audio|flip quadrants|speed pitch|trimmer' || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/image-constraints.mjs --browsers chromium || result=1
+          exit "$result"
+      - name: Launch support and option controls
+        if: matrix.part == 'custom' && matrix.engine == 'chromium' && !cancelled()
+        run: |
+          result=0
+          node tests/qa/site.mjs --browsers ${{ matrix.engine }} --only '^contact page' || result=1
+          node --test tests/qa/folder-path-depth.test.mjs tests/qa/kit-evidence-inventory.test.mjs tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
+          node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
+          exit "$result"
+      - name: Save focused option evidence
+        if: matrix.part == 'custom' && !cancelled()
+        run: |
+          result=0
+          rm -f tests/qa/.results/kit-probe-*.json
+          probe_receipt() { node tests/qa/kit-probe-receipt.mjs "$1" "${{ matrix.engine }}"; }
+          node tests/qa/kit-option-workflows.mjs --browsers ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-file-workflows.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-stack-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-composite-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-cleaner-unicode.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/csv-duplicates-ui.mjs --browsers ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/delimited-conversion-downloads.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/json-csv-number-tokens.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/spreadsheet-timestamp-roundtrip.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/utils-pace-tip-discount-options.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/utils-engineering-amount-options.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/date-relative-options.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/text-line-native-outputs.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/markdown-html-native-export.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/palette-alpha-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/text-encoding-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/json-sort-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/batch-renamer-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/file-split-join-native-exports.mjs ${{ matrix.engine }} || result=1
+          node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/images.mjs --browsers ${{ matrix.engine }} --only '^compress ' || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/countdown-timer-options.mjs ${{ matrix.engine }} && probe_receipt countdown-timer || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/image-color-picker-options.mjs ${{ matrix.engine }} && probe_receipt image-color-picker || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/metronome-options.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/pdf-slideshow-options.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/pomodoro-options.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/shot-editor-phone-options.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/shot-editor-export-dimensions.mjs ${{ matrix.engine }} || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 node tests/qa/css-playground-output.mjs ${{ matrix.engine }} || result=1
+          node tests/qa/audio.mjs --browsers ${{ matrix.engine }} --only '^joiner' || result=1
+          env -u HTTPS_PROXY BASE_URL=http://localhost:3202 ENGINE=${{ matrix.engine }} PHONE=0 node tests/qa/audio-channel-peaks-mounted.mjs || result=1
+          node tests/qa/screen-recording.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/rounded-corners.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/image-resize-fit.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/image-resizer-padding.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/video-frame-content.mjs --browsers ${{ matrix.engine }} || result=1
+          node --test tests/json-format.mjs || result=1
+          node tests/qa/json-format.mjs --browsers ${{ matrix.engine }} || result=1
+          node tests/qa/json-sort-keys.mjs --browsers ${{ matrix.engine }} || result=1
+          exit "$result"
+      - name: Record the option inventory
+        if: matrix.part == 'custom' && !cancelled()
+        run: node tests/qa/kit-option-plan.mjs
       - name: Save browser results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -83,17 +160,41 @@ jobs:
           name: kit-ui-${{ matrix.engine }}-${{ matrix.part }}
           path: |
             tests/qa/.results/kit-*.json
+            !tests/qa/.results/kit-ui-phone-*.json
             tests/qa/.results/gallery.json
+            tests/qa/.results/image-constraints*.json
+            tests/qa/.results/video-only.json
+            tests/qa/.results/audio-ranges.json
+            tests/qa/.results/screen-recording.json
+            tests/qa/.results/rounded-corners.json
+            tests/qa/.results/image-resize-fit.json
+            tests/qa/.results/image-resizer-padding.json
+            tests/qa/.results/video-frame-content.json
+            tests/qa/.results/json-format.json
+            tests/qa/.results/json-sort-keys.json
+            tests/qa/.results/photo-perspective.json
+            tests/qa/.results/pdf-editor-find.json
+            tests/qa/.results/editor-handoffs.json
             tests/qa/.results/editors-only.json
           if-no-files-found: error
           include-hidden-files: true
 
+      - name: Save phone route results
+        if: matrix.part != 'custom' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-ui-${{ matrix.engine }}-phone-${{ matrix.part }}
+          path: tests/qa/.results/kit-ui-phone-*.json
+          if-no-files-found: error
+          include-hidden-files: true
+
   coverage:
-    name: Kit UI coverage (${{ matrix.engine }})
+    name: Kit UI coverage (${{ matrix.engine }}, ${{ matrix.viewport }})
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        viewport: [desktop, phone]
     needs: browser
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -106,4 +207,50 @@ jobs:
         with:
           pattern: kit-ui-${{ matrix.engine }}-*
           path: kit-evidence
-      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }}
+      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }} kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json ${{ matrix.viewport }}
+      - name: Save per-tool coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}
+          path: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json
+          if-no-files-found: error
+
+  evidence-inventory:
+    name: Prioritized Kit evidence gaps
+    needs: coverage
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: kit-*
+          path: kit-evidence
+      - name: Consolidate actual results
+        shell: bash
+        run: |
+          plan=kit-evidence/kit-ui-chromium-custom/kit-option-plan.json
+          if [[ ! -f "$plan" ]]; then plan=kit-evidence/kit-ui-webkit-custom/kit-option-plan.json; fi
+          test -f "$plan"
+          mapfile -t reports < <(find kit-evidence -type f \( -name 'kit-coverage-*.json' -o -name 'kit-ui*-coverage.json' -o -name 'image-resize-fit.json' -o -name 'image-resizer-padding.json' -o -name 'kit-probe-*.json' \) | sort)
+          node tests/qa/kit-evidence-inventory.mjs --sha "$GITHUB_SHA" --run "$GITHUB_RUN_ID" "$plan" "${reports[@]}" > kit-evidence-inventory.json
+          node <<'NODE'
+          const { readFileSync, appendFileSync } = require("node:fs");
+          const { provenance, counts, gaps } = JSON.parse(readFileSync("kit-evidence-inventory.json", "utf8"));
+          const summary = JSON.stringify({
+            provenance, counts,
+            topGaps: gaps.filter(row => row.problems.length || row.unverified.length || row.lacksFocusedEvidence.length)
+              .slice(0, 15).map(({ slug, problems, unverified, lacksFocusedEvidence }) => ({ slug, problems, unverified, lacksFocusedEvidence })),
+            notice: "Workflow and focused evidence are distinct. No claim is made about all options."
+          });
+          console.log("KIT_EVIDENCE_SUMMARY " + summary);
+          if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Kit evidence gaps\n\n```json\n" + summary + "\n```\n");
+          NODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kit-evidence-inventory
+          path: kit-evidence-inventory.json
+          if-no-files-found: error

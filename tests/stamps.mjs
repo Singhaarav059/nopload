@@ -130,6 +130,11 @@ const RUN = {
   color: "#1f2937", facing: false, template: "{page} / {pages}", numberStyle: "1", margin: "normal", font: "helvetica",
   batesPrefix: "", batesDigits: 6, continueNumbers: false, exhibitIndex: false,
 };
+await test("Bates: all twenty digits requested by the UI are exported", async () => {
+  const [o] = await pageNumbers(await blank(2), { ...NUM, numberFormat: "bates", batesPrefix: "BOX", batesDigits: 20, startAt: 7 });
+  eq(JSON.stringify(await texts(await bytesOf(o))), JSON.stringify(["BODY1 BOX00000000000000000007", "BODY2 BOX00000000000000000008"]), "full-width identifiers");
+});
+
 const BATES = { ...RUN, numberFormat: "bates", batesPrefix: "DOC", batesDigits: 6, continueNumbers: true };
 const set = async () => [await blank(3, "a.pdf"), await blank(2, "b.pdf")];
 // Each output's pages, with the body text taken out: just the labels.

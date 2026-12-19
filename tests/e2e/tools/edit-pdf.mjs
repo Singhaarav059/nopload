@@ -27,6 +27,24 @@ const spec = {
   slug: "edit-pdf",
   files: ["report.pdf"],
   variants: {
+    "edit one text match from Find": {
+      run: async (h) => {
+        await ready(h);
+        await h.page.keyboard.press("Control+f");
+        const search = h.page.locator('.pe2-find input[type="search"]');
+        await search.fill("renewals");
+        await h.page.locator(".pe2-find [data-find-edit]").click();
+        await h.page.waitForFunction(() => document.activeElement?.matches("[data-pe-input]"));
+        await h.page.keyboard.type("contracts");
+        await h.page.keyboard.press("Control+Enter");
+        return save(h, "find-edit");
+      },
+      check: (r) => {
+        must(r.type === "pdf" && r.pages === 3, "PDF page count changed");
+        must(/driven by contracts/.test(r.pageText[0]) && !/renewals/.test(r.pageText[0]), "wrong range replaced");
+        must(/by renewals/.test(r.pageText[1]) && /by renewals/.test(r.pageText[2]), "another page was changed");
+      },
+    },
     rectangle: {
       run: async (h) => {
         const more = h.page.locator(".pe2-more");

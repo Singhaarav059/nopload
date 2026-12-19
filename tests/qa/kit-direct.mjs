@@ -1,6 +1,6 @@
 // Every kit tool's run() in real browsers, with realistic input and edge cases.
 //
-//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--case <variant regex>] [--shard <index>/<count>] [--recycle <tools per browser context>] [--quick | --oracles]
+//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--case <variant regex>] [--shard <index>/<count>] [--recycle <tools per browser context>] [--quick | --oracles | --options]
 //
 // The kit (src/lib/kit) is bundled with tests/qa/lib/inpage.ts and loaded into
 // a blank page on the static server's origin (so /vendor files load as on the
@@ -21,6 +21,7 @@ import { bundleKit } from "./lib/bundle.mjs";
 import { makeFixtures, FX } from "./fixtures.mjs";
 import { ORACLES } from "./kit-oracles.mjs";
 import { defaultFiles } from "./lib/kitplan.mjs";
+import { optionWitnesses, revealOption } from "./lib/kit-option-plan.mjs";
 
 // Tools whose defaults can't run by design: a password to type, a sample that is
 // broken on purpose to show the validator, or a start time past the 2-second
@@ -41,6 +42,8 @@ const recycle = Number(arg("recycle", "25"));
 if (!Number.isSafeInteger(recycle) || recycle < 1) throw new Error("Use a positive --recycle count.");
 const quick = process.argv.includes("--quick");
 const oraclesOnly = process.argv.includes("--oracles"); // defaults + known answers only
+const optionsOnly = process.argv.includes("--options"); // normal UI option paths, not malformed inputs
+if ([quick, oraclesOnly, optionsOnly].filter(Boolean).length > 1) throw new Error("Choose one of --quick, --oracles, or --options.");
 const made = await makeFixtures();
 const server = await ensureServer();
 const code = await bundleKit();
@@ -48,6 +51,49 @@ const code = await bundleKit();
 const UNICODE = "Ünïcødé — ñ café 中文字 日本語 한국어\nمرحبا بالعالم שלום עולם\n😀👍🏽👨‍👩‍👧 é ‏‮ RTL\n";
 const GARBAGE = "\u0000\u0001{{[[<<>>]]}}\\\\'\"`$&%#@!~^*()_+=|;:,.?/ \ud800 \t\r\n<script>alert(1)</script>";
 const huge = (s) => { let t = s || "lorem ipsum dolor sit amet 12345, "; while (t.length < 300_000) t += "\n" + t; return t.slice(0, 300_000); };
+
+// Keep the fixture valid when a data converter changes its From selector.
+const DATA_SAMPLE = {
+  csv: "name,count\nAlice,2\nBob,3", tsv: "name\tcount\nAlice\t2\nBob\t3",
+  json: '[{"name":"Alice","count":2},{"name":"Bob","count":3}]',
+  ndjson: '{"name":"Alice","count":2}\n{"name":"Bob","count":3}',
+  yaml: "- name: Alice\n  count: 2\n- name: Bob\n  count: 3",
+  xml: "<rows><row><name>Alice</name><count>2</count></row><row><name>Bob</name><count>3</count></row></rows>",
+  html: "<table><thead><tr><th>name</th><th>count</th></tr></thead><tbody><tr><td>Alice</td><td>2</td></tr><tr><td>Bob</td><td>3</td></tr></tbody></table>",
+  md: "| name | count |\n| --- | --- |\n| Alice | 2 |\n| Bob | 3 |",
+};
+
+const CODE_SAMPLE = { ean13: "123456789012", ean8: "1234567", upca: "12345678901", upce: "123450", itf: "123456", itf14: "1234567890123" };
+const SIMPLE_CSV = new Set(["csv-duplicates", "csv-merge-columns", "csv-sort-filter", "csv-column-extractor"]);
+const DOC_SAMPLE = { md: "# Audit sample\n\nA **simple** body.", html: "<h1>Audit sample</h1><p>A <strong>simple</strong> body.</p>" };
+function optionInput(t, option, witness, assignments, dflt) {
+  const o = { ...assignments };
+  const current = (key) => o[key] ?? t.opts.find((field) => field.key === key)?.default;
+  const converter = t.under ?? t.slug;
+  const from = t.convert?.from, to = t.convert?.to;
+  // An independent option on a converter still needs different formats.
+  if (from && to && current(from) === current(to)) {
+    const pick = (key) => t.opts.find((field) => field.key === key)?.choices.find((value) => value !== current(key) && value !== "auto");
+    if (option.key === from) o[to] = pick(to);
+    else if (option.key === to) o[from] = pick(from);
+    else if (!Object.hasOwn(o, from)) o[from] = pick(from);
+    else if (!Object.hasOwn(o, to)) o[to] = pick(to);
+  }
+  const source = from ? current(from) : null;
+  const takesFiles = source && t.convert.files?.includes(source);
+  const forcedFile = converter === "text-format-converter" ? { docx: "brief.docx", pdf: "two.pdf" }[source] : undefined;
+  const files = source ? (takesFiles ? forcedFile ? [forcedFile] : defaultFiles({ ...t, accept: t.convert.accept?.[source], input: t.convert.many ? "files" : "file" }) : []) : dflt.files;
+  let text = dflt.text;
+  if (converter === "data-converter" && source) text = DATA_SAMPLE[source] ?? text;
+  if (converter === "text-format-converter" && source) text = DOC_SAMPLE[source] ?? text;
+  if (t.slug === "barcode-generator") text = CODE_SAMPLE[current("kind")] ?? text;
+  if (t.slug === "json-validator") text = '{"name":"First","name":"Second"}';
+  if (t.slug === "xml-validator") text = "<root><item>One</item><item>Two</item></root>";
+  // These known samples have no quoted embedded commas; every comma is
+  // therefore a separator, not data that would have to be quoted/escaped.
+  if (SIMPLE_CSV.has(t.slug) && option.key === "delim" && witness.value) text = text.replaceAll(",", witness.value);
+  return { ...dflt, text, files, o };
+}
 
 const fxOk = (n) => made[n] === true || existsSync(join(FX, n.split(">")[0]));
 function variants(t) {
@@ -58,6 +104,23 @@ function variants(t) {
   const dflt = { text: t.sample ?? "", text2: t.sample2 ?? "", files, ...(t.slug === "video-splitter" ? { o: { every: 1 } } : {}) };
   v.push({ name: "default", kind: "default", spec: { ...dflt } });
   if (quick) return v;
+  if (optionsOnly) {
+    for (const o of t.opts) {
+      const reveal = revealOption(t, o.key);
+      // A dead schema field cannot be exercised through a real control.
+      if (!reveal) continue;
+      for (const witness of optionWitnesses(o)) {
+        // Image controls take user files and then store data URLs. Only actual
+        // UI tests should count these. Generic free text is also not an
+        // assertion that a specific option's input grammar is supported.
+        if (witness.image || o.type === "text" || o.type === "textarea") continue;
+        const overrides = { ...dflt.o, ...Object.fromEntries(reveal), [o.key]: witness.value };
+        v.push({ name: `${o.key}=${witness.value}${witness.custom ? " (custom)" : ""}`, kind: "option",
+          spec: optionInput(t, o, witness, overrides, dflt) });
+      }
+    }
+    return v;
+  }
   if (oraclesOnly) { for (const [i, oc] of (ORACLES[t.slug] ?? []).entries()) v.push({ name: `oracle ${i + 1}${oc.name ? ": " + oc.name : ""}`, kind: "oracle", oracle: oc, spec: { ...dflt, ...oc.spec, full: true } }); return v; }
   if (t.input === "text") {
     v.push({ name: "empty text", kind: "edge", spec: { ...dflt, text: "" } });
@@ -72,22 +135,25 @@ function variants(t) {
     v.push({ name: "huge", kind: "edge", spec: { text: huge(t.sample), text2: huge(t.sample2) }, perf: true });
   }
   for (const o of t.opts) {
-    if (o.type === "select") for (const c of o.choices) { if (c !== o.default) v.push({ name: `${o.key}=${c}`, kind: "option", spec: { ...dflt, o: { ...dflt.o, [o.key]: c } } }); }
-    if (o.type === "toggle") v.push({ name: `${o.key}=${!o.default}`, kind: "option", spec: { ...dflt, o: { ...dflt.o, [o.key]: !o.default } } });
+    const reveal = revealOption(t, o.key);
+    if (!reveal) continue;
+    const optionDefaults = { ...dflt.o, ...Object.fromEntries(reveal) };
+    if (o.type === "select") for (const c of o.choices) { if (c !== o.default) v.push({ name: `${o.key}=${c}`, kind: "option", spec: { ...dflt, o: { ...optionDefaults, [o.key]: c } } }); }
+    if (o.type === "toggle") v.push({ name: `${o.key}=${!o.default}`, kind: "option", spec: { ...dflt, o: { ...optionDefaults, [o.key]: !o.default } } });
     if (o.type === "number" || o.type === "range") {
       const vals = new Set([o.min, o.max].filter((x) => x != null && x !== o.default));
-      for (const x of vals) v.push({ name: `${o.key}=${x}`, kind: "option", spec: { ...dflt, o: { ...dflt.o, [o.key]: x } } });
-      v.push({ name: `${o.key}=NaN (cleared field)`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: NaN } } });
-      v.push({ name: `${o.key}=0`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: 0 } } });
-      v.push({ name: `${o.key}=-1e6`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: -1e6 } } });
-      v.push({ name: `${o.key}=1e9`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: 1e9 } } });
+      for (const x of vals) v.push({ name: `${o.key}=${x}`, kind: "option", spec: { ...dflt, o: { ...optionDefaults, [o.key]: x } } });
+      v.push({ name: `${o.key}=NaN (cleared field)`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: NaN } } });
+      v.push({ name: `${o.key}=0`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: 0 } } });
+      v.push({ name: `${o.key}=-1e6`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: -1e6 } } });
+      v.push({ name: `${o.key}=1e9`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: 1e9 } } });
     }
     if (o.type === "text" || o.type === "textarea") {
-      v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "" } } });
-      v.push({ name: `${o.key}=unicode`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "Ünï 中文 مرحبا 😀" } } });
+      v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: "" } } });
+      v.push({ name: `${o.key}=unicode`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: "Ünï 中文 مرحبا 😀" } } });
     }
-    if (o.type === "date" || o.type === "datetime") v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "" } } });
-    if (o.type === "color") v.push({ name: `${o.key}=bad colour`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "notacolour" } } });
+    if (o.type === "date" || o.type === "datetime") v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: "" } } });
+    if (o.type === "color") v.push({ name: `${o.key}=bad colour`, kind: "extreme", spec: { ...dflt, o: { ...optionDefaults, [o.key]: "notacolour" } } });
   }
   if (isFile) {
     const a = (t.accept ?? "").toLowerCase();
@@ -185,7 +251,7 @@ async function main() {
       .filter((t) => (!only || only.test(t.slug)) && (!family || family.test(t.family)))
       .filter((_, index) => index % total === part - 1);
     const runs = [];
-    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : "") + suffix;
+    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : optionsOnly ? "-options" : "") + suffix;
     const checkpoint = () => save(`kit-direct-${engine}${tag}-partial.json`, runs);
     let i = 0;
     for (const t of meta) {
@@ -224,7 +290,7 @@ async function main() {
         // The image AI runs in a module worker the esbuild bundle here doesn't emit; kit-ui runs it on the real site.
         else if (v.kind === "default" && /^ai-(image-upscaler|background-remover)$/.test(t.slug) && /AI worker couldn't start/.test(r.error ?? "")) rec.verdict = "skip";
         else if (v.kind === "default") rec.verdict = r.status === "ok" && !r.flags?.length ? "pass" : r.status === "ok" ? "warn" : t.slug === "decrypt-file" ? "skip" : NEEDS_INPUT.test(t.slug) && !RAW.test(r.error ?? "") ? "pass-handled" : "fail";
-        else if (r.status === "threw" || r.status === "error") rec.verdict = RAW.test(r.error ?? "") ? "warn-raw" : "pass-handled";
+        else if (r.status === "threw" || r.status === "error") rec.verdict = RAW.test(r.error ?? "") ? "warn-raw" : optionsOnly ? "needs-fixture-or-review" : "pass-handled";
         else rec.verdict = r.flags?.length ? "warn" : "pass";
         if (v.perf && r.ms > 10000) rec.slow = true;
         runs.push(rec);
@@ -247,20 +313,23 @@ async function main() {
       if (rs[0].status === "custom") { toolVerdict[s] = "custom"; continue; }
       const d = rs.find((r) => r.kind === "default");
       toolVerdict[s] = d?.verdict === "fail" || rs.some((r) => r.kind === "oracle" && r.verdict === "fail") ? "broken"
-        : rs.some((r) => ["fail", "warn", "warn-raw"].includes(r.verdict)) ? "issues" : d?.verdict === "skip" ? "skip" : "works";
+        : rs.some((r) => ["fail", "warn", "warn-raw", "needs-fixture-or-review"].includes(r.verdict)) ? "issues" : d?.verdict === "skip" ? "skip" : "works";
     }
     const count = {};
+    const optionResults = Object.create(null);
+    for (const r of by((r) => r.kind === "option")) optionResults[r.verdict] = (optionResults[r.verdict] ?? 0) + 1;
     for (const v of Object.values(toolVerdict)) count[v] = (count[v] ?? 0) + 1;
-    summary[engine] = { tools: tools.size, runs: runs.length, count };
+    summary[engine] = { tools: tools.size, runs: runs.length, count, ...(optionsOnly ? { optionResults } : {}) };
     console.log(`\n== ${engine}: ${tools.size} tools, ${runs.length} runs`, count);
     for (const r of by((r) => r.kind === "default" && r.verdict !== "pass")) console.log(`DEFAULT ${r.verdict.toUpperCase()}  ${r.slug}: ${r.status} ${r.error ?? ""} ${(r.flags ?? []).join("; ")}`.slice(0, 300));
     for (const r of by((r) => r.kind === "oracle" && r.verdict !== "pass")) console.log(`ORACLE FAIL  ${r.slug} ${r.variant}: ${r.oracle}`.slice(0, 300));
     for (const r of by((r) => r.status === "hang" || r.status === "crash")) console.log(`HANG/CRASH  ${r.slug} [${r.variant}] ${r.error}`);
+    if (optionsOnly) console.log("Option engine outcomes:", optionResults);
     for (const r of by((r) => r.foreign)) console.log(`EGRESS  ${r.slug} [${r.variant}] ${r.foreign.join(" ")}`);
-    fatal += by((r) => r.verdict === "fail").length + (runs.some((r) => r.status !== "custom") ? 0 : 1);
+    fatal += by((r) => r.verdict === "fail" || (optionsOnly && r.kind === "option" && r.verdict !== "pass")).length + (runs.some((r) => r.status !== "custom") ? 0 : 1);
     save(`kit-direct-${engine}${tag}-tools.json`, toolVerdict);
   }
-  save(`kit-direct-summary${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}.json`, summary);
+  save(`kit-direct-summary${quick ? "-quick" : oraclesOnly ? "-oracles" : optionsOnly ? "-options" : ""}${suffix}.json`, summary);
   if (server) server.kill();
   process.exit(fatal ? 1 : 0);
 }

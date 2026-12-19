@@ -190,7 +190,9 @@ export const FILE_TOOLS: KitTool[] = [
     const types = Object.entries(byType).sort((a, b) => b[1].size - a[1].size), total = files.reduce((a, x) => a + x.size, 0);
     return { parts: [{ stats: [[km("Files"), files.length], [km("Total"), bytes(total)], [km("Largest"), files.length ? `${[...files].sort((a, b) => b.size - a.size)[0].name}` : "—"], [km("Average"), bytes(total / Math.max(1, files.length))]] }, { svg: chart("donut", types.slice(0, 8).map(([t]) => `.${t}`), [{ name: km("Size"), values: types.slice(0, 8).map(([, v]) => v.size) }], km("Space by type")), name: "sizes.svg" }, { table: { head: [km("File"), km("Size"), km("% of total")], rows: [...files].sort((a, b) => b.size - a.size).map((x) => [x.name, bytes(x.size), `${fmt((x.size / Math.max(1, total)) * 100, 1)}%`]) } }] };
   } }),
-  f({ slug: "batch-file-renamer", name: "Batch File Renamer", desc: "Rename many files with numbering, find and replace, case and dates", featured: true, live: true, opts: [tx("pattern", "Pattern ({name} {n} {ext} {date})", "{name}-{n}"), nm("start", "Start number", 1, 0, 1e6), nm("pad", "Number digits", 3, 1, 8), tx("find", "Find", ""), tx("rep", "Replace with", ""), sel("case", "Case", [["keep", "Keep"], ["lower", "lowercase"], ["upper", "UPPERCASE"], ["kebab", "kebab-case"], ["snake", "snake_case"], ["title", "Title Case"]]), sel("sort", "Order", [["given", "As added"], ["name", "By name"], ["date", "By date modified"], ["size", "By size"]])], run: async ({ files, o }) => {
+  f({ slug: "batch-file-renamer", name: "Batch File Renamer", desc: "Rename many files with numbering, find and replace, case and dates", featured: true, live: true, opts: [tx("pattern", "Pattern ({name} {n} {ext} {date})", "{name}-{n}"), nm("start", "Start number", 1, 0, 1e6), nm("step", "Step", 1, 1, 1e6), nm("pad", "Number digits", 3, 1, 8), tx("find", "Find", ""), tx("rep", "Replace with", ""), sel("case", "Case", [["keep", "Keep"], ["lower", "lowercase"], ["upper", "UPPERCASE"], ["kebab", "kebab-case"], ["snake", "snake_case"], ["title", "Title Case"]]), sel("sort", "Order", [["given", "As added"], ["name", "By name"], ["date", "By date modified"], ["size", "By size"]])], run: async ({ files, o }) => {
+    const step = o.step === undefined ? 1 : Number(o.step);
+    if (!Number.isSafeInteger(step) || step < 1 || step > 1e6) return { error: km("Bad step in \"{field}\": it must be a whole number from 1", { field: km("Step") }) };
     const list = [...files];
     if (o.sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (o.sort === "date") list.sort((a, b) => a.lastModified - b.lastModified);
@@ -200,7 +202,9 @@ export const FILE_TOOLS: KitTool[] = [
       const dot = x.name.lastIndexOf("."), base = dot > 0 ? x.name.slice(0, dot) : x.name, ext = dot > 0 ? x.name.slice(dot + 1) : "";
       let nb = base; if (String(o.find)) nb = nb.split(String(o.find)).join(String(o.rep));
       const d = new Date(x.lastModified), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      let n = String(o.pattern).replace(/\{name\}/g, nb).replace(/\{n\}/g, String(+o.start + i).padStart(+o.pad, "0")).replace(/\{date\}/g, date).replace(/\{ext\}/g, ext);
+      const tokens = { name: nb, n: String(+o.start + i * step).padStart(+o.pad, "0"), date, ext };
+      // Expand only tokens written in the pattern, not braces or dollar signs from a filename.
+      let n = String(o.pattern).replace(/\{(name|n|date|ext)\}/g, (_, key: keyof typeof tokens) => tokens[key]);
       n = caseFn(n, String(o.case)).replace(/[\\/:*?"<>|]/g, "_");
       let full = ext && !String(o.pattern).includes("{ext}") ? `${n}.${ext.toLowerCase()}` : n, k = 2;
       while (used.has(full)) full = full.replace(/(\.[^.]*)?$/, `-${k++}$1`);
@@ -268,11 +272,21 @@ export const FILE_TOOLS: KitTool[] = [
     return { parts: [...check, { table: { head: [km("File"), "MD5", "SHA-1", "SHA-256", "SHA-512", "CRC32"], rows: shown }, csv: true }, { text: rows.map((r) => `${up(r[col])}  ${r[0]}`).join("\n"), name: `${label}SUMS` }] };
   } }),
   f({ slug: "file-splitter", name: "File Splitter", desc: "Split a big file into parts by size or into a set number of parts, for email or upload limits", input: "file", live: false, opts: [sel("by", "Split", [["size", "Into parts of a size"], ["count", "Into a number of parts"]]), { ...own(sel("mb", "Part size", [["8", "8 MB (Outlook)"], ["20", "20 MB (Gmail)"], ["25", "25 MB"], ["100", "100 MB"], ["2000", "2 GB"]]), { kind: "number", min: 0.1, max: 4000, step: "any", unit: "MB", default: "10" }), when: { key: "by", is: ["size"] } }, { ...nm("n", "Number of parts", 3, 2, 2000), when: { key: "by", is: ["count"] } }, tog("sums", "Add a SHA-256 checksum file", true)], run: async ({ files, o, progress }) => {
-    const x = files[0], size = o.by === "count" ? Math.max(1, Math.ceil(x.size / Math.max(2, num(o.n, 3)))) : Math.max(1024, Math.round(num(o.mb, 10) * 1024 * 1024)), n = Math.ceil(x.size / size);
+    const x = files[0], count = o.by === "count" ? Math.max(2, Math.round(num(o.n, 3))) : 0;
+    const size = count ? Math.max(1, Math.ceil(x.size / count)) : Math.max(1024, Math.round(num(o.mb, 10) * 1024 * 1024));
+    const n = count ? Math.min(count, x.size) : Math.ceil(x.size / size);
     if (n > 2000) return { error: km("That would make over 2,000 parts; choose a bigger part size.") };
     if (n < 2) return { files: [{ name: x.name, blob: x }], note: km("The file is {size}: already smaller than one part, so there's nothing to split.", { size: bytes(x.size) }) };
     const out: { name: string; blob: Blob }[] = [];
-    for (let i = 0; i < n; i++) { out.push({ name: `${x.name}.${String(i + 1).padStart(3, "0")}`, blob: x.slice(i * size, (i + 1) * size) }); progress((i + 1) / n); }
+    // For a requested count, spread the remainder across the first parts instead of rounding away a part.
+    const shortSize = count ? Math.floor(x.size / n) : size, extra = count ? x.size % n : 0;
+    let offset = 0;
+    for (let i = 0; i < n; i++) {
+      const end = offset + shortSize + (i < extra ? 1 : 0);
+      out.push({ name: `${x.name}.${String(i + 1).padStart(3, "0")}`, blob: x.slice(offset, end) });
+      offset = end;
+      progress((i + 1) / n);
+    }
     if (o.sums && x.size <= 1024 * 1024 * 1024) { const h = await sha256(new Uint8Array(await x.arrayBuffer())); out.push({ name: `${x.name}.sha256`, blob: new Blob([`${h}  ${x.name}\n`], { type: "text/plain" }) }); }
     return { files: out, zip: `${x.name}-parts.zip`, note: km("{n} parts of up to {size}. Join them with File Joiner, or: {command}", { n, size: bytes(size), command: `cat ${x.name}.0* > ${x.name}` }) };
   } }),
@@ -293,7 +307,7 @@ export const FILE_TOOLS: KitTool[] = [
       let dec: TextDecoder;
       try { dec = new TextDecoder(enc.trim()); } catch { throw new Error(km("\"{enc}\" isn't an encoding this browser knows (try euc-kr, koi8-r or windows-874).", { enc })); }
       let t = dec.decode(b).replace(/^﻿/, "");
-      if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r?\n/g, "\r\n");
+      if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r\n?|\n/g, "\r\n");
       out.push({ name: x.name, blob: new Blob([o.bom ? "﻿" : "", t], { type: "text/plain;charset=utf-8" }) });
     }
     return { files: out, zip: "utf8.zip", note: km("Saved as UTF-8.") };

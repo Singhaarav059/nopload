@@ -61,12 +61,18 @@ function schedule(p: number, annual: number, months: number, monthly = false) {
 // ---- dates ----------------------------------------------------------------
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dt = (key: string, label: string, def = today()): Opt => ({ key, label, type: "date", default: def });
-const ZONES = ["UTC", "Asia/Kolkata", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"];
+const INDIA_ZONE = "Asia/Kolkata";
+const ZONES = ["UTC", INDIA_ZONE, "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"];
 // "Now" as a datetime-local value on the wall clock of `tz` (this device's zone if none), not UTC.
 const wallNow = (tz?: string) => new Date().toLocaleString("sv-SE", { timeZone: tz, hour12: false }).replace(" ", "T").slice(0, 16);
 // Every IANA zone the browser knows, for the zone to convert from (the list above where it can't say).
 const ALL_ZONES: string[] = (() => {
-  try { return [...new Set(["UTC", ...(Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf!("timeZone")])]; } catch { return ZONES; }
+  try {
+    const zones = (Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf!("timeZone");
+    // Older ICU lists the same zone as Asia/Calcutta. Keep the default in
+    // the actual select and avoid displaying two entries for one time zone.
+    return [...new Set(["UTC", INDIA_ZONE, ...zones.map((z) => z === "Asia/Calcutta" ? INDIA_ZONE : z)])];
+  } catch { return ZONES; }
 })();
 const zoneTime = (d: Date, tz: string) => d.toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -408,7 +414,16 @@ export const UTILITY_TOOLS: KitTool[] = [
   } }),
   u({ slug: "scientific-calculator", name: "Scientific Calculator", desc: "Type an expression: sin(30), 2^10, sqrt(2), 5!, ln(e), one per line", input: "text", sample: "sqrt(2) * 2^10 + sin(30) - ln(e)", opts: [sel("ang", "Angles", [["deg", "Degrees"], ["rad", "Radians"]]), nm("dp", "Decimals", 10, 0, 15), sel("not", "Show results as", [["plain", "Plain (1234.5)"], ["sci", "Scientific (1.2345e+3)"], ["eng", "Engineering (1.2345e+3, powers of 1,000)"]])], run: ({ text, o }) => {
     const d = +o.dp;
-    const show = (x: number) => { if (!Number.isFinite(x)) return Number.isNaN(x) ? km("Not a number") : x > 0 ? "∞" : "−∞"; if (o.not === "sci") return x.toExponential(Math.min(d, 20)); if (o.not === "eng") { if (!x) return "0"; const e = Math.floor(Math.log10(Math.abs(x)) / 3) * 3; return `${+(x / 10 ** e).toFixed(Math.min(d, 15))}e${e >= 0 ? "+" : ""}${e}`; } return fmt(x, d); };
+    const show = (x: number) => { if (!Number.isFinite(x)) return Number.isNaN(x) ? km("Not a number") : x > 0 ? "∞" : "−∞"; if (o.not === "sci") return x.toExponential(Math.min(d, 20)); if (o.not === "eng") {
+      if (!x) return "0";
+      const [coefficient, exponent] = x.toExponential(16).split("e"), power = Number(exponent);
+      let engineering = Math.floor(power / 3) * 3;
+      // Dividing by 10**engineering can lose precision or underflow to zero.
+      const scaled = engineering < -306 ? Number(coefficient) * 10 ** (power - engineering) : x / 10 ** engineering;
+      let rounded = +scaled.toFixed(Math.min(d, 15));
+      if (Math.abs(rounded) >= 1000) { rounded /= 1000; engineering += 3; }
+      return `${rounded}e${engineering >= 0 ? "+" : ""}${engineering}`;
+    } return fmt(x, d); };
     const lines = text.split(/\r?\n/).filter((l) => l.trim()); if (!lines.length) return { error: km("Type an expression, like 2^10 or sqrt(2).") };
     return { table: { head: [km("Expression"), km("Result")], rows: lines.map((l) => { try { return [l, show(calc(l, o.ang === "deg"))]; } catch (e) { return [l, (e as Error).message]; } }) } };
   } }),
@@ -422,7 +437,7 @@ export const UTILITY_TOOLS: KitTool[] = [
     return { table: { head: [km("Input"), km("Converted"), ...(o.parts ? [km("Breakdown")] : [])], rows } };
   } }),
   u({ slug: "number-to-words", name: "Number to Words", desc: "Spell out numbers in international or Indian (lakh, crore) style", opts: [nm("n", "Number", 1250075), sel("sys", "System", [["intl", "International (million)"], ["in", "Indian (lakh, crore)"]])], run: ({ o }) => { const n = num(o.n); const w = words(n, o.sys === "in"); const dec = String(n).split(".")[1]; return dec ? `${w} point ${[...dec].map((x) => ONES[+x]).join(" ")}` : w; } }),
-  u({ slug: "amount-in-words", name: "Amount in Words", desc: "Rupees, dollars or euros in words for cheques and invoices", opts: [nm("n", "Amount", 45250.5), sel("cur", "Currency", [["inr", "Indian rupees"], ["usd", "US dollars"], ["eur", "Euros"], ["gbp", "Pounds"]])], run: ({ o }) => { const n = num(o.n); const total = Math.round(n * 100), whole = Math.floor(total / 100), cents = total % 100; const [a, b] = { inr: ["Rupees", "Paise"], usd: ["Dollars", "Cents"], eur: ["Euros", "Cents"], gbp: ["Pounds", "Pence"] }[String(o.cur) as "inr"]; const w = (x: number) => words(x, o.cur === "inr").replace(/\b\w/g, (c) => c.toUpperCase()); return `${a} ${w(whole)}${cents ? ` and ${w(cents)} ${b}` : ""} Only`; } }),
+  u({ slug: "amount-in-words", name: "Amount in Words", desc: "Rupees, dollars or euros in words for cheques and invoices", opts: [nm("n", "Amount", 45250.5), sel("cur", "Currency", [["inr", "Indian rupees"], ["usd", "US dollars"], ["eur", "Euros"], ["gbp", "Pounds"]])], run: ({ o }) => { const n = num(o.n); const total = Math.round(Math.abs(n) * 100), whole = Math.floor(total / 100), cents = total % 100; const [a, b] = { inr: ["Rupees", "Paise"], usd: ["Dollars", "Cents"], eur: ["Euros", "Cents"], gbp: ["Pounds", "Pence"] }[String(o.cur) as "inr"]; const w = (x: number) => words(x, o.cur === "inr").replace(/\b\w/g, (c) => c.toUpperCase()); return `${a} ${n < 0 && total ? "Minus " : ""}${w(whole)}${cents ? ` and ${w(cents)} ${b}` : ""} Only`; } }),
   u({ slug: "time-calculator", name: "Time Calculator", desc: "Add and subtract durations (2:45:30, 1h 20m, 90), then multiply if you like", input: "text", sample: "2:45:30 + 1h 20m 45s - 0:30", opts: [sel("bare", "A plain number like 90 means", [["m", "Minutes"], ["h", "Hours"], ["s", "Seconds"]]), sel("as", "Show the result as", [["hms", "h:mm:ss"], ["dhms", "Days, hours, minutes, seconds"], ["clock", "Clock time (wraps at 24 h)"]]), nm("x", "Then multiply by", 1, 0, 10000, 0.5)], run: ({ text, o }) => {
     if (!text.trim()) return { error: km("Type a sum of times, like 2:45 + 1:20.") };
     // Terms keep the user's own spelling for the message; spaces and case go only for reading them.
@@ -531,11 +546,11 @@ export const UTILITY_TOOLS: KitTool[] = [
     const diff = (+at - +from) / 1000, rtf = new Intl.RelativeTimeFormat(String(o.loc), { numeric: o.auto ? "auto" : "always", style: o.style as Intl.RelativeTimeFormatStyle });
     const units: [number, Intl.RelativeTimeFormatUnit][] = [[31536000, "year"], [2592000, "month"], [604800, "week"], [86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]];
     const [sz, un] = units.find(([sec]) => Math.abs(diff) >= sec) ?? [1, "second"];
-    const a = Math.abs(Math.round(diff)), d = Math.floor(a / 86400), h = Math.floor((a % 86400) / 3600), m = Math.floor((a % 3600) / 60), sec = a % 60;
+    const a = Math.round(Math.abs(diff)), d = Math.floor(a / 86400), h = Math.floor((a % 86400) / 3600), m = Math.floor((a % 3600) / 60), sec = a % 60;
     const exact = [d ? km("{n|one:# day|other:# days}", { n: fmt(d) }) : "", h ? km("{n|one:# hour|other:# hours}", { n: fmt(h) }) : "", m ? km("{n|one:# minute|other:# minutes}", { n: fmt(m) }) : "", sec || !a ? km("{n|one:# second|other:# seconds}", { n: fmt(sec) }) : ""].filter(Boolean).join(", ");
-    return { stats: [[km("Relative"), rtf.format(Math.round(diff / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
+    return { stats: [[km("Relative"), rtf.format(Math.sign(diff) * Math.round(Math.abs(diff) / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
   } }),
-  u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow("Asia/Kolkata"); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), "Asia/Kolkata"), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
+  u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow(INDIA_ZONE); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), INDIA_ZONE), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
     let instants: Date[] | null;
     try { instants = resolveWallTime(String(o.at), String(o.tz)); }
     catch { return { error: km("Not a time zone this browser knows") }; }
@@ -606,10 +621,13 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "bmi-calculator", name: "BMI Calculator", desc: "Body mass index with the healthy weight range", opts: [sel("sys", "Units", [["metric", "Metric"], ["us", "US"]]), nm("h", "Height (cm or inches)", 172), nm("w", "Weight (kg or lb)", 68)], run: ({ o }) => { const hm = o.sys === "us" ? num(o.h) * 0.0254 : num(o.h) / 100, kg = o.sys === "us" ? num(o.w) * 0.45359237 : num(o.w); const b = kg / hm ** 2; const cat = b < 18.5 ? km("Underweight") : b < 25 ? km("Healthy") : b < 30 ? km("Overweight") : km("Obese"); const k = o.sys === "us" ? 2.20462 : 1; return { stats: [["BMI", fmt(b, 1)], [km("Category"), cat], [km("Healthy range"), `${fmt(18.5 * hm * hm * k, 1)}–${fmt(24.9 * hm * hm * k, 1)} ${o.sys === "us" ? "lb" : "kg"}`]], note: km("BMI is a rough screen, not a diagnosis.") }; } }),
   u({ slug: "calorie-calculator", name: "Calorie Calculator", desc: "Daily calories to maintain, lose or gain weight (Mifflin–St Jeor)", opts: [sel("sex", "Sex", [["m", "Male"], ["f", "Female"]]), nm("age", "Age", 30, 10, 100), nm("h", "Height (cm)", 172), nm("w", "Weight (kg)", 68), sel("act", "Activity", [["1.2", "Sedentary"], ["1.375", "Light (1–3 days/week)"], ["1.55", "Moderate (3–5 days)"], ["1.725", "Active (6–7 days)"], ["1.9", "Very active"]])], run: ({ o }) => { const bmr = 10 * num(o.w) + 6.25 * num(o.h) - 5 * num(o.age) + (o.sex === "m" ? 5 : -161); const t = bmr * +o.act; return { stats: [[km("Maintain"), `${fmt(t, 0)} kcal`], [km("Lose 0.5 kg/week"), `${fmt(t - 550, 0)} kcal`], [km("Gain 0.5 kg/week"), `${fmt(t + 550, 0)} kcal`], ["BMR", `${fmt(bmr, 0)} kcal`]] }; } }),
   u({ slug: "water-intake-calculator", name: "Water Intake Calculator", desc: "Roughly how much water to drink a day", opts: [nm("w", "Weight (kg)", 68), nm("ex", "Exercise (minutes a day)", 30), tog("hot", "Hot climate")], run: ({ o }) => { const l = num(o.w) * 0.033 + (num(o.ex) / 30) * 0.35 + (o.hot ? 0.5 : 0); return { stats: [[km("Per day"), `${fmt(l, 1)} L`], [km("Glasses (250 ml)"), fmt(l / 0.25, 0)]] }; } }),
-  u({ slug: "pace-calculator", name: "Pace Calculator", desc: "Running, walking or cycling: find the pace, the time or the distance from the other two", opts: [sel("find", "Work out", [["pace", "Pace (from distance and time)"], ["time", "Time (from distance and pace)"], ["dist", "Distance (from time and pace)"]]), sel("unit", "Distance in", [["km", "Kilometres"], ["mi", "Miles"]]), own(sel("d", "Distance", [["5", "5 (5K)"], ["10", "10 (10K)"], ["21.0975", "Half marathon"], ["42.195", "Marathon"]]), { kind: "number", min: 0.01, max: 100000, step: 0.01, default: "10" }), tx("t", "Time (h:mm:ss or mm:ss)", "0:52:30"), tx("p", "Pace per unit (mm:ss)", "5:15")], run: ({ o }) => {
+  u({ slug: "pace-calculator", name: "Pace Calculator", desc: "Running, walking or cycling: find the pace, the time or the distance from the other two", opts: [sel("find", "Work out", [["pace", "Pace (from distance and time)"], ["time", "Time (from distance and pace)"], ["dist", "Distance (from time and pace)"]]), sel("unit", "Distance in", [["km", "Kilometres"], ["mi", "Miles"]]), own(sel("d", "Distance", [["5k", "5 (5K)"], ["10k", "10 (10K)"], ["21.0975", "Half marathon"], ["42.195", "Marathon"]]), { kind: "number", min: 0.01, max: 100000, step: 0.01, default: "10" }), tx("t", "Time (h:mm:ss or mm:ss)", "0:52:30"), tx("p", "Pace per unit (mm:ss)", "5:15")], run: ({ o }) => {
     const secs = (v: unknown) => { const g = String(v).trim().split(":"); if (!g.every((x) => /^\d*\.?\d+$/.test(x)) || g.length > 3) return NaN; const n = g.map(Number); return n.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n.length === 2 ? n[0] * 60 + n[1] : n[0] * 60; };
     const mi = o.unit === "mi", toKm = mi ? 1.609344 : 1, U = mi ? "mi" : "km";
-    let d = o.d === "21.0975" || o.d === "42.195" ? num(o.d) / toKm : num(o.d), t = secs(o.t), p = secs(o.p);
+    // Preserve the existing half/full presets and saved numeric distances.
+    // New short-race IDs distinguish a real 5K or 10K from a custom 5 or 10 miles.
+    const race = o.d === "5k" ? 5 : o.d === "10k" ? 10 : o.d === "21.0975" || o.d === "42.195" ? num(o.d) : undefined;
+    let d = race === undefined ? num(o.d) : race / toKm, t = secs(o.t), p = secs(o.p);
     if (o.find === "pace") { if (!(t > 0)) return { error: km("Write the time like 0:52:30 or 25:00.") }; if (!(d > 0)) return { error: km("The distance has to be more than 0.") }; p = t / d; }
     else if (o.find === "time") { if (!(p > 0)) return { error: km("Write the pace like 5:15.") }; if (!(d > 0)) return { error: km("The distance has to be more than 0.") }; t = p * d; }
     else { if (!(t > 0) || !(p > 0)) return { error: km("Write the time like 0:52:30 and the pace like 5:15.") }; d = t / p; }

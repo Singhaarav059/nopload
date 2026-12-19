@@ -29,6 +29,36 @@ await suite(async ({ browser, test }) => {
     return "3 pages on 1 sheet";
   });
 
+  await test("PDF options are not clipped above a short phone screen", async () => {
+    const short = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, screen: { width: 844, height: 390 } });
+    try {
+      const mobile = await short.newPage();
+      await open(mobile, "/en/n-up-pdf");
+      await pick(mobile, ["report.pdf"]);
+      const handle = mobile.locator('main button[aria-controls="ws-opts"]');
+      await handle.waitFor();
+      await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-tabs"));
+      if ((await handle.getAttribute("aria-expanded")) === "false") await handle.click();
+      const panel = mobile.locator("#ws-opts");
+      const label = mobile.getByLabel("Pages per sheet", { exact: true });
+      await label.waitFor();
+      const initial = await panel.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const action = document.querySelector("[data-sticky-action]").getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, actionTop: action.top, internalScroll: el.scrollHeight > el.clientHeight };
+      });
+      if (initial.top < 11.5 || initial.bottom > initial.actionTop + 2 || !initial.internalScroll) {
+        throw new Error(`the options or the action bar are clipped: ${JSON.stringify(initial)}`);
+      }
+      await label.selectOption("4");
+      await panel.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await mobile.getByRole("button", { name: "Make N-up PDF" }).click({ trial: true });
+      await handle.click();
+      await panel.waitFor({ state: "hidden" });
+      return "the first option fits; the bottom options scroll, and the run and close controls remain reachable";
+    } finally { await short.close(); }
+  });
+
   await test("PDF tools: a value typed past the slider's end is kept", async () => {
     await open(page, "/en/add-page-numbers");
     await pick(page, ["report.pdf"]);

@@ -13,7 +13,7 @@
 //   npm run build:static && node scripts/serve-static.mjs out 3202 &
 //   node tests/e2e/pdf-editor.mjs chromium
 import { PDFDocument, PDFName, PDFArray } from "pdf-lib";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -266,6 +266,62 @@ await suite(async ({ name, browser, test }) => {
     } catch (e) { await page.screenshot({ path: join(tmp, "pictures-fail.png") }); throw new Error(`${step}: ${e.message} (${join(tmp, "pictures-fail.png")}, busy ${await page.locator(".pe2[data-busy]").count()}, editing ${await page.locator("[data-text-editing]").count()})`); }
   });
 
+  await test("picture drag saves the pointer release even when the last move is coalesced", async () => {
+    const fixture = await PDFDocument.create();
+    const first = fixture.addPage([612, 792]);
+    first.drawText("Picture drag release fixture", { x: 62, y: 695, size: 16 });
+    const png = await sharp({ create: { width: 100, height: 80, channels: 3, background: "#ec0d52" } }).png().toBuffer();
+    first.drawImage(await fixture.embedPng(png), { x: 75, y: 420, width: 191, height: 115 });
+    const file = join(tmp, "drag-release.pdf");
+    writeFileSync(file, await fixture.save());
+    const position = async (bytes) => {
+      const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+      try {
+        const p = await (await task.promise).getPage(1);
+        const ops = await p.getOperatorList();
+        let m = [1, 0, 0, 1, 0, 0];
+        const stack = [];
+        for (const [i, op] of ops.fnArray.entries()) {
+          if (op === OPS.save) stack.push(m);
+          else if (op === OPS.restore) m = stack.pop() ?? [1, 0, 0, 1, 0, 0];
+          else if (op === OPS.transform) {
+            const [a,b,c,d,x,y] = m, [e,f,g,h,j,k] = ops.argsArray[i];
+            m = [a*e+c*f,b*e+d*f,a*g+c*h,b*g+d*h,a*j+c*k+x,b*j+d*k+y];
+          } else if (op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject) return m;
+        }
+        throw new Error("No painted image in downloaded PDF");
+      } finally { await task.destroy(); }
+    };
+
+    const move = async (omitLastMove) => {
+      await openEditor(page, file);
+      const image = page.locator("[data-content=image]").first();
+      await tap(page, image);
+      await page.locator(".pe2-frame").waitFor();
+      const b = await image.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      if (omitLastMove) {
+        // A capturing listener keeps the final move from React, not the native pointerup.
+        await page.evaluate((right) => document.addEventListener("pointermove", (event) => {
+          if (event.buttons === 1 && event.clientX >= right) event.stopImmediatePropagation();
+        }, true), x + 39);
+      }
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 40, y + 30, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForFunction((left) => (document.querySelector("[data-content=image]")?.getBoundingClientRect().x ?? -Infinity) > left + 25, b.x);
+      await settle(page);
+      return await position(await saveFile(page));
+    };
+
+    const before = await position(readFileSync(file));
+    const normal = await move(false);
+    const coalesced = await move(true);
+    ok(normal[4] - before[4] > 20 && before[5] - normal[5] > 15, `baseline drag did not move the saved image: ${before} → ${normal}`);
+    ok(normal.every((v, i) => Math.abs(v - coalesced[i]) < 0.1), `saved pointer release differs: normal ${normal}, coalesced ${coalesced}`);
+    return `same saved image transform with and without final pointermove: ${coalesced.join(", ")}`;
+  });
+
   await test("pages: turned, a blank page added, one deleted", async () => {
     await openEditor(page, C.report);
     await page.locator(".pe2-rail li").first().hover();
@@ -345,6 +401,60 @@ await suite(async ({ name, browser, test }) => {
     await p.waitForFunction((w) => document.querySelector(".pe2-page").getBoundingClientRect().width > w * 1.5, pg.width);
     await c.close();
     return `page ${Math.round(pg.width)} px wide; sheet docked at the bottom; pinch zoomed`;
+  });
+
+  if (name === "firefox") await test("phone Done stays put while a fallback glyph arrives", async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const p = await c.newPage();
+    try {
+      await p.addInitScript(() => {
+        window.__phoneHeldStandins = [];
+        window.__phoneApplySent = false;
+        window.__releasePhoneStandins = () => {
+          const held = window.__phoneHeldStandins;
+          window.__phoneHeldStandins = null;
+          for (const send of held ?? []) send();
+        };
+        const NativeWorker = window.Worker;
+        window.Worker = class extends NativeWorker {
+          postMessage(message, ...args) {
+            if (message?.job === "pdfedit") {
+              if (message.req?.cmd === "apply") window.__phoneApplySent = true;
+              if (message.req?.cmd === "standin" && window.__phoneHeldStandins) {
+                window.__phoneHeldStandins.push(() => super.postMessage(message, ...args));
+                return;
+              }
+            }
+            super.postMessage(message, ...args);
+          }
+        };
+      });
+      await openEditor(p, C.report);
+      const paragraph = p.locator("[data-content=text]").nth(2);
+      await paragraph.waitFor();
+      const origin = await paragraph.boundingBox();
+      ok(origin, "the subset-font paragraph was not rendered");
+      await p.mouse.click(origin.x + 10, origin.y + 5);
+      await p.locator("[data-text-editing]").waitFor({ state: "attached" });
+      await p.keyboard.type(" ok"); // The subset font needs a borrowed glyph.
+      await p.waitForFunction(() => window.__phoneHeldStandins?.length > 0);
+      const done = p.getByRole("button", { name: t["pe2.done"], exact: true });
+      await done.click({ trial: true });
+      const before = await done.boundingBox();
+      ok(before, "Done was not rendered");
+      const { x, y } = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      try {
+        await p.evaluate(() => window.__releasePhoneStandins());
+        await p.locator("[data-borrowed]").waitFor();
+        const stillDone = await done.evaluate((button, { x, y }) => button.contains(document.elementFromPoint(x, y)), { x, y });
+        ok(stillDone, "late fallback note displaced Done between pointerdown and pointerup");
+      } finally { await p.mouse.up(); }
+      await settle(p);
+      ok(await p.evaluate(() => window.__phoneApplySent), "the normal Done action did not apply the edit");
+      return "late font note rendered without moving the native Done target";
+    } finally { await c.close(); }
   });
 
   await test("200 pages: opens, scrolls smoothly, an edit on page 150", async () => {

@@ -2,9 +2,14 @@
 // and re-encode video in real time through a canvas and MediaRecorder.
 import { km } from "../msg";
 
-export async function decodeAudio(file: Blob): Promise<AudioBuffer> {
+export async function decodeAudio(file: Blob, sampleRate?: number): Promise<AudioBuffer> {
   const Ctx = (globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
-  const ac = new Ctx();
+  let ac: AudioContext;
+  try { ac = sampleRate ? new Ctx({ sampleRate }) : new Ctx(); }
+  catch (e) {
+    if (!sampleRate) throw e;
+    ac = new Ctx();
+  }
   try { return await ac.decodeAudioData(await file.arrayBuffer()); }
   catch { throw new Error(km("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work.")); }
   finally { void ac.close(); }
@@ -111,7 +116,7 @@ export function recorderMime(prefer: "mp4" | "webm" = "webm", strict = false) {
 }
 
 // Play the clip into a canvas (drawing each frame through `paint`) and record it, with its audio.
-export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; strict?: boolean; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
+export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; preservePitch?: boolean; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; strict?: boolean; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
   const { v, url } = await videoEl(file);
   try {
     const start = o.start ?? 0, end = Math.min(o.end ?? v.duration, v.duration), rot = o.rotate ?? 0;
@@ -132,6 +137,7 @@ export async function reencode(file: Blob, o: { start?: number; end?: number; wi
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: o.bitrate ?? 2_500_000 });
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     await seek(v, start);
+    if (!o.mute && o.preservePitch !== undefined && "preservesPitch" in v) v.preservesPitch = o.preservePitch;
     v.playbackRate = o.speed ?? 1;
     const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
     let raf = 0;
@@ -153,4 +159,18 @@ export async function reencode(file: Blob, o: { start?: number; end?: number; wi
     progress(1);
     return new Blob(chunks, { type: mime.split(";")[0] });
   } finally { URL.revokeObjectURL(url); }
+}
+
+/** Peak-normalize channels separately; do not amplify silence or sub-−120 dBFS residue. */
+export function normalizeChannelPeaks(buf: Pick<AudioBuffer, "numberOfChannels" | "getChannelData">, target: number, limit: boolean) {
+  const ceiling = Math.min(1, limit ? 0.999 : 1, target);
+  if (!Number.isFinite(ceiling) || ceiling < 0) return;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const channel = buf.getChannelData(c);
+    let peak = 0;
+    for (let i = 0; i < channel.length; i++) peak = Math.max(peak, Math.abs(channel[i]));
+    if (peak <= 1e-6) continue;
+    const scale = ceiling / peak;
+    for (let i = 0; i < channel.length; i++) channel[i] *= scale;
+  }
 }

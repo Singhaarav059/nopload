@@ -11,6 +11,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -111,8 +113,18 @@ async function splitImage(page) {
   must((await dialog.innerText()).includes("1 / 3"), "lightbox position");
   await page.keyboard.press("ArrowRight");
   must((await dialog.innerText()).includes("2 / 3"), "arrow key didn't step");
-  await page.keyboard.press("Escape");
+  const firstControl = dialog.getByRole("checkbox");
+  const lastControl = dialog.locator("button").last();
+  await lastControl.focus();
+  await page.keyboard.press("Tab");
+  must(await firstControl.evaluate((el) => el === document.activeElement), "Tab escaped the lightbox");
+  await page.keyboard.press("Shift+Tab");
+  must(await lastControl.evaluate((el) => el === document.activeElement), "Shift+Tab did not wrap to the last control");
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await close.press("Space");
   await dialog.waitFor({ state: "detached", timeout: 5000 });
+  must(await preview.evaluate((el) => el === document.activeElement), "Space on Close did not restore focus to the originating tile");
+  must(/^1\D/.test(await count(page)), "Space on Close changed the result selection");
   // Naming template: the names shown are the names zipped; off again gives the tool's own.
   const own = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
   await page.getByRole("button", { name: "All", exact: true }).click();
@@ -269,6 +281,11 @@ async function compare(page) {
   await page.locator("[data-gallery-item]").first().locator("button").first().click();
   const dialog = page.getByRole("dialog");
   must(await dialog.locator("[data-compare=slider]").count() === 1, "slider view missing");
+  const slider = dialog.getByRole("slider");
+  const split = Number(await slider.inputValue());
+  await slider.press("ArrowRight");
+  must(Number(await slider.inputValue()) > split, "the lightbox took the comparison slider’s arrow key");
+  must((await dialog.innerText()).includes("1 / 2"), "adjusting the slider switched results");
   must(/\d+% (smaller|larger)/.test(await dialog.locator("[data-size-delta]").innerText()), "size change missing");
   await dialog.locator("[data-compare-mode=side]").click();
   must(await dialog.locator("[data-compare=side] img").count() === 2, "side by side needs two pictures");
@@ -297,6 +314,60 @@ async function compare(page) {
   await pdf.locator("[data-pdf-pages] ol li button").nth(2).click();
   must((await pdf.getByRole("dialog").innerText()).includes("3 / 3"), "page viewer position");
   return "slider, side by side, result · first-file preview · 3 PDF pages";
+}
+
+// The fast path used to allow export before the page plan existed. A slow
+// first worker load makes that deterministic, rather than depending on CI load.
+async function rotateWhileReading(page) {
+  let release;
+  let requested;
+  const hold = new Promise((resolve) => { release = resolve; });
+  const workerStarted = new Promise((resolve) => { requested = resolve; });
+  await page.route("**/pdf.worker.min.mjs", async (route) => {
+    requested();
+    await hold;
+    await route.continue();
+  });
+  try {
+    await page.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
+    await page.waitForFunction(() => {
+      const input = document.querySelector('main input[type="file"]');
+      return input && Object.keys(input).some((key) => key.startsWith("__reactProps"));
+    });
+    await page.locator('main input[type="file"]').first().setInputFiles({
+      name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()),
+    });
+    const run = page.locator("[data-sticky-action]").getByRole("button", { name: "Rotate PDF", exact: true });
+    await run.waitFor({ timeout: 30000 });
+    let timeout;
+    try {
+      await Promise.race([workerStarted, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("PDF worker request not seen")), 30000);
+      })]);
+    } finally { clearTimeout(timeout); }
+    must(await run.isDisabled(), "Rotate PDF can export before it knows which pages to keep");
+    must(await page.locator("#ws-plan-status").isVisible(), "reading state isn't visible");
+    release();
+
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), run.click()]);
+    const doc = await PDFDocument.load(readFileSync(await download.path()));
+    const angles = doc.getPages().map((p) => p.getRotation().angle);
+    must(angles.join(",") === "90,90,90", `wrong download pages or rotation: ${JSON.stringify(angles)}`);
+    const pages = page.locator("[data-pdf-pages='3']");
+    await pages.locator(":scope > button").click();
+    const pageThree = pages.getByRole("button", { name: "Page 3", exact: true });
+    await pageThree.press("Enter");
+    const viewer = page.getByRole("dialog");
+    must((await viewer.innerText()).includes("3 / 3"), "page viewer position");
+    await viewer.locator('[data-page-view] [data-pdf-thumb="ready"] img').waitFor();
+    await viewer.locator("button:visible:not(:disabled)").last().focus();
+    await page.keyboard.press("Tab");
+    must(await viewer.evaluate((el) => el.contains(document.activeElement)), "Tab escaped PDF page preview");
+    await page.keyboard.press("Escape");
+    await viewer.waitFor({ state: "detached" });
+    must(await pageThree.evaluate((el) => el === document.activeElement), "PDF preview did not restore focus to page 3");
+    return "blocked while reading · 3 downloaded 90° pages · page 3 drawn · modal keyboard focus contained and restored";
+  } finally { release(); }
 }
 
 // Settings polish: one setting's Reset, undo and redo (buttons and Ctrl+Z), a saved
@@ -354,7 +425,121 @@ function threePagePdf() {
   return new TextEncoder().encode(out);
 }
 
+async function csvSplitPhone(page) {
+  const response = await page.goto(`${base}/en/csv-split-file`, { waitUntil: "domcontentloaded" });
+  must(response?.ok(), `HTTP ${response?.status()}`);
+  const workspace = page.locator('[data-kit-tool="csv-split-file"]');
+  const handle = workspace.locator(".tk-grab");
+  await handle.click();
+  await workspace.locator("#opt-by").selectOption("parts");
+  await workspace.locator("#opt-k").fill("3");
+  await workspace.locator('input[type="file"]:not([webkitdirectory])').first().setInputFiles({
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("id,label\n1,a\n2,b\n3,c\n4,d\n5,e\n6,f\n"),
+  });
+  const gallery = workspace.locator("[data-result-gallery]");
+  await gallery.locator("[data-gallery-item]").nth(2).waitFor();
+  must(await handle.getAttribute("aria-expanded") === "true", "settings should stay open");
+  // An ordinary pointer click, no force and no test-only scroll override.
+  const [download] = await Promise.all([page.waitForEvent("download"), gallery.locator("[data-gallery-zip]").click()]);
+  must(await handle.getAttribute("aria-expanded") === "true", "downloading should not close settings");
+  const parts = unzipSync(readFileSync(await download.path()));
+  const names = Object.keys(parts).sort();
+  must(names.join("|") === "sample-part1.csv|sample-part2.csv|sample-part3.csv", JSON.stringify(names));
+  const rows = names.flatMap((name) => {
+    const [header, ...data] = strFromU8(parts[name]).trim().split(/\r?\n/);
+    must(header === "id,label" && data.length === 2, `${name}: ${JSON.stringify([header, ...data])}`);
+    return data;
+  });
+  must(rows.join("|") === "1,a|2,b|3,c|4,d|5,e|6,f", JSON.stringify(rows));
+  return "three ordered CSV files downloaded with the phone settings open";
+}
+
+// A live calculator paints a default result asynchronously. A user who
+// presses Settings while that happens must not end up releasing over the result.
+async function workingDaysPhoneSettings(page) {
+  await page.addInitScript(() => {
+    if (!location.pathname.endsWith("/working-days")) return;
+    const timeout = window.setTimeout.bind(window);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let open = false;
+    window.__allowWorkingDaysResult = () => { open = true; release(); };
+    window.setTimeout = (fn, delay, ...args) => !open && delay === 120 && typeof fn === "function"
+      ? timeout(() => void held.then(() => fn(...args)), delay)
+      : timeout(fn, delay, ...args);
+  });
+  await page.goto(base + "/en/working-days", { waitUntil: "domcontentloaded" });
+  const tool = page.locator('[data-kit-tool="working-days"]');
+  const handle = tool.locator("button.tk-grab");
+  const outcome = tool.locator("section.kw-out dl");
+  await handle.waitFor();
+  await page.waitForFunction(() => {
+    const b = document.querySelector('[data-kit-tool="working-days"] button.tk-grab');
+    const key = b && Object.keys(b).find((p) => p.startsWith("__reactProps"));
+    return key && typeof b[key]?.onClick === "function";
+  });
+  must(await outcome.count() === 0, "default result was not held");
+  const before = await handle.boundingBox();
+  must(before, "settings handle has no box before the result");
+  await page.evaluate(() => window.__allowWorkingDaysResult());
+  await outcome.waitFor();
+  const after = await handle.boundingBox();
+  const center = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  // Test the actual target coordinates before triggering any input. The old
+  // layout displaced this button by ~190px, redirecting an in-flight click.
+  must(after && Math.abs(after.y - before.y) < 2, "live output moved the Settings handle: " + before.y + " → " + after?.y);
+  must(after && center.x >= after.x && center.x < after.x + after.width, "live output moved the Settings handle horizontally");
+  // Route reveal animations can postpone hit testing even after hydration.
+  // Let the resulting control become actionable, then click the original point.
+  await handle.click({ trial: true });
+  const originHit = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest("button.tk-grab"), center);
+  must(originHit, "the original Settings point does not hit the control");
+  await page.mouse.click(center.x, center.y);
+  const state = async (open) => {
+    await tool.locator(open ? 'aside[data-sheet="open"]' : 'aside[data-sheet="shut"]').waitFor();
+    must(await handle.getAttribute("aria-expanded") === String(open), "settings ARIA state disagreed with the sheet");
+  };
+  await state(true);
+  await handle.tap();
+  await state(false);
+  await handle.tap();
+  await state(true);
+  await handle.press("Enter");
+  await state(false);
+  await handle.press("Space");
+  await state(true);
+  await tool.locator("#opt-a").fill("2026-12-14");
+  await tool.locator("#opt-b").fill("2026-12-21");
+  await tool.getByRole("checkbox", { name: "Saturday is a working day" }).check();
+  await page.waitForFunction(() => {
+    const stats = document.querySelector('[data-kit-tool="working-days"] .kw-out dl');
+    const days = [...(stats?.querySelectorAll("dt") ?? [])].find((el) => el.textContent === "Working days");
+    return days?.nextElementSibling?.textContent === "7";
+  });
+  const panel = await tool.locator("aside.kw-panel").boundingBox();
+  const result = await outcome.boundingBox();
+  must(panel && result && result.y >= panel.y + panel.height, "mobile result overlaps settings");
+  return "settings stay put across delayed output · pointer, touch and keyboard · 7 working days";
+}
+
+async function workingDaysDesktopSettings(page) {
+  await page.goto(base + "/en/working-days", { waitUntil: "domcontentloaded" });
+  const tool = page.locator('[data-kit-tool="working-days"]');
+  const preview = tool.locator("section.kw-out dl");
+  await preview.waitFor();
+  const panel = await tool.locator("aside.kw-panel").boundingBox();
+  const result = await preview.boundingBox();
+  must(panel && result && panel.x >= result.x + result.width, "desktop settings no longer sit beside the result");
+  must(await tool.locator("#opt-a").isVisible(), "desktop fields are not visible");
+  return "desktop settings stay visible beside the result";
+}
+
 const CASES = [
+  ["Working Days phone settings stay put as results render", workingDaysPhoneSettings, { width: 390, height: 850 }],
+  ["Working Days desktop settings stay beside results", workingDaysDesktopSettings, { width: 1280, height: 850 }],
+  ["CSV split phone download with settings open", csvSplitPhone, { width: 390, height: 844 }],
   ["split-image desktop", splitImage, { width: 1280, height: 900 }],
   ["split-image phone", splitImage, { width: 360, height: 700 }],
   ["pdf-to-jpg desktop", pdfToJpg, { width: 1280, height: 900 }],
@@ -363,6 +548,7 @@ const CASES = [
   ["tray phone", tray, { width: 360, height: 700 }],
   ["compare desktop", compare, { width: 1280, height: 900 }],
   ["compare phone", compare, { width: 360, height: 700 }],
+  ["rotate phone waits for page plan", rotateWhileReading, { width: 360, height: 700 }],
   ["polish desktop", polish, { width: 1280, height: 900 }],
   ["polish phone", polish, { width: 360, height: 700 }],
   ["video-frames desktop", videoFrames, { width: 1280, height: 900 }],
@@ -373,7 +559,7 @@ for (const engine of engines()) {
   const browser = await launch(engine);
   for (const [name, fn, viewport] of CASES.filter(([n]) => !only || only.test(n))) {
     await R.test(engine, name, async () => {
-      const ctx = await browser.newContext({ viewport, ...(viewport.width < 500 ? { isMobile: engine !== "firefox", hasTouch: true } : {}) });
+      const ctx = await browser.newContext({ viewport, ...(fn === rotateWhileReading ? { serviceWorkers: "block" } : {}), ...(viewport.width < 500 ? { isMobile: engine !== "firefox", hasTouch: true } : {}) });
       const errors = [];
       ctx.on("page", (tab) => tab.on("pageerror", (e) => errors.push(e.message.slice(0, 160))));
       const page = await ctx.newPage();

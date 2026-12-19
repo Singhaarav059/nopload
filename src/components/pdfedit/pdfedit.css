@@ -149,3 +149,18 @@ html[data-pe2="phone"] .pe2 {
 
 /* A picture of the page being taken out for the image editor (ImageEdit.tsx). */
 .pe2-imgwait { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--bg, #000) 45%, transparent); cursor: progress; }
+
+/* Find keeps the work area visible and doesn't steal layout width from the toolbar. */
+.pe2-find { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; padding: 4px 6px; background: var(--b-raised); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }
+.pe2-find input[type="search"] { flex: 1 1 9rem; max-width: 29rem; min-width: 0; height: 38px; padding: 0 9px; color: var(--b-ink); background: var(--b-fill); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }
+.pe2-find input[type="search"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pe2-find-status { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--b-ink-2); }
+.pe2[data-phone] .pe2-find input[type="search"] { order: -1; flex: 1 0 100%; max-width: none; font-size: 16px; }
+.pe2[data-phone] .pe2-find .pe2-btn { height: 44px; min-width: 44px; }
+
+.pe2-find-options { position: relative; flex: none; color: var(--b-ink-2); font-size: 13px; }
+.pe2-find-options summary { display: list-item; cursor: pointer; padding: 8px 4px; border-radius: var(--b-r-sm); }
+.pe2-find-options summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pe2-find-options div { position: absolute; inset-inline-start: 0; top: 100%; z-index: var(--z-popover, 60); display: grid; min-width: max-content; padding: 6px 10px; background: var(--b-raised); box-shadow: var(--b-sh-3); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }
+.pe2-find-options label { display: flex; min-height: 36px; gap: 7px; align-items: center; }
+.pe2-find-options input[type="checkbox"] { flex: none; margin: 0; }

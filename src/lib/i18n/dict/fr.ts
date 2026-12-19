@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Bas",
   "ed.cropLeft": "Gauche",
   "opt.mergeSeparator": "Une page blanche entre les fichiers",
-  "opt.mergePages": "Pages de chaque fichier : une ligne par fichier, dans l’ordre ci-dessus (une ligne vide prend tout le fichier)",
+  "opt.mergeFirstPages": "Uniquement la première page de chaque fichier",  "opt.mergePages": "Pages de chaque fichier : une ligne par fichier, dans l’ordre ci-dessus (une ligne vide prend tout le fichier)",
   "tool.merge.q6": "Puis-je fusionner seulement certaines pages de chaque fichier ?",
   "tool.merge.a6": "Oui. Dans Pages de chaque fichier, saisissez une ligne par fichier dans l’ordre affiché, par exemple 1-3 pour le premier et 5-9 pour le deuxième. Laissez une ligne vide pour prendre tout le fichier. Les pages sortent dans l’ordre saisi : 3, 1-2 met la page 3 en premier.",
   "opt.compressGray": "Images en niveaux de gris",

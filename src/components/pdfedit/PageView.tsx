@@ -242,7 +242,7 @@ export const PageView = memo(function PageView(p: Props) {
       setDraft((d) => d && { ...d, pts: d.kind === "draw" || d.kind === "highlight" ? [...d.pts, at] : [d.pts[0], at] });
     } else if (drag) setDrag({ ...drag, to: local(ev) });
   };
-  const onUp = () => {
+  const onUp = (ev: React.PointerEvent) => {
     if (draft) {
       const d = draft;
       setDraft(null);
@@ -257,7 +257,9 @@ export const PageView = memo(function PageView(p: Props) {
     if (drag) {
       const d = drag;
       setDrag(null);
-      const dx = d.to[0] - d.from[0], dy = d.to[1] - d.from[1];
+      // A coalesced move can leave drag.to one sample behind the actual release.
+      const to = local(ev);
+      const dx = to[0] - d.from[0], dy = to[1] - d.from[1];
       if (Math.abs(dx) + Math.abs(dy) < 2) return;
       let m: Mat;
       if (d.kind === "move") {
@@ -268,7 +270,7 @@ export const PageView = memo(function PageView(p: Props) {
         const { x, y, w, h } = d.box;
         const c = d.corner!;
         const fx = c === 0 || c === 3 ? x + w : x, fy = c < 2 ? y + h : y;
-        const s = Math.max(0.05, Math.max((Math.abs(d.to[0] - fx)) / w, Math.abs(d.to[1] - fy) / h));
+        const s = Math.max(0.05, Math.max((Math.abs(to[0] - fx)) / w, Math.abs(to[1] - fy) / h));
         const fp = toPage(view, [fx, fy]);
         m = [s, 0, 0, s, fp[0] * (1 - s), fp[1] * (1 - s)];
       }
@@ -290,7 +292,7 @@ export const PageView = memo(function PageView(p: Props) {
   return (
     <div ref={host} className="pe2-page" style={{ width: size.w, height: size.h }} data-page={p.id} data-ready={ready || undefined}
       aria-label={p.labels.page} role="group"
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} data-tool={p.tool}>
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setDraft(null); setDrag(null); }} data-tool={p.tool}>
       <div ref={base} className="pe2-base" />
       <div ref={live} className="pe2-live" data-live={p.preview ? "" : undefined} />
       {pickables && (

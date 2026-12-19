@@ -52,6 +52,32 @@ From then on, a change reaches main (and the site) only through a pull
 request whose tests all passed. A pull request with auto-merge on merges
 by itself the moment they do.
 
+## Production launch checks
+
+Run **Live site** against the public custom domain, not just a Pages preview.
+Run **Kit UI** on the release branch before merging it. The workflow runs on
+`dot/allkit-*` release branches and on relevant pushes to `main`. Its route
+gates and dedicated workspace tests prove the scenarios in their artifacts,
+not every combination of controls. Browser/device media skips are not passes.
+
+### Service-worker cache on Cloudflare
+
+`/sw.js` (including its query-string version) and `/sw-manifest.json` must
+revalidate. The Pages build already sends `Cache-Control: no-cache` for both.
+If a Pages deployment URL is correct but the custom domain returns a positive
+`max-age`, check the custom-domain zone rather than changing the build again.
+
+- In Cloudflare **Caching → Cache Rules**, make the exact paths `/sw.js` and
+  `/sw-manifest.json` respect the origin's browser TTL and bypass any
+  overriding edge cache rules. Leave hashed files under `/_next/static/`
+  and `/vendor/` alone. Confirm the narrow rule is not overridden by a later
+  rule. See [Cloudflare's Browser Cache TTL documentation](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/#browser-cache-ttl).
+- Compare the custom domain with the immutable Pages deployment using
+  `curl -sS -D - -o /dev/null https://allkit.site/sw.js`. Rerun **Live site** to
+  check the browser's versioned worker URL, its matching manifest, and
+  immutable assets. A CDN purge does not clear a visitor's existing browser
+  cache.
+
 ## When something breaks
 
 - **A red cross on a branch or pull request:** nothing reached the site.

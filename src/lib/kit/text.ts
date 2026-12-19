@@ -201,6 +201,7 @@ const t = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
   ({ family: "text", input: "text", live: true, sample: SAMPLE, ...x });
 
 const CODE_CASES = new Set(["camel", "pascal", "snake", "kebab", "constant", "dot", "path", "train"]);
+const CONVERTER_ACRONYM_CASES = ["title", "camel", "pascal", "train"];
 const caseOpts = (kind: string): KitTool["opts"] => [
   ...(kind === "title" ? [sel("title", "Style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]])] : []),
   ...(["camel", "pascal", "train", "title"].includes(kind) ? [tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true)] : []),
@@ -500,9 +501,16 @@ export const TEXT_TOOLS: KitTool[] = [
   t({ slug: "case-converter", name: "Case Converter", desc: "UPPER, lower, Title, Sentence, camelCase, snake_case and more, line by line", featured: true, sample: "the quick brown fox\nuser account id from the NASA API",
     opts: [sel("kind", "Case", [["upper", "UPPER CASE"], ["lower", "lower case"], ["title", "Title Case"], ["sentence", "Sentence case"], ["camel", "camelCase"], ["pascal", "PascalCase"], ["snake", "snake_case"], ["kebab", "kebab-case"], ["constant", "CONSTANT_CASE"], ["dot", "dot.case"], ["path", "path/case"], ["train", "Train-Case"], ["alternating", "aLtErNaTiNg"], ["inverse", "iNVERSE"]], "title"),
       { ...sel("title", "Title style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]]), when: { key: "kind", is: ["title"] } },
-      { ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true), when: { key: "kind", is: ["title", "camel", "pascal", "train"] } },
+      { ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true), when: { key: "kind", is: CONVERTER_ACRONYM_CASES } },
       { ...tog("ascii", "Remove accents (café → cafe)", true), when: { key: "kind", is: [...CODE_CASES] } }],
-    run: ({ text, o }) => caseOf(text, String(o.kind), { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart" }) }),
+    run: ({ text, o }) => {
+      const kind = String(o.kind);
+      return caseOf(text, kind, {
+        acronyms: CONVERTER_ACRONYM_CASES.includes(kind) && !!o.acronyms,
+        ascii: CODE_CASES.has(kind) && !!o.ascii,
+        title: (o.title as CaseOpts["title"]) ?? "smart",
+      });
+    } }),
   caseTool("camel-case", "camelCase Converter", "camel", "camelCase"),
   caseTool("pascal-case", "PascalCase Converter", "pascal", "PascalCase"),
   caseTool("snake-case", "snake_case Converter", "snake", "snake_case"),
@@ -564,7 +572,19 @@ export const TEXT_TOOLS: KitTool[] = [
           if (o.whole) src = `(?<![\\p{L}\\p{N}_])(?:${src})(?![\\p{L}\\p{N}_])`;
           const re = new RegExp(src, (o.which === "first" ? "" : "g") + (o.ci ? "i" : "") + "u");
           const rep = r.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
-          s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });
+          if (o.regex) {
+            // Let JavaScript expand replacement tokens in one pass: $,           s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });,
+            // $1 through $99, and named groups, without re-expanding captured text.
+            const exec = re.exec.bind(re);
+            re.exec = (value) => {
+              const match = exec(value);
+              if (match) total++;
+              return match;
+            };
+            s = s.replace(re, rep);
+          } else {
+            s = s.replace(re, (m) => { total++; return shape(m, rep); });
+          }
         }
       } catch (e) { return { error: km("That pattern isn't valid: {why}", { why: (e as Error).message }) }; }
       return { parts: [{ stats: [[km("Replaced"), fmt(total)]] }, { text: s, name: "replaced.txt" }] };
@@ -631,7 +651,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const sep = String(o.sep).replace(/\\t/g, "\t").replace(/\\n/g, "\n");
       if (o.mode === "split") return text.split(sep || ",").map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).join("\n");
       const q = String(o.quote);
-      const items = lines(text).map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).map((x) => q + (q ? x.replaceAll(q, `\\${q}`) : x) + q);
+      const items = lines(text).map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).map((x) => q + (q ? x.replaceAll("\\", "\\\\").replaceAll(q, `\\${q}`) : x) + q);
       const w = String(o.wrap).trim().split(/\s+/);
       const joined = items.join(sep);
       return w.length === 2 ? `${w[0]}${joined}${w[1]}` : w[0] ? `${w[0]}${joined}${w[0]}` : joined;
@@ -683,7 +703,21 @@ export const TEXT_TOOLS: KitTool[] = [
       const D = "Zero One Two Three Four Five Six Seven Eight Niner".split(" ");
       if (o.dir === "from") {
         const back = new Map<string, string>([...N.map((w, i) => [w.toLowerCase(), String.fromCharCode(65 + i)] as [string, string]), ["alpha", "A"], ["juliet", "J"], ["xray", "X"], ...D.map((w, i) => [w.toLowerCase(), String(i)] as [string, string]), ["nine", "9"]]);
-        return text.split(/\s*\/\s*|\n/).map((word) => word.split(/[\s,-]+/).map((w) => back.get(w.toLowerCase().replace(/[^a-z]/g, "")) ?? "").join("")).join(" ");
+        // A single line break can separate letters; "/" (or a blank line)
+        // separates words. Match X-ray before treating dashes as separators.
+        const decode = (w: string) => back.get(w.toLowerCase().replace(/[‐‑]/g, "-"));
+        return text.split(/\s*\/\s*|\r?\n[ \t]*\r?\n/).map((word) => {
+          const tokens = [...word.matchAll(/\bx[-‐‑]ray\b|[\p{L}\p{M}\p{N}]+|[^\s,-]/giu)];
+          if (!tokens.some(([value]) => decode(value) !== undefined)) return word.trim();
+          const literalWord = (value: string) => /^\p{L}[\p{L}\p{M}]+$/u.test(value) && decode(value) === undefined;
+          return tokens.map(([value], i) => {
+            const prev = tokens[i - 1];
+            // Keep unfamiliar words visibly distinct instead of silently
+            // swallowing them. Preserve other literal characters as written.
+            const gap = prev ? word.slice(prev.index + prev[0].length, tokens[i].index) : "";
+            return (gap && prev && (literalWord(value) || literalWord(prev[0])) ? gap : "") + (decode(value) ?? value);
+          }).join("");
+        }).join(" ");
       }
       const cs = (w: string) => (o.case === "upper" ? w.toUpperCase() : o.case === "lower" ? w.toLowerCase() : w);
       return [...text.toUpperCase()].map((c) => (/[A-Z]/.test(c) ? cs(N[c.charCodeAt(0) - 65]) : /\d/.test(c) ? cs(D[+c]) : c === " " ? "/" : c)).join(String(o.sep));

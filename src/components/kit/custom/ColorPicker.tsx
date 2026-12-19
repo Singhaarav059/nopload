@@ -51,7 +51,7 @@ export default function ColorPicker({ tool }: { tool: KitTool }) {
   }, [img, hover]);
 
   const sample = (x: number, y: number): RGB => {
-    const g = img!.getContext("2d")!, r = avg >> 1, x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), w = Math.min(img!.width - x0, avg), h = Math.min(img!.height - y0, avg);
+    const g = img!.getContext("2d")!, r = avg >> 1, x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), w = Math.min(img!.width, x + r + 1) - x0, h = Math.min(img!.height, y + r + 1) - y0;
     const d = g.getImageData(x0, y0, Math.max(1, w), Math.max(1, h)).data; let R = 0, G = 0, B = 0, A = 0; const n = d.length / 4;
     for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; A += d[i + 3]; }
     return { r: Math.round(R / n), g: Math.round(G / n), b: Math.round(B / n), a: Math.round((A / n / 255) * 100) / 100 };
@@ -66,14 +66,14 @@ export default function ColorPicker({ tool }: { tool: KitTool }) {
   const exportPalette = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([`:root {\n${palette.map((p, i) => `  --color-${i + 1}: ${p};`).join("\n")}\n}\n`], { type: "text/css" })); a.download = "palette.css"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <label className="btn btn-primary cursor-pointer"><FileUp size={16} />{img ? t("Open another image") : t("Choose an image")}<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
         {hasDropper && <button type="button" className="btn" onClick={screen}><Pipette size={16} />{t("Pick from anywhere on screen")}</button>}
         <label className="flex items-center gap-2 text-[14px] text-muted">{t("Sample")}<select className="field h-9 w-auto py-0" value={avg} onChange={(e) => setAvg(+e.target.value)}><option value={1}>{t("1 pixel")}</option><option value={3}>{t("{n} × {n} average", { n: 3 })}</option><option value={5}>{t("{n} × {n} average", { n: 5 })}</option><option value={11}>{t("{n} × {n} average", { n: 11 })}</option></select></label>
         <span className="text-[14px] text-muted">{t("or paste or drop an image")}</span>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }} className="card grid min-h-[320px] place-items-center overflow-hidden p-2">
           {img ? (
             <canvas ref={view} className="max-h-[70vh] max-w-full cursor-crosshair touch-none" aria-label={t("Image: click to pick a colour")}
@@ -82,7 +82,7 @@ export default function ColorPicker({ tool }: { tool: KitTool }) {
               onPointerDown={(e) => { const [x, y] = at(e); pick(sample(x, y)); }} />
           ) : <span className="text-muted">{t("Your image appears here. Click any pixel to pick its colour.")}</span>}
         </div>
-        <div className="grid content-start gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
           <div className="card grid gap-3 p-4">
             <div className="flex items-center gap-3">
               {img && hover ? <canvas ref={loupe} className="h-[88px] w-[88px] rounded-[14px] border border-line [image-rendering:pixelated]" aria-hidden /> : null}

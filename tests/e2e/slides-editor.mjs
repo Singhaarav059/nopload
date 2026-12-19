@@ -76,6 +76,44 @@ await suite(async ({ browser, test }) => {
     } finally { await page.close(); }
   });
 
+  for (const [width, height] of [[320, 640], [667, 320]]) {
+    await test("present keyboard at " + width + "×" + height + ": contain focus, stop, then export", async () => {
+      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, acceptDownloads: true });
+      const page = await ctx.newPage();
+      try {
+        await load(page);
+        await page.getByRole("combobox", { name: "New slide" }).selectOption("content");
+        await page.getByRole("button", { name: "Slide 1", exact: true }).click();
+        const start = page.getByRole("button", { name: "Present", exact: true });
+        const show = page.locator(".sl-show");
+        await start.click();
+        await show.waitFor();
+        await page.waitForFunction(() => document.activeElement?.matches(".sl-show"));
+        await page.keyboard.press("ArrowRight");
+        if (await show.getAttribute("aria-label") !== "Presenting slide 2 of 2") throw new Error("arrow shortcut didn't advance from the show surface");
+
+        const stop = show.getByRole("button", { name: "Stop presenting" });
+        await page.keyboard.press("Shift+Tab");
+        if (!(await stop.evaluate((el) => el === document.activeElement))) throw new Error("Shift+Tab from show surface missed Stop presenting");
+        await page.keyboard.press("Tab");
+        if (!(await stop.evaluate((el) => el === document.activeElement))) throw new Error("Tab escaped the presentation");
+        await stop.press("Space");
+        await show.waitFor({ state: "detached", timeout: 5000 });
+        if (!(await start.evaluate((el) => el === document.activeElement))) throw new Error("Space on Stop didn't restore focus to Present");
+
+        await page.waitForFunction(() => !document.fullscreenElement && !document.webkitFullscreenElement);
+        await start.press("Enter");
+        await show.waitFor();
+        await stop.press("Enter");
+        await show.waitFor({ state: "detached", timeout: 5000 });
+        if (!(await start.evaluate((el) => el === document.activeElement))) throw new Error("Enter on Stop didn't restore focus to Present");
+        const pdf = await PDFDocument.load(await save(page, "pdf"));
+        if (pdf.getPageCount() !== 2) throw new Error("expected a two-page presentation export after exiting");
+        return "native Stop activated by Space and Enter; focus restored; two PDF pages";
+      } finally { await ctx.close(); }
+    });
+  }
+
   await test("saves PowerPoint with text and notes, opens it again and others, saves PDF", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
     const page = await ctx.newPage();

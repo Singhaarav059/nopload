@@ -645,7 +645,7 @@ const sizeOpts: Opt[] = [
   { ...sel("setKind", "Sizes", [["widths", "Widths for srcset"], ["retina", "1×, 2× and 3× of one width"]]), when: { key: "mode", is: ["set"] } },
   { ...tx("widths", "Widths (px, comma-separated)", "320, 640, 960, 1280, 1920"), when: { key: "setKind", is: ["widths"] } },
   { ...nm("base", "1× width", 400, 1, 10000, 1, "px"), when: { key: "setKind", is: ["retina"] } },
-  { ...sel("fit", "Fit", [["contain", "Fit inside (no crop)"], ["cover", "Fill and crop"], ["stretch", "Stretch"], ["pad", "Fit and pad"]]), when: { key: "mode", is: ["exact", "preset", "print"] } },
+  { ...sel("fit", "Fit", [["contain", "Fit inside (no crop)"], ["cover", "Fill and crop"], ["stretch", "Stretch"], ["pad", "Fit and pad"], ["pad-alpha", "Transparent background"]]), when: { key: "mode", is: ["exact", "preset", "print"] }, help: "Kept in PNG, WebP, AVIF and the other formats with transparency. JPG and BMP get the background colour." },
   { ...col("padc", "Pad colour", "#ffffff"), when: { key: "fit", is: ["pad"] } },
   tog("noUp", "Don't enlarge small images"),
   tog("noDown", "Don't shrink large images"),
@@ -672,21 +672,32 @@ function wantSize(W: number, H: number, o: Vals): [number, number, boolean] {
 function resizeTo(img: Src, o: Vals, size?: [number, number, boolean]): Cv {
   const W = img.width, H = img.height, method = (o.method as Method) || "smooth", m = Math.max(0, Math.round(num(o.mult, 0)));
   const snap = (v: number) => Math.max(1, m > 1 ? Math.max(m, Math.round(v / m) * m) : Math.round(v));
-  const want = size ?? wantSize(W, H, o), fits = want[2];
-  let [w, h] = want;
-  if ((o.noUp && (w > W || h > H)) || (o.noDown && (w < W || h < H))) return draw(img);
-  const shrink = w < W && h < H;
-  const finish = (c: Cv) => (o.sharp && shrink ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], 0.25) : c);
-  if (fits && o.fit !== "stretch") {
-    w = snap(w); h = snap(h);
-    if (o.fit === "contain") { const s = Math.min(w / W, h / H); return finish(resizeWith(img, snap(W * s), snap(H * s), method)); }
+  const [targetW, targetH, fits] = size ?? wantSize(W, H, o);
+  const w = snap(targetW), h = snap(targetH);
+  let actualW = w, actualH = h;
+  const scaleToFit = fits && o.fit !== "stretch";
+  if (scaleToFit) {
     const s = o.fit === "cover" ? Math.max(w / W, h / H) : Math.min(w / W, h / H);
-    const big = resizeWith(img, W * s, H * s, method), c = canvas(w, h), g = ctx(c);
-    if (o.fit === "pad") { g.fillStyle = String(o.padc); g.fillRect(0, 0, w, h); }
-    g.drawImage(big, Math.round((w - big.width) / 2), Math.round((h - big.height) / 2));
-    return finish(c);
+    const round = o.fit === "contain" ? snap : (n: number) => Math.max(1, Math.round(n));
+    actualW = round(W * s); actualH = round(H * s);
   }
-  return finish(resizeWith(img, snap(w), snap(h), method));
+  // Fit can crop or pad the destination without scaling up on both axes.
+  // Judge the image pixels after calculating fit and rounding, not the box.
+  if (o.noDown && (actualW < W || actualH < H)) return draw(img);
+  if (o.noUp && (actualW > W || actualH > H)) {
+    // Exact padding can reserve the requested box without enlarging the
+    // picture. Keep the source pixels as-is when they fit within that box.
+    if (!scaleToFit || (o.fit !== "pad" && o.fit !== "pad-alpha") || W > w || H > h) return draw(img);
+    actualW = W; actualH = H;
+  }
+  const shrink = actualW < W && actualH < H;
+  const finish = (c: Cv) => (o.sharp && shrink ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], 0.25) : c);
+  const resized = resizeWith(img, actualW, actualH, method);
+  if (!scaleToFit || o.fit === "contain") return finish(resized);
+  const c = canvas(w, h), g = ctx(c);
+  if (o.fit === "pad") { g.fillStyle = String(o.padc); g.fillRect(0, 0, w, h); }
+  g.drawImage(resized, Math.round((w - resized.width) / 2), Math.round((h - resized.height) / 2));
+  return finish(c);
 }
 
 const RATIOS: [string, string][] = [["free", "Free (use the numbers)"], ["1:1", "Square 1:1"], ["4:5", "Portrait 4:5"], ["3:4", "3:4"], ["2:3", "2:3"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["4:3", "4:3"], ["3:2", "3:2"], ["21:9", "Ultrawide 21:9"]];
@@ -800,7 +811,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   im({ slug: "image-converter", name: "Convert Images", desc: "Any picture or PDF to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF, ICO, PDF, SVG, ICNS, TGA, QOI, PPM and more, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, accept: CONV_ACCEPT, keywords: "image converter jpg png webp pdf heic svg icns tga qoi ppm convert picture format", opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...shootOpts, ...encControls("to"), ...pdfOutOpts, ...vectorInOpts, ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: [...sizeOpts, keepExifOpt], fn: (img, o) => resizeTo(img, o) }),
-  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), ...looksOpts, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
+  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"], ["tiff", IMAGE_FORMATS.tiff.label]]), ...encControls("fmt").filter((x) => x.key !== "e_meta").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), ...looksOpts, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), when: { key: "keepExif", is: [true] }, help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
   raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size or a range (20–50 KB for exam forms): JPG, WebP, AVIF, JPEG XL or PNG, exact pixel size if a form asks, and a tick for each file that lands in range", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size exam form range", opts: [
     nm("kb", "Target size (at most)", 50, 2, 20000, 1, "KB"),
     { ...nm("minkb", "At least (0 = no minimum)", 0, 0, 20000, 1, "KB"), help: "Exam and job forms often want a range, like 20 to 50 KB." },
@@ -808,7 +819,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     { ...nm("maxw", "Max width first (0 = keep)", 0, 0, 20000, 1, "px"), group: "Pixel size" },
     { ...nm("exw", "Exact width (0 = off)", 0, 0, 20000, 1, "px"), group: "Pixel size", help: "With both exact width and height, the photo is cropped to fill them, from the centre." },
     { ...nm("exh", "Exact height (0 = off)", 0, 0, 20000, 1, "px"), group: "Pixel size" },
-    ...encControls("fmt").filter((x) => x.key !== "q" && x.key !== "e_kb" && x.key !== "e_lossless" && x.key !== "e_colors"),
+    ...encControls("fmt").filter((x) => !["q", "e_kb", "e_lossless", "e_colors", "e_tiffz"].includes(x.key)),
   ], run: async ({ files, o, progress, signal, onFile }) => {
     if (!files.length) return { error: km("Add an image.") };
     const max = +o.kb * 1024, min = Math.min(num(o.minkb, 0) * 1024, max), f0 = o.fmt as Fmt;
@@ -1121,13 +1132,27 @@ export const IMAGE_TOOLS: KitTool[] = [
   im({ slug: "tint-image", name: "Colorize / Tint Image", desc: "Wash a photo with one colour", opts: [col("c", "Colour", "#0ea5e9"), rg("amt", "Strength", 0.4, 0, 1, 0.05), sel("mode", "Mode", [["color", "Colourize (keeps light and dark)"], ["overlay", "Overlay"]])], fn: (img, o) => { const c = draw(img), g = ctx(c); g.globalCompositeOperation = o.mode === "color" ? "color" : "overlay"; g.globalAlpha = +o.amt; g.fillStyle = String(o.c); g.fillRect(0, 0, c.width, c.height); return c; } }),
   im({ slug: "emboss-image", name: "Emboss and Edge Detect", desc: "Emboss, edge detection and outline effects", opts: [sel("k", "Effect", [["emboss", "Emboss"], ["edges", "Edges"], ["outline", "Outline sketch"]])], fn: (img, o) => { if (o.k === "emboss") return convolve(draw(img), [-2, -1, 0, -1, 1, 1, 0, 1, 2]); const e = convolve(draw(img), [-1, -1, -1, -1, 8, -1, -1, -1, -1]); if (o.k === "edges") return e; return withPixels(e, (d) => { for (let i = 0; i < d.length; i += 4) { const v = 255 - Math.min(255, (d[i] + d[i + 1] + d[i + 2]) * 1.2); d[i] = d[i + 1] = d[i + 2] = v; } }); } }),
   im({ slug: "mirror-image", name: "Mirror Effect", desc: "Symmetrical images: reflect the left, right, top or bottom half", opts: [sel("side", "Keep", [["left", "Left half"], ["right", "Right half"], ["top", "Top half"], ["bottom", "Bottom half"]])], fn: (img, o) => {
-    const c = draw(img), g = ctx(c), W = c.width, H = c.height, s = String(o.side);
-    g.save();
-    if (s === "left") { g.translate(W, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, W / 2, H, 0, 0, W / 2, H); }
-    if (s === "right") { g.translate(W, 0); g.scale(-1, 1); g.drawImage(img, W / 2, 0, W / 2, H, W / 2, 0, W / 2, H); }
-    if (s === "top") { g.translate(0, H); g.scale(1, -1); g.drawImage(img, 0, 0, W, H / 2, 0, 0, W, H / 2); }
-    if (s === "bottom") { g.translate(0, H); g.scale(1, -1); g.drawImage(img, 0, H / 2, W, H / 2, 0, H / 2, W, H / 2); }
-    g.restore(); return c;
+    const c = draw(img), g = ctx(c), W = c.width, H = c.height;
+    const horizontal = o.side === "left" || o.side === "right";
+    const keepStart = o.side === "left" || o.side === "top";
+    const span = horizontal ? W : H, half = Math.floor(span / 2);
+    if (!half) return c;
+    const source = keepStart ? 0 : span - half;
+    const destination = keepStart ? span - half : 0;
+    // Replace the other half, including its alpha. Odd sizes keep the
+    // middle pixel intact rather than resampling from a half-pixel seam.
+    if (horizontal) {
+      g.clearRect(destination, 0, half, H);
+      g.translate(W, 0);
+      g.scale(-1, 1);
+      g.drawImage(img, source, 0, half, H, source, 0, half, H);
+    } else {
+      g.clearRect(0, destination, W, half);
+      g.translate(0, H);
+      g.scale(1, -1);
+      g.drawImage(img, 0, source, W, half, 0, source, W, half);
+    }
+    return c;
   } }),
   im({ slug: "color-blind-image-simulator", name: "Color Blindness Image Simulator", desc: "See a photo or design as colour-blind viewers do", opts: [sel("t", "Type", CVD_TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as [string, string])), rg("sev", "Severity", 1, 0.1, 1, 0.05)], fn: (img, o) => withPixels(img, (d) => simulatePixels(d, String(o.t), +o.sev)) }),
   // ---- Frames, borders, shapes
@@ -1154,8 +1179,13 @@ export const IMAGE_TOOLS: KitTool[] = [
     const path = (g: G, x: number, y: number, ww: number, hh: number, rr: number) => { const k = (b: boolean) => (b ? Math.min(rr, ww / 2, hh / 2) : 0); const [a, b2, c2, d2] = [k(on.tl), k(on.tr), k(on.br), k(on.bl)]; g.beginPath(); g.moveTo(x + a, y); g.lineTo(x + ww - b2, y); g.arcTo(x + ww, y, x + ww, y + b2, b2); g.lineTo(x + ww, y + hh - c2); g.arcTo(x + ww, y + hh, x + ww - c2, y + hh, c2); g.lineTo(x + d2, y + hh); g.arcTo(x, y + hh, x, y + hh - d2, d2); g.lineTo(x, y + a); g.arcTo(x, y, x + a, y, a); g.closePath(); };
     const c = canvas(W, H), g = ctx(c);
     if (o.bgk === "color" || o.fmt === "jpeg") { g.fillStyle = String(o.bg || "#ffffff"); g.fillRect(0, 0, W, H); }
-    g.save(); path(g, 0, 0, W, H, r); g.clip(); g.drawImage(img, 0, 0); g.restore();
-    const bw = num(o.bw, 0); if (bw > 0) { g.lineWidth = bw; g.strokeStyle = String(o.bc || "#111111"); path(g, bw / 2, bw / 2, W - bw, H - bw, Math.max(0, r - bw / 2)); g.stroke(); }
+    // Clip both the source and the border to the very same outer corners.
+    // Leave two centre pixels across the short side so an inside border
+    // never covers the entire picture or inverts the inset path.
+    const bw = Math.max(0, Math.min(num(o.bw, 0), (Math.min(W, H) - 2) / 2));
+    g.save(); path(g, 0, 0, W, H, r); g.clip(); g.drawImage(img, 0, 0);
+    if (bw > 0) { g.lineWidth = bw; g.strokeStyle = String(o.bc || "#111111"); path(g, bw / 2, bw / 2, W - bw, H - bw, Math.max(0, r - bw / 2)); g.stroke(); }
+    g.restore();
     return c;
   } }),
   im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures, or a squircle, hexagon, star, heart and more, with a ring, soft edge and a see-through or coloured background", keywords: "profile picture avatar round shape crop hexagon heart star squircle", opts: [
@@ -2562,16 +2592,30 @@ export function setGifLoops(b: Uint8Array, plays: number): Uint8Array {
   return r;
 }
 
-// The compressor never hands back a bigger file without saying so, and by default keeps the original then.
+// A byte-for-byte fallback must not undo requested resizing, format, or privacy.
+async function canKeepCompressedOriginal(original: File, encoded: Blob, o: Vals) {
+  if (o.keepSmaller === false || o.keepExif !== true || +o.maxw > 0 || +o.e_kb > 0 || o.looks || o.e_lossless || encoded.size < original.size) return false;
+  const format = outFmt(o, original);
+  const type = format === "jpeg" || format === "png" || format === "webp" ? `image/${format}` : "";
+  if (encoded.type !== type || (format === "png" && +o.e_colors > 0) || (format === "jpeg" && (o.e_sub === "420" || o.e_sub === "444"))) return false;
+  const h = new Uint8Array(await original.slice(0, 12).arrayBuffer());
+  const ascii = (at: number, value: string) => [...value].every((ch, i) => h[at + i] === ch.charCodeAt(0));
+  if (encoded.type === "image/jpeg") return h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff;
+  if (encoded.type === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => h[i] === n);
+  if (encoded.type === "image/webp") return ascii(0, "RIFF") && ascii(8, "WEBP");
+  return false;
+}
 const cmp0 = IMAGE_TOOLS.find((t) => t.slug === "image-compressor")!, cmpRun = cmp0.run!;
 cmp0.run = async (c) => {
-  const r = await cmpRun(c);
+  // The tool-level photo-details switch is authoritative, including saved recipes.
+  // Ignore the former format-specific setting so stale keys cannot restore metadata.
+  const r = await cmpRun({ ...c, o: { ...c.o, e_meta: "strip", keepExif: c.o.keepExif === true } });
   if (!r || typeof r !== "object" || "error" in r) return r;
   const list: { name: string; blob: Blob; original?: Blob }[] = "files" in r ? (r.files as { name: string; blob: Blob; original?: Blob }[]) : "image" in r ? [{ name: r.name, blob: r.image, original: c.files[0] }] : [];
   let kept = 0, before = 0, after = 0;
   for (const x of list) {
     const o0 = x.original;
-    if (o0 && c.o.keepSmaller !== false && x.blob.size >= o0.size) { x.blob = o0; x.name = (o0 as File).name ?? x.name; kept++; }
+    if (o0 instanceof File && await canKeepCompressedOriginal(o0, x.blob, c.o)) { x.blob = o0; x.name = (o0 as File).name ?? x.name; kept++; }
     before += o0?.size ?? 0; after += x.blob.size;
   }
   const saved = before ? Math.round((1 - after / before) * 100) : 0;

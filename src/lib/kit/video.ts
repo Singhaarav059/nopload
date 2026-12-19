@@ -7,7 +7,7 @@
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
 import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
-import { bitrateFor, convert, convertToSize, encodableCodec, inspect, keyframeBefore, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
+import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 import { editTimestamp } from "./lib/timestamps";
 
@@ -264,11 +264,12 @@ export const VIDEO_TOOLS: KitTool[] = [
     emptyHint: "Add the video and the sound file (in any order).",
     opts: [sel("mix", "With the video's own sound", [["replace", "Replace it"], ["mix", "Mix both"]], "replace"), { ...rg("orig", "Video's own sound", 40, 0, 200, 5, "%"), when: { key: "mix", is: ["mix"] } } as Opt, rg("vol", "New sound volume", 100, 0, 200, 5, "%"), tx("off", "New sound starts at (m:ss)", "0:00"), tog("loop", "Loop the new sound if it's shorter", true), rg("fade", "Fade out at the end", 2, 0, 10, 0.5, "s"), vfmt("vfmt", "same", [["same", "Same as the video"]])],
     run: async ({ files, o, progress }) => {
-      const vid = files.find((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|mkv|webm)$/i.test(f.name) && !f.type.startsWith("audio/")), aud = files.find((f) => f !== vid);
-      if (!vid || !aud) return { error: km("Add one video and one sound file.") };
+      const isVideo = (f: File) => f.type.startsWith("video/") || !f.type.startsWith("audio/") && /\.(mp4|mov|m4v|mkv|webm|ts|mts|m2ts)$/i.test(f.name);
+      const vid = files.find(isVideo), aud = files.find((f) => !isVideo(f));
+      if (files.length !== 2 || !vid || !aud) return { error: km("Add one video and one sound file.") };
       const offset = String(o.off ?? "").trim(), at = offset ? editTimestamp(offset) : 0;
       if (at === null) return { error: km("Enter a valid start time, such as 12.5 or 0:12.5.") };
-      const info = await probeVideo(vid), dur = info.duration, fmt = (o.vfmt === "same" ? sameFormat(vid) : String(o.vfmt)) as VideoFormatId;
+      const info = await probeVideo(vid, { relativeToPicture: true }), dur = info.duration, fmt = (o.vfmt === "same" ? sameFormat(vid) : String(o.vfmt)) as VideoFormatId;
       if (at >= dur) return { error: km("The new sound must start before the video ends ({time}).", { time: fmtTime(dur) }) };
       const add = await decodeAudio(aud);
       let orig: AudioBuffer | null = null;
@@ -381,7 +382,9 @@ export const VIDEO_TOOLS: KitTool[] = [
     opts: [sel("dir", "Flip", [["h", "Left ↔ right (mirror)"], ["v", "Upside down"], ["both", "Both"]], "h"), vfmt("vfmt", "same", [["same", "Same as the original"]]), vquality("vfmt", "very-high")],
     run: (c) => batch(c.files, c, async (f, p) => {
       const fmt = (c.o.vfmt === "same" ? sameFormat(f) : String(c.o.vfmt)) as VideoFormatId;
-      const r = await convert(f, { format: fmt, quality: c.o.vq as QualityLevel, flip: c.o.dir !== "v", ...(c.o.dir === "h" ? {} : { rotate: 180 as const }), ...(c.o.dir === "both" ? { flip: false } : {}), forceTranscode: true }, p, c.signal);
+      // The encoder's flip is horizontal. Combine it with a half-turn for
+      // vertical; a half-turn alone flips both axes.
+      const r = await convert(f, { format: fmt, quality: c.o.vq as QualityLevel, flip: c.o.dir !== "both", rotate: c.o.dir === "h" ? 0 : 180, forceTranscode: true }, p, c.signal);
       return [{ name: `${base(f.name)}-flipped.${extFor(fmt)}`, blob: r.blob, original: f }];
     }, "flipped-videos.zip") }),
 
@@ -489,37 +492,58 @@ export const VIDEO_TOOLS: KitTool[] = [
       const cv = new OffscreenCanvas(W, H), g = cv.getContext("2d")!;
       const vs = new m.CanvasSource(cv, { codec: CODECS_FOR[fmt][0], bitrate: new m.Quality(String(o.vq) as QualityLevel) });
       output.addVideoTrack(vs, { frameRate: fps });
-      const total = pics.length * each;
+      const frames = Math.max(1, Math.round(each * fps));
       let song: AudioBuffer | null = null;
-      if (music) { try { song = await fitLength(await stereo48(await decodeAudio(music)), total); } catch { song = null; } }
+      if (music) {
+        try { song = await stereo48(await decodeAudio(music)); }
+        catch (e) { return { error: `${music.name}: ${why(e, km("couldn't be converted"))}` }; }
+      }
       const acodec = fmt === "webm" ? "opus" : "aac";
       const as = song ? new m.AudioBufferSource({ codec: acodec, bitrate: 192_000 }) : null;
       if (as) { if (acodec === "aac") (await import("@mediabunny/aac-encoder")).registerAacEncoder(); output.addAudioTrack(as); }
       await output.start();
       const { decode } = await import("./lib/img");
-      const place = (im: ImageBitmap | HTMLImageElement | OffscreenCanvas, alpha: number) => {
-        const iw = im.width, ih = im.height, s = o.fit === "cover" ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
-        g.globalAlpha = alpha; g.drawImage(im, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s); g.globalAlpha = 1;
-      };
-      let prev: Awaited<ReturnType<typeof decode>> | null = null, n = 0;
-      for (let i = 0; i < pics.length; i++) {
-        if (signal?.aborted) break;
-        const im = await decode(pics[i]);
-        const frames = Math.max(1, Math.round(each * fps));
-        for (let k = 0; k < frames; k++) {
-          const t = k / fps;
-          g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
-          if (prev && fade > 0 && t < fade) { place(prev, 1); place(im, t / fade); } else place(im, 1);
-          await vs.add(n / fps, 1 / fps);
-          n++;
+      // Crossfade complete slides. Fading only the incoming image leaves the
+      // previous image at full strength wherever the incoming slide has bars.
+      let slide = new OffscreenCanvas(W, H), prev: OffscreenCanvas | null = null, n = 0, done = 0;
+      try {
+        for (const pic of pics) {
+          if (signal?.aborted) break;
+          const im = await decode(pic);
+          const sg = slide.getContext("2d")!;
+          const iw = im.width, ih = im.height, scale = o.fit === "cover" ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
+          sg.fillStyle = String(o.bg); sg.fillRect(0, 0, W, H);
+          sg.drawImage(im, (W - iw * scale) / 2, (H - ih * scale) / 2, iw * scale, ih * scale);
+          if (im instanceof ImageBitmap) im.close();
+          for (let k = 0; k < frames; k++) {
+            const t = k / fps;
+            if (prev && fade > 0 && t < fade) {
+              g.drawImage(prev, 0, 0);
+              g.globalAlpha = t / fade;
+              g.drawImage(slide, 0, 0);
+              g.globalAlpha = 1;
+            } else g.drawImage(slide, 0, 0);
+            await vs.add(n / fps, 1 / fps);
+            n++;
+          }
+          const next = prev ?? new OffscreenCanvas(W, H);
+          prev = slide; slide = next;
+          progress(++done / pics.length);
         }
-        prev = im;
-        progress((i + 1) / pics.length);
+        if (!n) {
+          await output.cancel();
+          return { error: km("Stopped before any file was done.") };
+        }
+        // At low custom frame rates, rounding each slide to whole frames can
+        // change the total duration. Match the sound to the frames we wrote.
+        if (as && song) await as.add(await fitLength(song, n / fps));
+        await output.finalize();
+      } catch (e) {
+        await output.cancel().catch(() => {});
+        throw e;
       }
-      if (as && song) await as.add(song);
-      await output.finalize();
       const blob = new Blob([(output.target as InstanceType<typeof m.BufferTarget>).buffer!], { type: VIDEO_FORMATS[fmt].mime });
-      return { video: blob, name: `slideshow.${extFor(fmt)}`, note: [km("{n|one:# photo|other:# photos}", { n: pics.length }), fmtTime(n / fps), `${W} × ${H}`, song ? km("with music") : "", bytes(blob.size)].filter(Boolean).join(" · ") };
+      return { video: blob, name: `slideshow.${extFor(fmt)}`, note: [km("{n|one:# photo|other:# photos}", { n: done }), fmtTime(n / fps), `${W} × ${H}`, song ? km("with music") : "", bytes(blob.size), signal?.aborted ? km("Stopped early") : ""].filter(Boolean).join(" · ") };
     } }),
 ];
 
@@ -627,18 +651,18 @@ export function upgradeVideo(tools: KitTool[]) {
   const trim = find("video-trimmer");
   if (trim) {
     const old = trim.run!;
-    trim.desc = "Cut a clip from a video: lossless in seconds (cuts on keyframes) or frame-exact, in MP4, MOV, MKV or WebM";
-    trim.opts = [...(trim.opts ?? []).map((x) => (x.key === "fmt" ? ({ ...vfmt("fmt", "same", [["same", "Same as the original"]]), } as Opt) : x.key === "q" ? ({ ...x, when: { key: "vmode", is: ["exact"] } } as Opt) : x)), vmode];
+    trim.desc = "Cut a clip from a video.";
+    trim.opts = [...(trim.opts ?? []).map((x) => (x.key === "fmt" ? ({ ...vfmt("fmt", "same", [["same", "Same as the original"]]), } as Opt) : x.key === "q" ? ({ ...x, when: { key: "vmode", is: ["exact"] } } as Opt) : x)), { ...vmode, help: "Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing." }];
     trim.run = async (c) => {
       const a = parseTime(String(c.o.from)), b = parseTime(String(c.o.to));
       if (!(b > a)) return { error: km("The end must come after the start.") };
       if (noWebCodecs()) return old({ ...c, o: { ...c.o, fmt: c.o.fmt === "webm" ? "webm" : "mp4" } });
       const f = c.files[0], fmt = (c.o.fmt === "same" ? sameFormat(f) : String(c.o.fmt)) as VideoFormatId;
-      const exact = c.o.vmode === "exact", kf = exact ? null : await keyframeBefore(f, a);
+      const exact = c.o.vmode === "exact";
       const r = await convert(f, { format: fmt, start: a, end: b, mode: exact ? "exact" : "copy", ...(exact ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
-      // Be straight about where a lossless cut begins: it can only start on a keyframe.
-      const snap = kf !== null && a - kf >= 0.05 ? km("copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)", { t: fmtTime(kf), d: (a - kf).toFixed(1) }) : exact ? "" : km("copied without re-encoding; your start is on a keyframe, so the cut is exact");
-      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [fmtTime(b - a), bytes(r.blob.size), snap].filter(Boolean).join(" · ") };
+      // The requested interval and the source keyframe tell us nothing certain
+      // about the downloaded clip's duration, first frame or whether it copied.
+      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [bytes(r.blob.size), r.note, exact ? "" : km("Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.")].filter(Boolean).join(" · ") };
     };
   }
   const comp = find("video-compressor");

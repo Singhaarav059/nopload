@@ -39,6 +39,15 @@ const spec = {
         must(JSON.stringify(got) === JSON.stringify(["Writer 7", "Press 2", true, "hi-IN"]), JSON.stringify(got));
       },
     },
+    "four-digit archival year is not mapped onto the twentieth century": {
+      set: (h) => h.fill("metaCreated", "0099-04-23 12:00"),
+      check: async (r) => {
+        must(r.type === "pdf" && r.pages === 3, `${r.type} ${r.pages}p`);
+        const b = readFileSync(r.path);
+        const doc = await PDFDocument.load(b, { updateMetadata: false });
+        must(doc.getCreationDate()?.getUTCFullYear() === 99 && /<xmp:CreateDate>0099-/.test(b.toString("latin1")), "archival year changed in Info or XMP");
+      },
+    },
     "a date that isn't one": {
       set: (h) => h.fill("metaCreated", "31/05/2024"),
       check: (r) => must(r.kind === "error" && /isn't a date|2024-05-31/.test(r.text), `${r.kind}: ${r.text}`),

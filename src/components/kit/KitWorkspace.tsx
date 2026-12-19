@@ -385,7 +385,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
 
   return (
     <KitWordsProvider value={{ s, lang: locale }}>
-    <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
+    <div data-kit-tool={tool.slug} data-live-settings={auto && tool.input === "none" && panel ? "" : undefined}
+      data-live-text-settings={auto && panel && !fileInput && (tool.input === "text" || wide) ? "" : undefined} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
         {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} info={info} />}
         {tool.input === "text" && !fromFile && (

@@ -1,0 +1,35 @@
+// BASE_URL=https://<preview> node tests/qa/delimited-conversion-downloads.mjs chromium webkit
+import pw from 'playwright-core';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const base=process.env.BASE_URL ?? 'http://localhost:3202';
+const run=async(engine)=>{const b=await pw[engine].launch({executablePath:engine==='webkit'?process.env.WEBKIT_PATH:process.env.CHROME_PATH});
+try{
+const p=await b.newPage({viewport:{width:390,height:850},isMobile:true,hasTouch:true,acceptDownloads:true});p.setDefaultTimeout(18000);
+let w,h;
+const open=async slug=>{const r=await p.goto(base+'/en/'+slug,{waitUntil:'commit',timeout:45000});assert.equal(r.status(),200);w=p.locator('[data-kit-tool='+slug+']');h=w.locator('.tk-grab');await p.waitForFunction(slug=>{const n=document.querySelector('[data-kit-tool='+slug+'] .tk-grab');return n&&Object.keys(n).some(k=>k.startsWith('__reactProps')&&n[k]?.onClick);},slug,{timeout:30000});await h.tap();await w.locator('[data-sheet=open]').waitFor();};
+const fill=(v)=>w.locator('textarea[id^=area-]').first().fill(v),sel=(k,v)=>w.locator('#opt-'+k).selectOption(v),tick=(k,v)=>w.getByRole('checkbox',{name:k,exact:true}).setChecked(v);
+const out=expected=>p.waitForFunction(expected=>{const v=document.querySelector('.kw-out textarea[readonly]')?.value;if(v==null)return false;if(typeof expected==='string')return v===expected;try{return JSON.stringify(JSON.parse(v))===JSON.stringify(expected);}catch{return false;}},expected);
+const save=async()=>{await h.tap();await w.locator('[data-sheet=shut]').waitFor();const [d]=await Promise.all([p.waitForEvent('download',{timeout:16000}),w.locator('.kw-out').getByRole('button',{name:'Save',exact:true}).first().tap()]);const txt=await readFile(await d.path(),'utf8');await h.tap();await w.locator('[data-sheet=open]').waitFor();return [d.suggestedFilename(),txt];};
+const json=async (name,x)=>{await out(x);const file=await save();assert.equal(file[0],'data.json');assert.deepEqual(JSON.parse(file[1]),x);console.log('PASS',engine,name);};
+await open('csv-to-json');await sel('delim',';');
+await fill('ID;Flag;Note;Empty\n001;TRUE;"line one\nline two";\n002;false;plain;7');
+await tick('Detect numbers and booleans',true);await sel('shape','objects');
+await json('CSV object typed cases',[{ID:'001',Flag:true,Note:'line one\nline two',Empty:null},{ID:'002',Flag:false,Note:'plain',Empty:7}]);
+await sel('shape','arrays');await json('CSV arrays preserve header and newlines',[['ID','Flag','Note','Empty'],['001',true,'line one\nline two',null],['002',false,'plain',7]]);
+await sel('shape','columns');await json('CSV columns typed cases',{ID:['001','002'],Flag:[true,false],Note:['line one\nline two','plain'],Empty:[null,7]});
+await tick('Detect numbers and booleans',false);await json('CSV columns untyped',{ID:['001','002'],Flag:['TRUE','false'],Note:['line one\nline two','plain'],Empty:['','7']});
+await fill('Name;Name;Name (2)\nFirst;Second;Third');await sel('shape','arrays');await json('CSV duplicate labels positional control',[['Name','Name','Name (2)'],['First','Second','Third']]);
+await sel('shape','objects');
+await json('CSV duplicate labels keyed object, reserved occupied suffix',[{Name:'First','Name (3)':'Second','Name (2)':'Third'}]);
+await sel('shape','columns');
+await json('CSV duplicate labels keyed columns, reserved occupied suffix',{Name:['First'],'Name (3)':['Second'],'Name (2)':['Third']});
+await open('tsv-to-csv');await fill('Name\tNote\tEmpty\nAda\t"Hi ""friend""; again\nsecond"\t\nLin\t"comma, here"\t');
+await sel('odelim',';');await tick('Quote every cell',true);await tick('Excel-friendly (UTF-8 BOM)',true);await tick('Header row',false);
+const all='\ufeff"Ada";"Hi ""friend""; again\nsecond";""\n"Lin";"comma, here";""';
+await out(all);assert.deepEqual(await save(),['data.csv',all]);console.log('PASS',engine,'TSV all quoted, semicolon, BOM, header off');
+await sel('odelim',',');await tick('Quote every cell',false);await tick('Excel-friendly (UTF-8 BOM)',false);await tick('Header row',true);
+const minimal='Name,Note,Empty\nAda,"Hi ""friend""; again\nsecond",\nLin,"comma, here",';
+await out(minimal);assert.deepEqual(await save(),['data.csv',minimal]);console.log('PASS',engine,'TSV comma minimal quote, BOM off, header on');
+}finally{await b.close();}};
+const x=await Promise.allSettled((process.argv.length>2 ? process.argv.slice(2) : ['chromium','webkit']).map(run));console.log(x);if(x.some(v=>v.status==='rejected'))process.exitCode=1;

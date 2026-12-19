@@ -153,7 +153,8 @@ const ALL: Tool[] = [
     options: [
       { key: "bookmarks", type: "toggle", default: true }, { key: "mergeDuplex", type: "toggle", default: false },
       { key: "mergeSeparator", type: "toggle", default: false },
-      { key: "mergePages", type: "text", lines: 4, default: "", placeholder: "1-3\n\n5-9" },
+      { key: "mergeFirstPages", type: "toggle", default: false },
+      { key: "mergePages", type: "text", lines: 4, default: "", placeholder: "1-3\n\n5-9", when: { key: "mergeFirstPages", is: [false] } },
       // mergeContents: a linked contents page first, from the file names or from their bookmarks too.
       { key: "mergeContents", type: "toggle", default: false },
       { key: "mergeContentsFrom", type: "select", choices: ["names", "bookmarks"], default: "names", when: { key: "mergeContents", is: [true] } },

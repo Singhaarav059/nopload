@@ -190,6 +190,19 @@ export function defaultPartNames(file: string, mode: string, groups: number[][],
 
 export const namedSplitMode = (mode: string) => ["smart", "ranges", "every", "parts", "counts", "oddeven"].includes(mode);
 
+// Local filename-list import. UTF-8 is the default; BOM-tagged UTF-16
+// supports plain-text lists saved by older Windows editors.
+export const SPLIT_NAMES_MAX_BYTES = 1024 * 1024;
+export async function readSplitNames(file: Blob) {
+  if (file.size > SPLIT_NAMES_MAX_BYTES) throw new RangeError("filename list is too large");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le"
+    : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+  const lines = new TextDecoder(encoding, { fatal: true }).decode(bytes).replace(/\r\n?/g, "\n");
+  if (!lines.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(lines)) throw new TypeError("expected a list of filenames in plain text");
+  return lines;
+}
+
 // Paste a plain-text list, not a pathname list. Case-equivalent and
 // normalization-equivalent names must not collide in the downloaded ZIP.
 export function reviewPartNames(defaults: string[], input: string): { names: string[]; supplied: number; error?: "count" | "invalid" } {

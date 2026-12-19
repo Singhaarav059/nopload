@@ -9,6 +9,7 @@
 // light; there is no cap on how many are shown.
 
 import { sourceFolder } from "@/lib/kit/source-path";
+import { useDialog } from "@/lib/useDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FileArchive, FileText, Film, Grid2x2, List, Music, Pencil, Share2, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -112,6 +113,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   }
   const [view, setView] = useState<"grid" | "list">(() => (items.some((i) => ["image", "pdf", "video"].includes(kindOf(i))) ? "grid" : "list"));
   const [open, setOpen] = useState<number | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [removed, setRemoved] = useState<Item[] | null>(null);
   const [nth, setNth] = useState(2);
@@ -241,7 +243,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {list.map((it) => (
             <li key={it.id} data-gallery-item={it.name} className={`group relative grid grid-cols-1 gap-1 rounded-xl border p-1.5 ${sel.has(it.id) ? "border-ink" : "border-line"}`}>
-              <button type="button" className="aspect-square w-full" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
+              <button type="button" className="aspect-square w-full" onClick={(e) => { previewTrigger.current = e.currentTarget; setOpen(it.id); }} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
               <label className="absolute start-2.5 top-2.5 grid h-7 w-7 cursor-pointer place-items-center rounded-md bg-surface/90 shadow-sm">
                 <input type="checkbox" data-gallery-check className="h-4 w-4" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} />
               </label>
@@ -255,7 +257,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
             <li key={it.id} data-gallery-item={it.name} className="flex items-center gap-2 px-2 py-1.5">
               {/* The label is the finger's target: the box itself is 16px. */}
               <label className="-mx-1 grid h-10 w-7 shrink-0 cursor-pointer place-items-center pointer-coarse:h-11"><input type="checkbox" data-gallery-check className="h-4 w-4" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} /></label>
-              <button type="button" className="h-10 w-10 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
+              <button type="button" className="h-10 w-10 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11" onClick={(e) => { previewTrigger.current = e.currentTarget; setOpen(it.id); }} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
               <ItemRow item={it} renaming={renaming === it.id} onRename={(v) => rename(it.id, v)} onStartRename={() => setRenaming(it.id)} onRemove={() => remove([it.id])} locale={locale} t={t} />
             </li>
           ))}
@@ -297,7 +299,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         {tooBig && <p className="text-[12.5px] text-danger" role="alert">{t("gal.zipOver")}</p>}
       </div>
 
-      {idx >= 0 && typeof document !== "undefined" && createPortal(<Lightbox items={list} index={idx} onIndex={(k) => setOpen(list[k].id)} onClose={() => setOpen(null)} selected={sel.has(list[idx].id)} onSelect={() => toggle(list[idx].id, false)} locale={locale} t={t} />, document.body)}
+      {idx >= 0 && typeof document !== "undefined" && createPortal(<Lightbox trigger={previewTrigger} items={list} index={idx} onIndex={(k) => setOpen(list[k].id)} onClose={() => setOpen(null)} selected={sel.has(list[idx].id)} onSelect={() => toggle(list[idx].id, false)} locale={locale} t={t} />, document.body)}
     </section>
   );
 }
@@ -326,7 +328,7 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
   );
 }
 
-function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, t }: { items: Item[]; index: number; onIndex: (k: number) => void; onClose: () => void; selected: boolean; onSelect: () => void; locale: string; t: T }) {
+function Lightbox({ trigger, items, index, onIndex, onClose, selected, onSelect, locale, t }: { trigger: React.RefObject<HTMLButtonElement | null>; items: Item[]; index: number; onIndex: (k: number) => void; onClose: () => void; selected: boolean; onSelect: () => void; locale: string; t: T }) {
   const it = items[index];
   const kind = kindOf(it);
   const { url, unavailable } = useDisplayUrl(it.blob, it.name);
@@ -339,24 +341,11 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const [mode, setMode] = useState<"slider" | "side" | "result">("slider");
   const [text, setText] = useState<string | null>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const dialog = useDialog<HTMLDivElement>(true, onClose, { initialFocus: close, trigger, portal: true });
   const touch = useRef<number | null>(null);
   const fingers = useRef(0);
   const go = useCallback((d: number) => { const k = index + d; if (k >= 0 && k < items.length) { onIndex(k); setZoom(0); setDim(null); } }, [index, items.length, onIndex]);
 
-  useEffect(() => { close.current?.focus(); const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight") go(1);
-      else if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(8, (z || 1) * 1.5));
-      else if (e.key === "-") setZoom((z) => (z <= 1 ? 0 : z / 1.5));
-      else if (e.key === "0") setZoom(0);
-      else if (e.key === " " && (e.target as HTMLElement)?.tagName !== "INPUT") { e.preventDefault(); onSelect(); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [go, onClose, onSelect]);
   useEffect(() => {
     let live = true;
     if (kind === "text" && it.blob.size < 2_000_000) it.blob.text().then((s) => live && setText(s));
@@ -365,13 +354,27 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
 
   const imgStyle = zoom && dim ? { width: dim[0] * zoom, maxWidth: "none", maxHeight: "none" } : undefined;
   return (
-    <div role="dialog" aria-modal="true" aria-label={it.name} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr_auto] bg-black/95 text-white"
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label={it.name} tabIndex={-1} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr_auto] bg-black/95 text-white"
+      onKeyDown={(e) => {
+        const target = e.target instanceof HTMLElement ? e.target : null;
+        // Let range sliders, media and other inputs use their own shortcuts.
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || target?.closest("input, select, textarea, audio, video, [contenteditable]")) return;
+        const rtl = e.currentTarget.closest("[dir=rtl]") !== null;
+        if (e.key === "ArrowRight") go(rtl ? -1 : 1);
+        else if (e.key === "ArrowLeft") go(rtl ? 1 : -1);
+        else if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(8, (z || 1) * 1.5));
+        else if (e.key === "-") setZoom((z) => (z <= 1 ? 0 : z / 1.5));
+        else if (e.key === "0") setZoom(0);
+        else if (e.key === " " && !target?.closest("button, a[href]")) onSelect();
+        else return;
+        e.preventDefault();
+      }}
       onPointerDown={(e) => { fingers.current++; touch.current = fingers.current > 1 || (e.target as HTMLElement).closest("input, button, select, label") ? null : e.clientX; }}
       onPointerUp={(e) => {
         fingers.current = Math.max(0, fingers.current - 1);
         // A swipe steps; a pinch, or a swipe while pinch-zoomed in, only moves the picture.
         const pinched = (window.visualViewport?.scale ?? 1) > 1.01;
-        if (touch.current !== null && !zoom && !pinched && Math.abs(e.clientX - touch.current) > 60) go(e.clientX < touch.current ? 1 : -1);
+        if (touch.current !== null && !zoom && !pinched && Math.abs(e.clientX - touch.current) > 60) go((e.clientX < touch.current) !== (document.dir === "rtl") ? 1 : -1);
         touch.current = null;
       }}
       onPointerCancel={() => { fingers.current = 0; touch.current = null; }}>

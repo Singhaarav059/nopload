@@ -63,7 +63,7 @@ const knownFor = (lang, slug, variant) => known.find((k) => k.slug === slug && k
 
 const tmp = mkdtempSync(join(tmpdir(), "e2e-tools-"));
 const fxDir = join(tmp, "fixtures");
-const fx = (n) => (n.startsWith("/") ? n : [ "photo.jpg", "logo.png", "form.pdf", "truncated.pdf", "missing-xref.pdf", "page.html", "with-blank.pdf", "photo-page.pdf" ].includes(n) ? join(fxDir, n) : join(fixtures, n));
+const fx = (n) => (n.startsWith("/") ? n : n.startsWith("organize-") || [ "photo.jpg", "logo.png", "form.pdf", "truncated.pdf", "missing-xref.pdf", "page.html", "with-blank.pdf", "photo-page.pdf" ].includes(n) ? join(fxDir, n) : join(fixtures, n));
 
 if (fixtureEngine !== engine) {
   // The fixtures are ordinary file bytes. They can be kept identical across
@@ -131,6 +131,7 @@ for (const lang of langs) {
       h.lang = lang;
       let r, stage = "load and hydrate";
       try {
+        if (v.viewport) await page.setViewportSize(v.viewport);
         // open() still requires the tool's React controls to hydrate. Waiting
         // first for window.load would also wait for unrelated images and prefetches.
         await open(page, `/${lang}/${slug}`, { waitUntil: "domcontentloaded" });
@@ -142,6 +143,11 @@ for (const lang of langs) {
           stage = "custom tool interaction";
           r = await (v.run ?? spec.run)(h);
         } else {
+          if (v.viewport && v.viewport.width < 860) {
+            const sheet = page.locator('main button[aria-controls="ws-opts"]');
+            await sheet.waitFor({ state: "visible", timeout: 30000 });
+            if (await sheet.getAttribute("aria-expanded") === "false") await sheet.click();
+          }
           await page.waitForSelector("main aside.card", { timeout: 30000 });
           stage = "prepare options";
           if (spec.prepare) await spec.prepare(h, variant);

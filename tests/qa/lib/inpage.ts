@@ -7,7 +7,7 @@ import { runKitTool, type Out, type Vals } from "@/lib/kit/types";
 import { PDFDocument } from "pdf-lib";
 import { readExif } from "@/lib/kit/lib/exif";
 
-type Spec = { text?: string; text2?: string; files?: string[]; o?: Vals; full?: boolean };
+type Spec = { text?: string; text2?: string; files?: string[]; o?: Vals; full?: boolean; abortOnFrame?: boolean };
 
 let FULL = false;
 const fxCache = new Map<string, Promise<File>>();
@@ -292,7 +292,8 @@ async function blobs(slug: string, spec: Spec) {
   const files = await Promise.all((spec.files ?? []).map(fx));
   const t0 = performance.now();
   let out: Out;
-  try { out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => {} }); }
+  const controller = spec.abortOnFrame ? new AbortController() : undefined;
+  try { out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, signal: controller?.signal, progress: (p) => { if (p > 0) controller?.abort(); } }); }
   catch (e) { return { error: String((e as Error)?.message ?? e).slice(0, 400) }; }
   const ms = Math.round(performance.now() - t0);
   const o = out as Record<string, unknown>;
@@ -313,7 +314,7 @@ const startsOnFile = (t: (typeof KIT)[number]) => {
   return typeof start === "string" && !!t.convert?.files?.includes(start) ? start : null;
 };
 const meta = KIT.map((t) => ({
-  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live,
+  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live, convert: t.convert, under: t.under,
   sample: t.sample, sample2: t.sample2,
   opts: (t.opts ?? []).map((o) => ({ ...o, choices: "choices" in o ? o.choices.map((c) => (Array.isArray(c) ? c[0] : c)) : undefined })),
 }));

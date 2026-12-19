@@ -84,12 +84,16 @@ export async function videoWritable(format: VideoFormatId | "avi", codec: VCodec
   return codec === "auto" ? km("This browser can't encode any video codec that {format} holds.", { format: VIDEO_FORMATS[format].label }) : CODECS_FOR[format].includes(codec) ? km("This browser can't encode {codec}.", { codec: VCODECS[codec].label }) : km("This browser can't encode {codec} (and {format} can't hold it).", { codec: VCODECS[codec].label, format: VIDEO_FORMATS[format].label });
 }
 
-export async function probeVideo(file: Blob) {
+export async function probeVideo(file: Blob, { relativeToPicture = false } = {}) {
   const m = await lib();
   const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
   try {
     const v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
-    const duration = await input.computeDuration();
+    // A TS clip can start at a non-zero timestamp. The soundtrack is mixed
+    // against the rebased picture track, not the original absolute end time.
+    const duration = relativeToPicture && v
+      ? (await v.computeDuration()) - (await v.getFirstTimestamp())
+      : await input.computeDuration();
     return {
       duration, hasAudio: !!a, hasVideo: !!v,
       width: v ? await v.getDisplayWidth() : 0, height: v ? await v.getDisplayHeight() : 0,

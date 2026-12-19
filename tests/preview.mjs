@@ -67,6 +67,11 @@ await test("page numbers, facing pages and a custom template", () => {
   return compare("pageNumbers", runNumbers(o), o, 1);
 });
 
+await test("page numbers starting at zero agree between preview and export", () => {
+  const o = numbers("bottom-center", { startAt: 0, numberFormat: "custom", template: "LABEL-{page}/{pages}" });
+  return compare("pageNumbers", runNumbers(o), o, 0);
+});
+
 const wm = { markType: "text", markText: "DRAFT", fontSize: 60, color: "#cc0000", imageScale: 50, position: "middle-center", mosaic: false, opacity: 100, rotation: 45, layer: "over", pageRange: "", font: "helvetica", markBox: false, tileSpacing: 100 };
 for (const [position, index] of [["middle-center", 0], ["top-left", 1], ["bottom-right", 2]]) {
   await test(`watermark ${position}, page ${index + 1}: preview within 2 pt of the output`, () => {

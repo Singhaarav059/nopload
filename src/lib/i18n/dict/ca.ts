@@ -2682,7 +2682,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Baix",
   "ed.cropLeft": "Esquerra",
   "opt.mergeSeparator": "Una pàgina en blanc entre fitxers",
-  "opt.mergePages": "Pàgines de cada fitxer: una línia per fitxer, en l’ordre de dalt (una línia buida pren tot el fitxer)",
+  "opt.mergeFirstPages": "Només la primera pàgina de cada fitxer",  "opt.mergePages": "Pàgines de cada fitxer: una línia per fitxer, en l’ordre de dalt (una línia buida pren tot el fitxer)",
   "tool.merge.q6": "Puc combinar només algunes pàgines de cada fitxer?",
   "tool.merge.a6": "Sí. A Pàgines de cada fitxer, escriu una línia per fitxer en l’ordre mostrat, com 1-3 per al primer i 5-9 per al segon. Deixa una línia buida per prendre tot el fitxer. Les pàgines surten en l’ordre escrit, així que 3, 1-2 posa primer la pàgina 3.",
   "opt.compressGray": "Imatges en escala de grisos",

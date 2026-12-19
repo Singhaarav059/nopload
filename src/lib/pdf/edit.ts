@@ -289,7 +289,7 @@ export async function markLayer(
     }, onto);
   } else if (tool === "pageNumbers") {
     await pageNumbers(file, {
-      position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt) || 1, pageRange: s(o.pageRange),
+      position: s(o.position), numberFormat: s(o.numberFormat), startAt: o.startAt === undefined ? 1 : n(o.startAt), pageRange: s(o.pageRange),
       skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: !!o.facing,
       template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
       batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), freeMargin: !!o.freeMargin, labels,
@@ -318,7 +318,8 @@ export function numberedPages(total: number, o: { pageRange: string; skipFirst: 
 // A number as the index shows it: the Bates label, or the number in its style.
 export function numberText(n: number, o: { numberFormat: string; numberStyle?: string; batesPrefix?: string; batesDigits?: number }) {
   if (o.numberFormat !== "bates") return formatNumber(n, o.numberStyle ?? "1");
-  const digits = Math.min(12, Math.max(1, Math.round(o.batesDigits ?? 6)));
+  const count = Number(o.batesDigits ?? 6);
+  const digits = Number.isFinite(count) ? Math.min(20, Math.max(1, Math.round(count))) : 6;
   return `${o.batesPrefix ?? ""}${String(n).padStart(digits, "0")}`;
 }
 

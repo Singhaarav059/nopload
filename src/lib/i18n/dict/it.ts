@@ -2682,7 +2682,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Sotto",
   "ed.cropLeft": "Sinistra",
   "opt.mergeSeparator": "Una pagina vuota tra i file",
-  "opt.mergePages": "Pagine da ogni file: una riga per file, nell’ordine sopra (una riga vuota prende tutto il file)",
+  "opt.mergeFirstPages": "Solo la prima pagina di ogni file",  "opt.mergePages": "Pagine da ogni file: una riga per file, nell’ordine sopra (una riga vuota prende tutto il file)",
   "tool.merge.q6": "Posso unire solo alcune pagine di ogni file?",
   "tool.merge.a6": "Sì. In Pagine da ogni file scrivi una riga per file nell’ordine mostrato, come 1-3 per il primo e 5-9 per il secondo. Lascia una riga vuota per prendere tutto il file. Le pagine escono nell’ordine scritto, quindi 3, 1-2 mette prima la pagina 3.",
   "opt.compressGray": "Immagini in scala di grigi",

@@ -30,7 +30,8 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
   const [draft, setDraft] = useState("");
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // Compare edits with the last downloaded reading, not the initial OCR guess.
+  const [committed, setCommitted] = useState<Proof["pages"] | null>(null);
   const [drawn, setDrawn] = useState<{ page: number; w: number; h: number; to: (x: number, y: number) => number[] } | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const bitmap = useRef<HTMLCanvasElement | null>(null);
@@ -42,7 +43,8 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
   const key = (p: number, w: number) => `${p}:${w}`;
   const flagged = useMemo(() => pages.flatMap((pg, p) => pg.words.flatMap((w, i) => (w.conf < PROOF_BELOW ? [{ p, w: i }] : []))), [pages]);
   const left = flagged.filter((f) => !seen.has(key(f.p, f.w))).length;
-  const changed = pages.some((pg, p) => pg.words.some((w, i) => w.text !== proof.pages[p].words[i].text || w.on !== proof.pages[p].words[i].on));
+  const baseline = committed ?? proof.pages;
+  const changed = pages.some((pg, p) => pg.words.some((w, i) => w.text !== baseline[p].words[i].text || w.on !== baseline[p].words[i].on));
 
   // Draw the page being proofread (pdf.js), wide enough that a word can be enlarged from it.
   useEffect(() => {
@@ -107,7 +109,6 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
   const mark = (p: number, w: number) => setSeen((s) => new Set(s).add(key(p, w)));
   const edit = (patch: Partial<ProofWord>) => {
     if (!pick) return;
-    setSaved(false);
     setPages((all) => all.map((pg, p) => (p !== pick.p ? pg : { ...pg, words: pg.words.map((w, i) => (i === pick.w ? { ...w, ...patch } : w)) })));
   };
   const resolve = (patch: Partial<ProofWord>) => {
@@ -125,7 +126,7 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
       const { applyProof } = await import("@/lib/pdf/ocr-proof");
       const blob = await applyProof(proof.original, pages);
       onFixed(blob);
-      setSaved(true);
+      setCommitted(pages);
     } finally {
       setBusy(false);
     }
@@ -203,10 +204,10 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={save}>
+        <button type="button" className="btn btn-primary" data-proof-save disabled={busy || !changed} onClick={save}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {t("ocrp.save")}
         </button>
-        {saved && <span className="text-[14px] text-ink-2" data-proof-saved>{t("ocrp.saved")}</span>}
+        {committed && !changed && <span className="text-[14px] text-ink-2" data-proof-saved>{t("ocrp.saved")}</span>}
       </div>
     </section>
   );

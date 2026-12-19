@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   MousePointer2, Type, ImagePlus, Pencil, Highlighter, Square, Circle, Minus, ArrowUpRight, Eraser, Link2, Signature as SignatureIcon,
-  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2, Italic, MoreHorizontal, ChevronsLeft,
+  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2, Italic, MoreHorizontal, ChevronsLeft, Search,
 } from "lucide-react";
 
 const SIMPLE_TOOLS = new Set<Tool>(["edit", "text", "image", "whiteout", "sign"]);
@@ -42,6 +42,8 @@ import { textOfKey } from "@/lib/pdf/edit/shape";
 import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
 import { PageView, ellipsePath, rectPath, type Drawn, type Pick, type Tool } from "./PageView";
+import { Find } from "./Find";
+import { uniqueEditableMatch } from "@/lib/pdf/edit/find-editable";
 import { TextBox, indexAt, laidOut, typeAhead, type Editing } from "./TextBox";
 import { sizeOf, toScreen, type View } from "./geometry";
 import { fileKey, forget, keep, kept, tidy, type Kept } from "./autosave";
@@ -100,6 +102,14 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const [restore, setRestore] = useState<Kept | null>(null);
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const closeFind = () => { setFindOpen(false); findButton.current?.focus(); };
+  const goToFoundPage = useCallback((pos: number) => {
+    const scroll = scroller.current;
+    const page = scroll?.querySelectorAll<HTMLElement>(".pe2-page")[pos];
+    if (scroll && page) scroll.scrollTop += page.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+  }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [ink, setInk] = useState<{ color: Color; width: number; fill: Color | null }>({ color: SWATCHES[2], width: 2, fill: null });
   const [linkDraft, setLinkDraft] = useState<{ page: number; rect: [number, number, number, number] } | null>(null);
@@ -388,7 +398,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
 
   // ---- text editing ----
   const styleOf = useCallback((p: Para | null): TextStyle => p?.styles[p.lines[0]?.styles[0] ?? 0] ?? { font: "plain:arimo:r:n", size: 12, color: { space: "g", c: [0] }, mode: 0, tc: 0, tw: 0, tz: 1, rise: 0 }, []);
-  const startEditing = useCallback((page: number, para: Para, at: Pt | null) => {
+  const startEditing = useCallback((page: number, para: Para, at: Pt | null, range?: { from: number; to: number }) => {
     const chars: RichChar[] = paraChars(para);
     const left: Pt = [para.lines[0].origin[0] + para.dir[0] * para.left, para.lines[0].origin[1] + para.dir[1] * para.left];
     const e: Editing = {
@@ -397,6 +407,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       caret: chars.length, anchor: chars.length, changed: false, undo: [], redo: [],
     };
     if (at) { const i = indexAt(e, laidOut(e, measure), at); e.caret = e.anchor = i; }
+    if (range) { e.anchor = range.from; e.caret = range.to; }
     typeAhead.on = true;
     typeAhead.buf = "";
     setEditing(e);
@@ -664,11 +675,22 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     const onKey = (ev: KeyboardEvent) => {
       // A picture open in the image editor: its keys are its own (its undo isn't the PDF's).
       if (editingImage) return;
-      const target = ev.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable]") && !target.matches("[data-pe-input]")) return;
-      if (target.matches("[data-pe-input]")) return; // the text box handles its own keys
+      const target = ev.target instanceof HTMLElement ? ev.target : null;
+      const inFind = !!target?.closest(".pe2-find");
+      const inInput = !!target?.closest("input, textarea, select, [contenteditable]");
       const mod = ev.metaKey || ev.ctrlKey;
       const k = ev.key.toLowerCase();
+      if (doc && mod && k === "f" && !ev.shiftKey && !ev.altKey && (inFind || !inInput)) {
+        ev.preventDefault();
+        if (findOpen) {
+          const field = shell.current?.querySelector<HTMLInputElement>('.pe2-find input[type="search"]');
+          field?.focus();
+          field?.select();
+        } else setFindOpen(true);
+        return;
+      }
+      // Search controls and query undo must never change the document.
+      if (inFind || inInput) return;
       if (mod && k === "z" && !ev.shiftKey) { ev.preventDefault(); void undo(); }
       else if (mod && (k === "y" || (k === "z" && ev.shiftKey))) { ev.preventDefault(); void redo(); }
       else if (mod && k === "s") { ev.preventDefault(); void save(); }
@@ -818,6 +840,13 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
             <input type="range" min={20} max={Math.max(40, (viewOf(editing.page)?.box[2] ?? 600) - (viewOf(editing.page)?.box[0] ?? 0))} step={1} value={editing.layout.width}
               onChange={(ev) => relayout({ width: parseFloat(ev.target.value) })} />
           </label>
+          {/* Late font and line-layout notes must not move a pressed action
+              in the scrollable phone inspector. */}
+          <div className="pe2-row">
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
+            {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
+            <button type="button" className="btn btn-sm" onClick={() => void finishEditing(true)}>{t("pe2.done")}</button>
+          </div>
           {borrowedHere.length > 0 && <p className="pe2-note" data-borrowed>{t("pe2.borrowed", { chars: borrowedHere.join(" "), font: fontLabel(editStyle?.font) })}</p>}
           {cantDraw.length > 0 && <p className="pe2-note pe2-warn" role="status">{t("pe2.cantDraw", { chars: cantDraw.join(" ") })}</p>}
           {editing.para && laidOut(editing, measure).length > editing.para.lines.length && (
@@ -826,11 +855,6 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               <button type="button" className="btn btn-sm" data-push onClick={() => void finishEditing(true, true)}>{t("pe2.pushBelow")}</button>
             </div>
           )}
-          <div className="pe2-row">
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
-            {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
-            <button type="button" className="btn btn-sm" onClick={() => void finishEditing(true)}>{t("pe2.done")}</button>
-          </div>
         </section>
       ) : pickedImage ? (
         <section aria-label={t("pe2.objImage")}>
@@ -941,6 +965,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           </button>
         </div>
         <div className="pe2-sep" />
+        <button ref={findButton} type="button" className="pe2-btn" aria-label={t("viewer.searchPlaceholder")} title={t("viewer.searchPlaceholder")} aria-expanded={findOpen} disabled={!doc} onClick={() => findOpen ? closeFind() : setFindOpen(true)}><Search size={18} aria-hidden /></button>
         <button type="button" className="pe2-btn" aria-label={t("pe2.undo")} title={`${t("pe2.undo")} (Ctrl+Z)`} disabled={!ops.length || busy} onClick={() => void undo()}><Undo2 size={18} /></button>
         <button type="button" className="pe2-btn" aria-label={t("pe2.redo")} title={`${t("pe2.redo")} (Ctrl+Shift+Z)`} disabled={!redoOps.length || busy} onClick={() => void redo()}><Redo2 size={18} /></button>
         {!phone && <>
@@ -957,6 +982,17 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} aria-hidden /> {actionLabel}</button>
         {phone && <button type="button" className="pe2-btn pe2-options" aria-pressed={sheetOpen || !!editing || !!pick} onClick={() => setSheetOpen((o) => !o)}><SlidersHorizontal size={18} aria-hidden /><span>{t("pe2.options")}</span></button>}
       </div>
+      {findOpen && doc && <Find doc={doc.pdf} go={goToFoundPage} close={closeFind} editAction={(position, query, matchCase, wholeWords) => {
+        const page = order[position], model = models[page]?.model;
+        if (busy || editing || !model) return null;
+        const match = uniqueEditableMatch(model.paras, paraChars, query, matchCase, wholeWords);
+        if (!match) return null;
+        return () => {
+          setFindOpen(false);
+          startEditing(page, match.para, null, match);
+          requestAnimationFrame(() => scroller.current?.querySelector(".pe2-caret")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+        };
+      }} />}
       {restore && (
         <div className="pe2-banner" role="status">
           <span>{restoreFailed && <strong>{t("res.error")}. </strong>}{t("pe2.restoreAsk", { n: restore.ops.length })}</span>

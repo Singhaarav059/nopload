@@ -2654,7 +2654,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.cropBottom": "Dół",
   "ed.cropLeft": "Lewo",
   "opt.mergeSeparator": "Pusta strona między plikami",
-  "opt.mergePages": "Strony z każdego pliku: jeden wiersz na plik, w kolejności powyżej (pusty wiersz bierze cały plik)",
+  "opt.mergeFirstPages": "Tylko pierwsza strona każdego pliku",  "opt.mergePages": "Strony z każdego pliku: jeden wiersz na plik, w kolejności powyżej (pusty wiersz bierze cały plik)",
   "tool.merge.q6": "Czy mogę połączyć tylko niektóre strony każdego pliku?",
   "tool.merge.a6": "Tak. W polu „Strony z każdego pliku” wpisz jeden wiersz na plik w pokazanej kolejności, np. 1-3 dla pierwszego i 5-9 dla drugiego. Zostaw wiersz pusty, aby wziąć cały plik. Strony wychodzą w kolejności wpisania, więc 3, 1-2 stawia stronę 3 na początku.",
   "opt.compressGray": "Obrazy w skali szarości",

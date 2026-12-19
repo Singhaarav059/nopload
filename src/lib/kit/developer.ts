@@ -5,6 +5,7 @@ import { parseCsv } from "./lib/csv";
 import { parseRegex, explainRegex, railroadSvg } from "./lib/regexplain";
 import { md5, crc32, digest, hmac, b64url, fromB64url, utf8, b64, hex } from "./lib/hash";
 import { km } from "./msg";
+import { formatJsonLossless, relaxJsonSource } from "./lib/json-format";
 
 const d = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
   ({ family: "developer", input: "text", live: true, ...x });
@@ -752,20 +753,23 @@ export const DEV_TOOLS: KitTool[] = [
     return { parts: [{ text: shown, name: "morse.txt" }, { audio: wav(buf), name: "morse.wav", note: km("{wpm} wpm, {hz} Hz", { wpm: fmt(+o.wpm), hz: fmt(f) }) }] };
   } }),
   d({ slug: "json-minifier", name: "JSON Minifier", desc: "Remove all whitespace from JSON, and see how much smaller it gets", sample: pretty(json(JSON_SAMPLE)), opts: [tog("sort", "Sort keys A to Z"), tog("nulls", "Drop null values"), tog("escape", "Escape non-ASCII as \\u (pure ASCII output)")], run: ({ text, o }) => {
-    let v: unknown; try { v = json(text); } catch (e) { return { error: (e as Error).message }; }
-    const strip = (x: unknown): unknown => Array.isArray(x) ? x.map(strip) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).filter(([, y]) => y !== null).map(([k, y]) => [k, strip(y)])) : x;
-    if (o.nulls) v = strip(v);
-    if (o.sort) v = sortKeys(v);
-    let out = JSON.stringify(v);
-    if (o.escape) out = out.replace(/[\u007f-￿]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    let out: string;
+    try { out = formatJsonLossless(text, { sort: !!o.sort, dropNulls: !!o.nulls, ascii: !!o.escape }); }
+    catch (e) { return { error: jsonProblem(e, text) ?? (e as Error).message }; }
     return { parts: [{ stats: [[km("Before"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(text).length) })], [km("After"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(out).length) })], [km("Saved"), `${fmt(100 - (utf8(out).length / Math.max(1, utf8(text).length)) * 100, 0)}%`]] }, { text: out, lang: "json", name: "data.min.json" }] };
   } }),
-  d({ slug: "json-sort-keys", name: "JSON Sort Keys", desc: "Sort object keys A to Z (or Z to A), all the way down, and arrays too if you want", sample: JSON_SAMPLE, opts: [sel("order", "Order", [["asc", "A to Z"], ["desc", "Z to A"], ["natural", "Natural (item2 before item10)"]]), tog("deep", "Nested objects too", true), tog("arrays", "Also sort arrays of plain values"), sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]])], run: ({ text, o }) => {
-    let v: unknown; try { v = json(text); } catch (e) { return { error: (e as Error).message }; }
+  d({ slug: "json-sort-keys", name: "JSON Sort Keys", desc: "Sort object keys A to Z (or Z to A), all the way down, and arrays too if you want", sample: JSON_SAMPLE, opts: [{ ...sel("order", "Order", [["asc", "A to Z"], ["desc", "Z to A"], ["natural", "Natural (item2 before item10)"]]), help: "As text" }, tog("deep", "Nested objects too", true), tog("arrays", "Also sort arrays of plain values"), sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]])], run: ({ text, o }) => {
     const coll = new Intl.Collator(undefined, { numeric: o.order === "natural" });
-    const cmp = (a: string, b: string) => (o.order === "desc" ? -1 : 1) * coll.compare(a, b);
-    const go = (x: unknown, top: boolean): unknown => Array.isArray(x) ? (o.arrays && x.every((y) => y === null || typeof y !== "object") ? [...x].sort((a, b) => cmp(String(a), String(b))) : x.map((y) => (o.deep ? go(y, false) : y))) : x && typeof x === "object" && (top || o.deep) ? Object.fromEntries(Object.keys(x).sort(cmp).map((k) => [k, go((x as Record<string, unknown>)[k], false)])) : x;
-    return { text: JSON.stringify(go(v, true), null, o.ind === "tab" ? "\t" : +o.ind || 2), lang: "json", name: "sorted.json" };
+    const compare = (a: string, b: string) => (o.order === "desc" ? -1 : 1) * coll.compare(a, b);
+    try {
+      const out = formatJsonLossless(text, {
+        indent: o.ind === "tab" ? "\t" : +o.ind || 2,
+        organize: { compare, nested: Boolean(o.deep), arrays: Boolean(o.arrays) },
+      });
+      return { text: out, lang: "json", name: "sorted.json" };
+    } catch (e) {
+      return { error: e instanceof SyntaxError ? jsonProblem(e, text) ?? e.message : (e as Error).message };
+    }
   } }),
   d({ slug: "json-flatten", name: "JSON Flatten", desc: "Nested JSON into dot.path keys, as JSON or a CSV-ready table", sample: JSON_SAMPLE, opts: [tx("sep", "Separator", "."), sel("arr", "Array indexes as", [["brackets", "tags[0]"], ["dots", "tags.0"]]), sel("as", "Output", [["json", "JSON object"], ["table", "Table (path, value)"]])], run: ({ text, o }) => { let v: unknown; try { v = json(text); } catch (e) { return { error: (e as Error).message }; } let f = flatten(v, "", {}, String(o.sep) || "."); if (o.arr === "dots") f = Object.fromEntries(Object.entries(f).map(([k, x]) => [k.replace(/\[(\d+)\]/g, (_, i, at) => (at ? String(o.sep) : "") + i), x])); return o.as === "table" ? { table: { head: [km("Path"), km("Value")], rows: Object.entries(f).map(([k, x]) => [k, x === null ? "null" : typeof x === "object" ? JSON.stringify(x) : String(x)]) }, csv: true } : { text: pretty(f), lang: "json", name: "flat.json" }; } }),
   d({ slug: "json-unflatten", name: "JSON Unflatten", desc: "dot.path keys back into nested JSON", sample: `{"owner.country":"IN","owner.since":2026,"tags[0]":"pdf","tags[1]":"image"}`, opts: [tx("sep", "Separator", ".")], run: ({ text, o }) => pretty(unflatten(json(text), String(o.sep) || ".")) }),
@@ -851,10 +855,9 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "css-minifier", name: "CSS Minifier", desc: "Compress CSS: comments, spaces and last semicolons go", sample: "/*! Theme v1 | MIT */\n.btn {\n  color: #ffffff; /* white */\n  margin: 0px auto;\n  padding: 8px 16px;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true), tog("short", "Shorten colours and zeros (#ffffff → #fff, 0px → 0)", true)], run: ({ text, o }) => { const m = minifyCss(text, { keep: !!o.keep, short: !!o.short }); return { parts: [{ stats: [[km("Before"), `${text.length} B`], [km("After"), `${m.length} B`], [km("Saved"), `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, { text: m, name: "style.min.css" }] }; } }),
   d({ slug: "js-minifier", name: "JavaScript Minifier", desc: "Strip comments and spare whitespace from JavaScript (safe, light)", sample: "/*! adder v1 | MIT */\n// add two numbers\nfunction add(a, b) {\n  /* simple */\n  return a + b;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true)], run: ({ text, o }) => { const m = minifyJs(text, !!o.keep); return { parts: [{ stats: [[km("Before"), `${text.length} B`], [km("After"), `${m.length} B`], [km("Saved"), `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, { text: m, name: "script.min.js" }] }; } }),
   d({ slug: "json-formatter-dev", name: "JSON Beautifier", desc: "Indent JSON with spaces or tabs, sort its keys, and see exactly where invalid JSON breaks", featured: true, sample: JSON_SAMPLE, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("lenient", "Accept comments, trailing commas and single quotes (JSON5-ish)")], run: ({ text, o }) => {
-    let src = text;
-    if (o.lenient) src = src.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str ?? "").replace(/,(\s*[}\]])/g, "$1").replace(/'((?:[^'\\]|\\.)*)'/g, (_, x) => JSON.stringify(x.replace(/\\'/g, "'"))).replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":');
-    try { const v = json(src); return { text: JSON.stringify(o.sort ? sortKeys(v) : v, null, o.ind === "t" ? "\t" : +o.ind), lang: "json", name: "data.json" }; }
-    catch (e) { const m = String((e as Error).message); const lc = m.match(/line (\d+), column (\d+)/); return { error: lc ? `${m}\n\n${src.split("\n")[+lc[1] - 1]?.slice(0, 200)}\n${" ".repeat(Math.max(0, Math.min(200, +lc[2] - 1)))}^` : m }; }
+    const src = o.lenient ? relaxJsonSource(text) : text;
+    try { return { text: formatJsonLossless(src, { indent: o.ind === "t" ? "\t" : +o.ind, sort: !!o.sort }), lang: "json", name: "data.json" }; }
+    catch (e) { const m = jsonProblem(e, src) ?? (e as Error).message; const lc = m.match(/line (\d+), column (\d+)/); return { error: lc ? `${m}\n\n${src.split("\n")[+lc[1] - 1]?.slice(0, 200)}\n${" ".repeat(Math.max(0, Math.min(200, +lc[2] - 1)))}^` : m }; }
   } }),
   d({ slug: "html-playground", name: "HTML Playground", desc: "Write HTML, CSS and JavaScript with a live preview", input: "none", custom: "playground", keywords: "codepen jsfiddle" }),
   d({ slug: "css-playground", name: "CSS Playground", desc: "Try CSS against your own markup, live", input: "none", custom: "playground" }),
