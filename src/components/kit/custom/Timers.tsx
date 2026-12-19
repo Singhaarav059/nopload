@@ -266,7 +266,8 @@ export function Pomodoro() {
     }, 250);
     return () => clearInterval(h);
   }, [end, phase, count, auto, len, next, sound, t]);
-  useEffect(() => { setTitle(end !== null ? (phase === "focus" ? t("{time} · Focus", { time: clock(remaining, false) }) : t("{time} · Break", { time: clock(remaining, false) })) : t("Pomodoro")); });
+  const time = clock(Math.ceil(Math.max(0, remaining) / 1000) * 1000, false);
+  useEffect(() => { setTitle(end !== null ? (phase === "focus" ? t("{time} · Focus", { time }) : t("{time} · Break", { time })) : t("Pomodoro")); });
   const go = (p: Phase) => { setPhase(p); setEnd(null); setLeft(null); };
   const start = () => { audio(); setEnd(tnow() + (left ?? total)); };
   const pause = () => { if (end !== null) { setLeft(end - tnow()); setEnd(null); } };
@@ -275,7 +276,7 @@ export function Pomodoro() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2" role="tablist">{(Object.keys(names) as Phase[]).map((p) => <button key={p} role="tab" aria-selected={phase === p} type="button" className={`pill h-9 px-4 ${phase === p ? "bg-brand text-brand-ink" : ""}`} onClick={() => go(p)}>{names[p]}</button>)}</div>
-      <Face text={clock(Math.max(0, remaining), false)} sub={t("{phase} · {n|one:# focus session|other:# focus sessions} done today", { phase: names[phase], n: count })} ratio={1 - Math.max(0, remaining) / total} />
+      <Face text={time} sub={t("{phase} · {n|one:# focus session|other:# focus sessions} done today", { phase: names[phase], n: count })} ratio={1 - Math.max(0, remaining) / total} />
       <div className="flex flex-wrap gap-2">
         {end === null ? <button type="button" className="btn btn-primary" onClick={start}><Play size={16} />{left !== null ? t("Resume") : t("Start")}</button> : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />{t("Pause")}</button>}
         <button type="button" className="btn" onClick={() => go(phase)}><RotateCcw size={16} />{t("Reset")}</button>
