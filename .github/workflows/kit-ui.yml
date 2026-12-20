@@ -78,7 +78,8 @@ jobs:
       - name: Visual PDF comparison exports only changed pages
         if: matrix.part == 'custom' && !cancelled()
         env:
-          E2E_ONLY: "^visual-only"
+          E2E_ONLY: "^(visual-only|visual controls)"
+          QA_VISUAL_CONTROLS: "1"
         run: node tests/e2e/compare.mjs ${{ matrix.engine }}
       - name: Extract, Remove, and Rotate PDF native downloads
         if: matrix.part == 'custom' && !cancelled()

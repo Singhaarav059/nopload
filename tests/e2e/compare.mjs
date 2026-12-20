@@ -168,5 +168,33 @@ await suite(async ({ browser, test }) => {
     });
   }
 
+  if (process.env.QA_VISUAL_CONTROLS === "1") await test("visual controls cancel active scans and enforce 80-page limit", async () => {
+    const book = async (name, n) => {
+      const doc = await PDFDocument.create();
+      for (let i = 0; i < n; i++) doc.addPage([420, 300]).drawRectangle({ x: 11 + i, y: 20, width: 105, height: 75, color: rgb(0, 0, 0) });
+      const path = join(dir, name); writeFileSync(path, await doc.save()); return path;
+    };
+    const inA = await book("visual-80a.pdf", 80), inB = await book("visual-80b.pdf", 80), big = await book("visual-81.pdf", 81);
+    const prepare = async (x, y) => {
+      await open(page, "/en/compare-pdf");
+      await pick(page, [x, y]);
+      await page.getByRole("tab", { name: t["cmp.visualChanges"], exact: true }).click();
+    };
+    await prepare(inA, inB);
+    await page.getByRole("button", { name: t["cmp.visualRun"] }).click();
+    const cancel = page.getByRole("button", { name: t["cmp.visualCancel"] });
+    await cancel.click();
+    await cancel.waitFor({ state: "hidden" });
+    assert.equal(await page.getByText(t["cmp.visualNone"], { exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: t["cmp.exportPages"], exact: true }).count(), 0);
+    await page.getByRole("button", { name: t["cmp.visualRun"] }).click();
+    await page.getByText(t["cmp.visualNone"], { exact: true }).waitFor({ timeout: 30000 });
+    await prepare(inA, big);
+    await page.getByRole("button", { name: t["cmp.visualRun"] }).click();
+    await page.getByRole("alert").filter({ hasText: t["cmp.visualLimit"] }).waitFor();
+    assert.equal(await page.getByRole("button", { name: t["cmp.exportPages"], exact: true }).count(), 0);
+    return "Canceled active scan, then clean rerun of 80 pages; 81-page input explicitly rejected without an export";
+  });
+
   await ctx.close();
 });
