@@ -53,7 +53,7 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
   if (!total || total < 2) return null;
   const plan = detected && review ? reviewedSmartPlan(detected, review, total) : detected;
   const groups = smart ? plan?.groups : rangesGroups(options, total);
-  if (!groups?.length) return scanControl;
+  if (!groups?.length) return <div>{scanControl}</div>;
   const shown = groups.slice(0, MAX_FILES);
   const editable = plan ? editableSmartRanges(groups) : null;
   const defaults = plan ? smartPartNames(file.name, plan) : defaultPartNames(file.name, mode, groups, options.mergeRanges === true);

@@ -119,6 +119,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
   useEffect(() => { rememberRecent(tool.slug); }, [tool.slug]);
   const [qrReview, setQrReview] = useState<{ file: File; id: string; starts: number[]; review?: SmartReview } | null>(null);
+  const [qrSession, setQrSession] = useState(0);
   const [qrBusy, setQrBusy] = useState<File | null>(null);
   const onQrBusy = useCallback((file: File, busy: boolean) => setQrBusy(current => busy ? file : current === file ? null : current), []);
   const [savedReview, setSavedReview] = useState<{ file: File; keep: boolean; value: SmartReview } | null>(null);
@@ -142,7 +143,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     saveSettings(tool.id, tool.options, options);
   }, [tool, options]);
   const setOpt = (k: string, v: unknown) => { if (k === "splitMode") setQrReview(null); remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
-  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setQrReview(null); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
+  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setQrSession((n) => n + 1); setQrReview(null); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
   const changedOpts = tool.options.some((d) => "default" in d && d.key in options && String(options[d.key]) !== String(d.default));
   const savedLine = (fromSaved || changedOpts) && (
     <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -209,7 +210,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const keepDividers = options.dropBlank === false;
   const splitMode = String(options.splitMode ?? "ranges");
   const qrScope = tool.id === "split" && splitMode === "smart" && files.length === 1;
-  const qr = qrScope && qrReview?.file === files[0] && qrReview.id === items[0]?.id ? qrReview : null;
+  const qr = qrScope && qrReview && qrReview.file === files[0] && qrReview.id === items[0]?.id ? qrReview : null;
   const scanningQr = qrScope && qrBusy === files[0];
   const textReview = tool.id === "split" && files.length === 1 && savedReview && savedReview.file === files[0] && savedReview.keep === keepDividers ? savedReview.value : undefined;
   const smartReview = qr ? qr.review : textReview;
@@ -945,7 +946,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <div className="min-w-0">
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
-          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
+          {tool.id === "split" && files.length === 1 && <SplitPreview key={`${items[0].id}:${qrSession}`} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
             qrStarts={qr?.starts} qrBusy={scanningQr} onQrBusy={onQrBusy}
             onQrStarts={(file, starts) => setQrReview({ file, id: items[0].id, starts })} onQrReset={() => setQrReview(null)}
             onReview={(value) => qr ? setQrReview({ ...qr, review: value ?? undefined }) : setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
