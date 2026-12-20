@@ -1,0 +1,95 @@
+name: Focused hosted artifact QA
+on:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      preview_origin:
+        required: true
+        type: string
+      cloudflare_check_id:
+        required: true
+        type: string
+      vendor_revision:
+        required: true
+        type: string
+permissions:
+  contents: read
+  checks: read
+env:
+  QA_SHA: ${{ inputs.commit }}
+  BASE_URL: ${{ inputs.preview_origin }}
+  CHECK_ID: ${{ inputs.cloudflare_check_id }}
+  VENDOR_REV: ${{ inputs.vendor_revision }}
+jobs:
+  native-artifacts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Verify immutable deployment and vendor revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$QA_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const {BASE_URL, QA_SHA, CHECK_ID, VENDOR_REV, GH_TOKEN} = process.env;
+          assert.match(BASE_URL, /^https:\/\/[0-9a-f]{8}\.nopload\.pages\.dev$/);
+          assert.match(QA_SHA, /^[0-9a-f]{40}$/);
+          assert.match(CHECK_ID, /^[1-9][0-9]{0,19}$/);
+          assert.match(VENDOR_REV, /^[0-9a-f]{12}$/);
+          const res = await fetch('https://api.github.com/repos/Singhaarav059/nopload/check-runs/' + CHECK_ID, {
+            redirect: 'error', signal: AbortSignal.timeout(20000),
+            headers: {Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json'}
+          });
+          assert.ok(res.ok, 'Could not verify deployment check');
+          const c = await res.json();
+          assert.equal(c.name, 'Cloudflare Pages');
+          assert.equal(c.app?.slug, 'cloudflare-workers-and-pages');
+          assert.equal(c.head_sha, QA_SHA);
+          assert.equal(c.conclusion, 'success');
+          assert.ok(c.output.summary.includes("href='" + BASE_URL + "'"), 'Immutable preview did not match');
+          const vendor = await fetch(BASE_URL + '/vendor/' + VENDOR_REV + '/heif/worker.js', {
+            redirect: 'error', signal: AbortSignal.timeout(20000)
+          });
+          assert.ok(vendor.ok && /javascript/.test(vendor.headers.get('content-type') ?? ''), 'Pinned vendor worker unavailable');
+          await vendor.body?.cancel();
+          console.log({QA_SHA, BASE_URL, VENDOR_REV});
+          JS
+      - name: Install test dependencies only
+        run: time npm ci --ignore-scripts
+      - name: Install independent media decoders
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install browser and check fixture utilities
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          time npx playwright-core install --with-deps "$BROWSER"
+          command -v ffmpeg
+          command -v ffprobe
+      - name: Run unchanged download assertions
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          result=0
+          for suite in pdf-attachments-mixed pdf-bookmarks-no-headings heic-orientation-native; do
+            echo "::group::$suite"
+            time node "tests/qa/$suite.mjs" "$BROWSER" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
