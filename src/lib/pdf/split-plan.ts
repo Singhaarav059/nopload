@@ -121,9 +121,19 @@ export { runs as pageRuns };
 // invoice (or order, receipt) number that changes, separator or blank sheets,
 // or a letterhead that changes.
 export type PageSig = { lines: string[]; blank?: true };
-export type SmartSignal = "pageof" | "number" | "separator" | "letterhead";
+export type SmartSignal = "pageof" | "number" | "separator" | "letterhead" | "qr";
 export type SmartPlan = { signal: SmartSignal; groups: number[][]; names: (string | undefined)[]; separators: number[] };
 export type SmartReview = { cuts: number[]; omit: number[] };
+
+/** QR markers are page starts, never dividers or filenames. Both preview and
+ * export must call this with the same file-scoped one-based detections. */
+export function qrSmartPlan(starts: unknown, total: number): SmartPlan | null {
+  if (!Number.isSafeInteger(total) || total < 2 || !Array.isArray(starts) || !starts.length) return null;
+  if (!starts.every(p => typeof p === "number" && Number.isSafeInteger(p) && p >= 2 && p <= total)) return null;
+  const cuts = [...new Set<number>(starts)].map(p => p - 1).sort((a, b) => a - b);
+  const groups = toGroups(cuts, total);
+  return { signal: "qr", groups, names: groups.map(() => undefined), separators: [] };
+}
 
 export function proposedReview(plan: SmartPlan): SmartReview {
   const kept = new Set(plan.groups.flat());

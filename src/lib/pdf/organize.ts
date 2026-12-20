@@ -6,7 +6,7 @@ import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } f
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { defaultPartNames, fileNames, namedSplitMode, rangeLabel, readSignatures, reviewPartNames, reviewedSmartPlan, smartPartNames, smartSplit, uniquePartNames } from "./split-plan";
+import { defaultPartNames, fileNames, namedSplitMode, rangeLabel, readSignatures, qrSmartPlan, reviewPartNames, reviewedSmartPlan, smartPartNames, smartSplit, uniquePartNames } from "./split-plan";
 import type { Family } from "./fonts";
 import type { FaceSample } from "./stamplayout";
 
@@ -750,6 +750,8 @@ export type SplitOptions = {
   dropBlank?: boolean;
   // One explicitly reviewed Smart Split plan, scoped to a single source file.
   smartReview?: unknown;
+  // Only supplied for an explicitly scanned, single source PDF.
+  qrStarts?: unknown;
   // Optional local filename list, scoped to one source and a previewable mode.
   outputNames?: string;
   // "text": a page with this text on it (any case, spaces loose) starts a file; textNames names it after that line.
@@ -848,7 +850,9 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     if (opts.textNames) names = fileNames(bounds.map((b) => b.title)).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
   } else if (opts.splitMode === "smart") {
     // Where the document changes: page numbers starting again, a new invoice number, separator sheets or a new letterhead.
-    const proposed = smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
+    const proposed = opts.qrStarts !== undefined
+      ? qrSmartPlan(opts.qrStarts, total)
+      : smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
     if (!proposed) throw new PdfError("no_boundary", file.name);
     const plan = opts.smartReview === undefined ? proposed : reviewedSmartPlan(proposed, opts.smartReview, total);
     if (!plan) throw new PdfError("bad_ranges", file.name);
