@@ -2,7 +2,7 @@
 
 Pre-launch QA of every feature, on branch `claude/admiring-knuth-o5zu27` (cut from `combined` at dab5e50).
 
-Each round worked the same way: audit and test, fix what was found, then test again. This report is the state after the last round.
+Each round worked the same way: audit and test, fix what was found, then test again. This report records those historical test rounds, not a retest of the current draft. AllKit subsequently moved to a browser-only website; installation prompts, OS file handlers and the share target were removed.
 
 - **Per-test tables** (every kit tool, custom screen, site check, main-tool case and repository suite, per browser): [qa/RESULTS.md](qa/RESULTS.md). It is generated from `tests/qa/.results/` by `node tests/qa/summarize.mjs`.
 - **How to run everything again**: see [How to re-run](#how-to-re-run) at the end.
@@ -58,7 +58,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 |---|---|---|---|---|
 | 32 languages, RTL, language redirect | Every language at 375 and 1280 px; every key translated; Accept-Language redirect | Correct language and direction | works | site |
 | Contact page | Static build (mail app) and server build (API, validation) | Works in both | works | site, site-server, `test:server-routes` |
-| PWA, share target, offline | Manifest, file handlers, share target; offline after one visit | Installs; every tool works offline after one visit; a page never opened falls back to home, by design | works | site, site-server, e2e `share`, `offline`, `sw` |
+| Offline in the browser | Previously opened pages with required files cached | Some modes need an initial download; unvisited pages can fall back to the language’s home page. Earlier install/share tests predate the browser-only change. | Historic offline evidence only | e2e `offline`, `sw`; e2e `share` now checks browser-only behavior |
 | Privacy chip, CSP | 0 bytes sent after a tool run; CSP blocks inline and foreign scripts | Holds | works | site, e2e `csp`, `isolation` |
 | Phone tab bar (Home, Tools, Search, Workflows, More) | Pixel in Chromium, iPhone in WebKit: tab sizes, the lit label in 32 languages at 320 px, the Tools sheet (modal; closes with its button and Escape), Search to a tool, More's theme, the action button and footer clear of the bar, two tiles a row, a kit tool, right to left | Works; labels fit after the fix | works | phone |
 | Accessibility | axe WCAG 2.1 AA in light and dark; keyboard only; screen-reader names | 0 violations | works | site, e2e `a11y` |
@@ -249,7 +249,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 | Where files go | Stay in the browser | Stay in the browser | Uploaded | Uploaded | Uploaded (Creator app is local) | Your own server or their cloud | Uploaded |
 | Free limits | None besides the device | None stated | Caps on file size and file count | Daily task limit | None (ads) | Credits for automation | Ads and CAPTCHAs |
 | UI languages | 32, with RTL | English | 26 | 24 | 43 | 40+ | Unverified |
-| Offline / install | PWA with file handlers and share target | Works offline once loaded | Paid desktop app | Apps | Windows app | Desktop app, Docker | No |
+| Offline / install | Website; offline once previously opened tools and required files are cached | Works offline once loaded | Paid desktop app | Apps | Windows app | Desktop app, Docker | No |
 | OCR, PAdES, PDF/A, PDF/UA | All four | None | OCR (advanced is paid), PDF/A, e-sign | OCR, e-sign | OCR, signing, PDF/A, PDF/UA check | All | OCR |
 
 ### What this QA pass fixed that matters against competitors
@@ -322,7 +322,7 @@ node tests/qa/run.mjs
 | `tests/qa/kit-direct.mjs` | Every kit tool's `run()` in a real page: defaults, every option value and edge inputs (`--family`), plus known answers (`--oracles`, from `kit-oracles.mjs`). `--only <regex>` runs some tools. |
 | `tests/qa/kit-ui.mjs` | Every kit page through the UI: load, run, result, no errors, no network egress. |
 | `tests/qa/kit-custom.mjs` | The custom kit screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers…), Drop anything, favourites and search. Uses a fake camera and microphone. |
-| `tests/qa/site.mjs` | 32 languages and RTL, the language redirect, the contact page, the PWA manifest and share target, offline, the privacy chip, CSP, axe WCAG 2.1 AA, keyboard use, 375 px layouts, dark mode, performance, SEO and the sitemap. `BASE_URL=http://localhost:3300` runs it against the server build. |
+| `tests/qa/site.mjs` | 32 languages and RTL, the language redirect, the contact page, manifest and offline checks (install/share checks in older runs predate the browser-only change), the privacy chip, CSP, axe WCAG 2.1 AA, keyboard use, 375 px layouts, dark mode, performance, SEO and the sitemap. `BASE_URL=http://localhost:3300` runs it against the server build. |
 | `tests/qa/phone.mjs` | The website on a phone (Pixel in Chromium, iPhone in WebKit): the tab bar, its labels in 32 languages at 320 px, the Tools and More sheets, Search, two tiles a row, and nothing hidden under the bar. |
 | `tests/qa/converters.mjs` | The family converters: Detect on YAML and CSV edge cases, binary read back in every form, Markdown and HTML detection and escaping, kelvins (engines in Node), and Swap in the browser. |
 | `tests/qa/editors.mjs` | The Image, Document, Slides and Spreadsheet Editors beyond their own e2e: crafted pptx and tampered drafts; CSV injection, xlsx text, Save while typing, a 5,000-row chain; speaker notes, Undo and Tab; a blur kept over what it hid through a resize; the draft's name and paper kept; a draft typed on the first visit kept through the offline warm-up; Word files from odd HTML (list paragraphs, form feeds, `<pre>`, right to left) that Word opens; toolbar marks in Markdown; Ctrl+K and the keyboard's way out. |
