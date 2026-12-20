@@ -127,7 +127,7 @@ jobs:
           BASE_URL=http://localhost:3202 node tests/qa/palette-alpha-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/text-encoding-native-exports.mjs ${{ matrix.engine }} || result=1
           BASE_URL=http://localhost:3202 node tests/qa/json-sort-native-exports.mjs ${{ matrix.engine }} || result=1
-          BASE_URL=http://localhost:3202 node tests/qa/batch-renamer-native-exports.mjs ${{ matrix.engine }} || result=1
+          BASE_URL=http://localhost:3202 node tests/qa/batch-renamer-native-exports.mjs ${{ matrix.engine }} && probe_receipt batch-file-renamer || result=1
           BASE_URL=http://localhost:3202 node tests/qa/file-split-join-native-exports.mjs ${{ matrix.engine }} || result=1
           node tests/qa/audio-ranges.mjs --browsers ${{ matrix.engine }} || result=1
           node tests/qa/images.mjs --browsers ${{ matrix.engine }} --only '^compress ' || result=1

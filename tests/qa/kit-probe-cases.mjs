@@ -1,5 +1,6 @@
 // Invoked by CI only after the named browser probe exits successfully.
 export const probeCases = Object.freeze({
+  "batch-file-renamer": {scope: "browser-ui-decoded-download", test: "Five ZIP cases verify names, order, CRCs and original file contents"},
   "countdown-timer": {scope: "browser-ui-behavior", test: "Countdown pause, resume, expiry, reset and repeat"},
   "image-color-picker": {scope: "browser-ui-decoded-download", test: "Single pixel, edge average, alpha and exact touch CSS download"}
 });
