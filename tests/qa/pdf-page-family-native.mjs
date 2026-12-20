@@ -26,6 +26,18 @@ await suite(async ({browser,test,name}) => {
       await test(slug + ": exact mixed-page output at " + width + "px", async () => {
         const page = await browser.newPage({viewport:{width,height:850},acceptDownloads:true,hasTouch:width===390,isMobile:width===390&&name!=="firefox"});
         try {
+          if (slug === "remove-pages") {
+            await page.addInitScript(() => {
+              const original = File.prototype.arrayBuffer;
+              let release;
+              const gate = new Promise(resolve => { release = resolve; });
+              window.releasePagePlanFixture = release;
+              File.prototype.arrayBuffer = async function (...args) {
+                if (this.name === "mixed-size.pdf") await gate;
+                return original.apply(this, args);
+              };
+            });
+          }
           await open(page,"/en/"+slug);
           await page.locator(".dropzone input[type=file]").first().setInputFiles(files);
           if (slug === "extract-pages") {
@@ -39,8 +51,18 @@ await suite(async ({browser,test,name}) => {
             await reveal(page,separate);
             await separate.click();
           } else if (slug === "remove-pages") {
-            // The range is resolved immediately against the loaded page list.
+            const range = page.locator('main input[placeholder="1-3, 7"]');
             const thumbs = page.locator("main .page-swipe[aria-pressed]");
+            await range.waitFor();
+            assert.equal(await thumbs.count(), 0, "Fixture must still be waiting for its page plan");
+            const disabledWhileLoading = await range.isDisabled();
+            if (!disabledWhileLoading) await range.fill("2,4");
+            await page.evaluate(() => window.releasePagePlanFixture());
+            await thumbs.nth(4).waitFor();
+            if (!disabledWhileLoading) {
+              const states = await thumbs.evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-pressed")));
+              assert.fail("Range accepted input before the plan was ready: " + (await range.inputValue()) + "; shown selection: " + JSON.stringify(states));
+            }
             await thumbs.nth(4).waitFor();
             await page.locator('main input[placeholder="1-3, 7"]').fill("2,4");
             for (const index of [1,3]) {
