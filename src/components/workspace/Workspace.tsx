@@ -118,6 +118,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [items, setItems] = useState<Item[]>(() => handed().map((file) => ({ id: uid(), file })));
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
   useEffect(() => { rememberRecent(tool.slug); }, [tool.slug]);
+  const [qrReview, setQrReview] = useState<{ file: File; id: string; starts: number[]; review?: SmartReview } | null>(null);
+  const [qrBusy, setQrBusy] = useState<File | null>(null);
+  const onQrBusy = useCallback((file: File, busy: boolean) => setQrBusy(current => busy ? file : current === file ? null : current), []);
   const [savedReview, setSavedReview] = useState<{ file: File; keep: boolean; value: SmartReview } | null>(null);
   const [savedNames, setSavedNames] = useState<{ file: File; mode: string; value: string } | null>(null);
   // The settings this tool was last used with on this device (src/lib/settings.ts), once the
@@ -138,8 +141,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     remember.current = false;
     saveSettings(tool.id, tool.options, options);
   }, [tool, options]);
-  const setOpt = (k: string, v: unknown) => { remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
-  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
+  const setOpt = (k: string, v: unknown) => { if (k === "splitMode") setQrReview(null); remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
+  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setQrReview(null); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
   const changedOpts = tool.options.some((d) => "default" in d && d.key in options && String(options[d.key]) !== String(d.default));
   const savedLine = (fromSaved || changedOpts) && (
     <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -204,15 +207,19 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }, [stage]);
   const files = useMemo(() => items.map((i) => i.file), [items]);
   const keepDividers = options.dropBlank === false;
-  const smartReview = tool.id === "split" && files.length === 1 && savedReview && savedReview.file === files[0] && savedReview.keep === keepDividers ? savedReview.value : undefined;
   const splitMode = String(options.splitMode ?? "ranges");
+  const qrScope = tool.id === "split" && splitMode === "smart" && files.length === 1;
+  const qr = qrScope && qrReview?.file === files[0] && qrReview.id === items[0]?.id ? qrReview : null;
+  const scanningQr = qrScope && qrBusy === files[0];
+  const textReview = tool.id === "split" && files.length === 1 && savedReview && savedReview.file === files[0] && savedReview.keep === keepDividers ? savedReview.value : undefined;
+  const smartReview = qr ? qr.review : textReview;
   const splitOutputNames = tool.id === "split" && files.length === 1 && savedNames?.file === files[0] && savedNames.mode === splitMode ? savedNames.value : "";
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
   // Office → PDF in the static build, which has a fidelity choice.
   // Office files converted in this browser: always in the static build; in the server build when chosen.
   const office = tool.options.some((o) => o.key === "fidelity") && options.officeWhere !== "server";
-  const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions);
+  const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions, !!qr || scanningQr);
   // More than this device comfortably holds at once (src/lib/budget.ts): a warning, never a refusal.
   // Tools that draw every page as a picture count the pages first; that's where phones run out.
   const bytes = useMemo(() => files.reduce((n, f) => n + f.size, 0), [files]);
@@ -422,6 +429,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     void forgetSession();
     setResumedEdits(null);
     setItems([]);
+    setQrReview(null);
     setSavedReview(null);
     setSavedNames(null);
     setPages([]);
@@ -587,7 +595,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }, [resumed]);
 
   const start = () => {
-    if (!pagePlanReady) return;
+    if (!pagePlanReady || scanningQr) return;
     const problem = validate();
     if (problem) {
       setError({ text: problem });
@@ -620,7 +628,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     }
     void execute(async (progress, signal, track) => {
       const { runTool } = await import("@/lib/pdf/run");
-      return runTool(tool.id, files, { ...options, smartReview, splitOutputNames, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
+      return runTool(tool.id, files, { ...options, smartReview, qrStarts: qr?.starts, splitOutputNames, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
         page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}"),
         index: { title: tOr("pn.indexTitle", "Exhibit index"), file: tOr("pn.indexFile", "File"), numbers: tOr("pn.indexNumbers", "Numbers"), pages: tOr("pn.indexPages", "Pages") },
         say: t, locale,
@@ -938,7 +946,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
           {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
-            onReview={(value) => setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
+            qrStarts={qr?.starts} qrBusy={scanningQr} onQrBusy={onQrBusy}
+            onQrStarts={(file, starts) => setQrReview({ file, id: items[0].id, starts })} onQrReset={() => setQrReview(null)}
+            onReview={(value) => qr ? setQrReview({ ...qr, review: value ?? undefined }) : setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
             namesInput={splitOutputNames} onNames={(value) => setSavedNames({ value, file: files[0], mode: splitMode })} />}
           {tool.id === "merge" && files.length > 1 && !options.mergeFirstPages && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
@@ -962,7 +972,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         {!pagePlanReady && <p id="ws-plan-status" role="status" className="mb-2 text-sm text-muted">{t("listen.loading")}</p>}
         {/* becomes the progress bar while it works, then Download (Processing.tsx, Results.tsx) */}
         <ViewTransition name="ws-act" share="m-morph" default="none">
-          <button className="btn btn-primary btn-lg w-full" disabled={!pagePlanReady} aria-describedby={!pagePlanReady ? "ws-plan-status" : undefined} onClick={start}>
+          <button className="btn btn-primary btn-lg w-full" disabled={!pagePlanReady || scanningQr} aria-describedby={!pagePlanReady ? "ws-plan-status" : undefined} onClick={start}>
             {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
           </button>
         </ViewTransition>

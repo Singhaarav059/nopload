@@ -4,10 +4,11 @@ import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction 
 import { Download, FileUp } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
 import { useI18n } from "../I18n";
+import { SmartQrScan } from "./SmartQrScan";
 import { useSmartPlan } from "./splitHints";
 import { pageCount, thumbUrl } from "@/lib/pdf/thumbs";
 import { baseName, parseRanges } from "@/lib/pdf/common";
-import { defaultPartNames, editableSmartRanges, proposedReview, rangeLabel, rangesGroups, readSplitNames, SPLIT_NAMES_MAX_BYTES, reviewPartNames, reviewedSmartPlan, runs, smartPartNames, type SmartReview } from "@/lib/pdf/split-plan";
+import { defaultPartNames, editableSmartRanges, proposedReview, qrSmartPlan, rangeLabel, rangesGroups, readSplitNames, SPLIT_NAMES_MAX_BYTES, reviewPartNames, reviewedSmartPlan, runs, smartPartNames, type SmartReview } from "@/lib/pdf/split-plan";
 import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/pdf/pagehash";
 
 // Split PDF: the pages as they will be cut, one coloured box per file the
@@ -21,9 +22,11 @@ import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/p
 const HUES = [24, 205, 145, 280, 330, 60, 175, 250];
 const MAX_FILES = 24;
 
-export function SplitPreview({ file, options, setOptions, review, onReview, namesInput, onNames }: {
+export function SplitPreview({ file, options, setOptions, review, onReview, namesInput, onNames, qrStarts, qrBusy, onQrBusy, onQrStarts, onQrReset }: {
   file: File; options: Record<string, unknown>; setOptions: Dispatch<SetStateAction<Record<string, unknown>>>;
   review?: SmartReview; onReview: (value: SmartReview | null) => void;
+  qrStarts?: number[]; qrBusy: boolean; onQrBusy: (file: File, busy: boolean) => void;
+  onQrStarts: (file: File, starts: number[]) => void; onQrReset: () => void;
   namesInput: string; onNames: (value: string) => void;
 }) {
   const { t } = useI18n();
@@ -42,11 +45,15 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
   const mode = String(options.splitMode ?? "ranges");
   const smart = mode === "smart";
   useEffect(() => () => { namesImport.current++; }, [file, mode]);
-  const detected = useSmartPlan(file, smart, options.dropBlank === false);
+  const auto = useSmartPlan(file, smart && !qrStarts, options.dropBlank === false);
+  const detected = qrStarts && total ? qrSmartPlan(qrStarts, total) : auto;
+  const scanControl = smart && total && total >= 2 ? <SmartQrScan file={file} active={!!qrStarts} onBusy={onQrBusy} onStarts={onQrStarts} onReset={onQrReset}
+    labels={{ scan: t("split.qr.scan"), cancel: t("ws.cancel"), reset: t("split.qr.reset"), noStarts: t("split.qr.none"), failed: t("split.qr.failed"),
+      progress: (n, count) => n ? t("ws.processingPage", { n, total: count }) : t("ws.processing"), limit: (n) => t("split.qr.limit", { n }) }} /> : null;
   if (!total || total < 2) return null;
   const plan = detected && review ? reviewedSmartPlan(detected, review, total) : detected;
   const groups = smart ? plan?.groups : rangesGroups(options, total);
-  if (!groups?.length) return null;
+  if (!groups?.length) return scanControl;
   const shown = groups.slice(0, MAX_FILES);
   const editable = plan ? editableSmartRanges(groups) : null;
   const defaults = plan ? smartPartNames(file.name, plan) : defaultPartNames(file.name, mode, groups, options.mergeRanges === true);
@@ -94,19 +101,21 @@ export function SplitPreview({ file, options, setOptions, review, onReview, name
   };
   return (
     <div>
+      {scanControl}
       {smart && plan && draft && <section className="mt-3 rounded-xl border border-line bg-surface p-3 sm:p-4" data-smart-review>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">{t("split.review.title")}</h2>
             <div className="mt-1 space-y-1 text-[13px] text-muted" role="status">
               <p>{t("split.review.count", { n: plan.groups.length })}</p>
+              {plan.signal === "qr" && <p>{t("split.smart.why.qr")}</p>}
               {dividers.filter(([, pages]) => pages.length).map(([key, pages]) => (
                 <p key={key}>{t(key, { list: pages.length > 12 ? `${runs(pages.slice(0, 12))}, …` : runs(pages) })}</p>
               ))}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {editable && <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" onClick={() => setOptions((o) => ({ ...o, splitMode: "ranges", ranges: editable, mergeRanges: false }))}>
+            {editable && <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" disabled={qrBusy} onClick={() => { onQrReset(); setOptions((o) => ({ ...o, splitMode: "ranges", ranges: editable, mergeRanges: false })); }}>
               {t("split.review.edit")}
             </button>}
             <button type="button" className="btn btn-quiet btn-sm max-sm:min-h-11" onClick={savePlan} disabled={!!naming.error}>

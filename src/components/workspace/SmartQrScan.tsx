@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export type SmartQrScanLabels = {
   scan: string; cancel: string; reset: string; noStarts: string; failed: string;
@@ -15,23 +15,24 @@ type ScanStatus =
 
 /** Mount only for one file in Smart mode. Workspace owns accepted starts;
  * pending scan data never replaces the active review. */
-export function SmartQrScan({ file, labels, active, onStarts, onReset }: {
+export function SmartQrScan({ file, labels, active, onStarts, onReset, onBusy }: {
   file: File; labels: SmartQrScanLabels; active: boolean;
-  onStarts: (file: File, starts: number[]) => void; onReset: () => void;
+  onStarts: (file: File, starts: number[]) => void; onReset: () => void; onBusy: (file: File, busy: boolean) => void;
 }) {
   const scan = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<ScanStatus>({ kind: "idle" });
 
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     const previous = scan.current;
     scan.current = null;
-    previous?.abort();
-  }, [file]);
+    if (previous) { previous.abort(); onBusy(file, false); }
+  }, [file, onBusy]);
 
   function cancel() {
     const previous = scan.current;
     scan.current = null;
     previous?.abort();
+    onBusy(file, false);
     setStatus({ kind: "idle" });
   }
 
@@ -39,6 +40,7 @@ export function SmartQrScan({ file, labels, active, onStarts, onReset }: {
     if (scan.current) return;
     const controller = new AbortController();
     scan.current = controller;
+    onBusy(file, true);
     const current = () => scan.current === controller && !controller.signal.aborted;
     setStatus({ kind: "scanning", scanned: 0, total: 0 });
     const runner = await import("@/lib/pdf/smartqr").catch(() => null);
@@ -62,7 +64,7 @@ export function SmartQrScan({ file, labels, active, onStarts, onReset }: {
         ? { kind: "limit", limit: error.limit }
         : { kind: "failed" });
     } finally {
-      if (scan.current === controller) scan.current = null;
+      if (scan.current === controller) { scan.current = null; onBusy(file, false); }
     }
   }
 
@@ -74,7 +76,7 @@ export function SmartQrScan({ file, labels, active, onStarts, onReset }: {
   return (
     <div className="mt-3 space-y-2" data-smart-qr-scan>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-quiet btn-sm min-h-11" disabled={busy} onClick={() => void start()}>{labels.scan}</button>
+        {!active && <button type="button" className="btn btn-quiet btn-sm min-h-11" disabled={busy} onClick={() => void start()}>{labels.scan}</button>}
         {busy && <button type="button" className="btn btn-quiet btn-sm min-h-11" onClick={cancel}>{labels.cancel}</button>}
         {active && !busy && <button type="button" className="btn btn-quiet btn-sm min-h-11" onClick={() => { onReset(); setStatus({ kind: "idle" }); }}>{labels.reset}</button>}
       </div>
