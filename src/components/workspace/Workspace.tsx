@@ -920,7 +920,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
 
   const board =
     tool.mode === "pages" ? (
-      <PageBoard mode={tool.id} files={files} pages={pages} setPages={setPages} selected={selected} setSelected={setSelected} turn={turn} original={original}
+      <PageBoard mode={tool.id} files={files} pages={pages} setPages={setPages} selected={selected} setSelected={setSelected} turn={turn} original={original} rangeReady={pagePlanReady}
         toolbar={tool.multiple ? <Dropzone tool={tool} onFiles={addFiles} compact /> : null} />
     ) : tool.mode === "url" ? (
       <div className="card flex items-center gap-3 p-5">

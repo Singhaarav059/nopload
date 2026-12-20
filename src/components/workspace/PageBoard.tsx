@@ -143,9 +143,9 @@ function PageCard({
 // `turn` is added to every page on top of its own rotation (Rotate's "Rotate all by").
 // `original` is the board as the files first listed it, which Reset goes back to.
 export function PageBoard({
-  mode, files, pages, setPages, selected, setSelected, toolbar, turn = 0, original,
+  mode, files, pages, setPages, selected, setSelected, toolbar, turn = 0, original, rangeReady,
 }: {
-  mode: ToolId; files: File[]; pages: PageItem[]; setPages: React.Dispatch<React.SetStateAction<PageItem[]>>; turn?: number;
+  rangeReady: boolean; mode: ToolId; files: File[]; pages: PageItem[]; setPages: React.Dispatch<React.SetStateAction<PageItem[]>>; turn?: number;
   selected: Set<string>; setSelected: React.Dispatch<React.SetStateAction<Set<string>>>; toolbar?: React.ReactNode; original?: PageItem[];
 }) {
   const { t } = useI18n();
@@ -252,6 +252,7 @@ export function PageBoard({
             <input
               className="field h-9 w-40 text-[14px]"
               placeholder="1-3, 7"
+              disabled={!rangeReady}
               aria-label={t("opt.pageRange")}
               value={range}
               onChange={(e) => applyRange(e.target.value)}
