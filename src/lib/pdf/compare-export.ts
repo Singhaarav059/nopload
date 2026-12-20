@@ -316,7 +316,10 @@ export async function changedPages(a: File, b: File, rows: PageDiff[], t: Say, s
             place(sheet, c.form, c.x, top - c.h, c.w, c.h);
             const { vp, pt } = await shown(c.view, c.index!);
             const to: ToOut = (x, y) => [c.x + x * (c.w / vp.width), top - y * (c.h / vp.height)];
-            if (d.status === "changed") markChanges(sheet, pt, d.changes, c.side, to, false);
+            if (d.visualBox) {
+              const [x0, y0, x1, y1] = d.visualBox;
+              sheet.drawRectangle({ x: c.x + x0 * c.w, y: top - y1 * c.h, width: (x1 - x0) * c.w, height: (y1 - y0) * c.h, borderWidth: 1.2 * k, borderColor: c.ink.line });
+            } else if (d.status === "changed") markChanges(sheet, pt, d.changes, c.side, to, false);
             else frame(sheet, vp, to, c.ink);
           }
         }

@@ -75,6 +75,11 @@ jobs:
       - name: Smart Split QR preserves every page in native downloads
         if: matrix.part == 'custom' && !cancelled()
         run: node tests/qa/smart-split-qr-native.mjs ${{ matrix.engine }}
+      - name: Visual PDF comparison exports only changed pages
+        if: matrix.part == 'custom' && !cancelled()
+        env:
+          E2E_ONLY: "^visual-only"
+        run: node tests/e2e/compare.mjs ${{ matrix.engine }}
       - name: Extract, Remove, and Rotate PDF native downloads
         if: matrix.part == 'custom' && !cancelled()
         run: node tests/qa/pdf-page-family-native.mjs ${{ matrix.engine }}
