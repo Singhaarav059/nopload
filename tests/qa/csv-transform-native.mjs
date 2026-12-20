@@ -4,6 +4,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { base, engines, ensureServer, launch, recorder } from "./lib/common.mjs";
 
+import { nativeReceipt } from "./lib/native-receipt.mjs";
+const receipt = nativeReceipt();
 const server = await ensureServer();
 const R = recorder("csv-transform-native");
 
@@ -17,7 +19,11 @@ try {
         page.setDefaultTimeout(15000);
         const mobile = viewport.width < 500;
         const run = (slug, name, optionKeys, fn) => R.test(engine, viewport.width + ": " + name, async () =>
-          ({ ok: true, slug, optionKeys, viewport: mobile ? "phone" : "desktop", detail: await fn() }));
+          {
+            const detail = await fn();
+            receipt.pass(engine, viewport.width, slug, name);
+            return { ok: true, slug, optionKeys, viewport: mobile ? "phone" : "desktop", detail };
+          });
         const open = async (slug, settings = true) => {
           const res = await page.goto(base + "/en/" + slug, { waitUntil: "domcontentloaded" });
           assert.equal(res.status(), 200);
@@ -98,3 +104,4 @@ try {
 } finally { server?.kill(); }
 
 process.exitCode = R.finish() ? 1 : 0;
+if (!process.exitCode) receipt.write();

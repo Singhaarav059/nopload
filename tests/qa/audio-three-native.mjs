@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium, webkit } from 'playwright-core';
+import { nativeReceipt } from './lib/native-receipt.mjs';
+const receipt = nativeReceipt();
 const engine = process.argv[2], pw = {chromium, webkit}[engine];
 assert(pw);
 const base = process.env.BASE_URL;
@@ -63,8 +65,10 @@ try {
    const pcm=execFileSync('ffmpeg',['-v','error','-i',dest,'-f','f32le','-'],{maxBuffer:12*1024*1024});
    assert.equal(pcm.length,hz*c.duration*c.chan*4);
    for(const [t,ch,v] of c.samples){const x=pcm.readFloatLE((Math.round(t*hz)*c.chan+ch)*4);assert(Math.abs(x-v)<.002,`${t}s ch${ch}: ${x} vs ${v}`);}
+   receipt.pass(engine, width, c.slug, "wav:" + ({'reverse-audio':'forward-backward','audio-fade':'linear','stereo-to-mono':'swap-channels'}[c.slug]));
    console.log(`PASS ${engine} ${width} ${c.slug}: ${hz} Hz, ${c.duration}s, decoded sample/channel assertions`);
   }catch(e){failed++;console.error(`FAIL ${engine} ${width} ${c.slug}: ${e.stack}`);}finally{await pg.close();}
  }
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true});}
 assert.equal(failed,0);
+receipt.write();
