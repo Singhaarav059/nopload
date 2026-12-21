@@ -81,6 +81,9 @@ jobs:
           E2E_ONLY: "^(visual-only|visual controls)"
           QA_VISUAL_CONTROLS: "1"
         run: node tests/e2e/compare.mjs ${{ matrix.engine }}
+      - name: Narrow manual settings and animated GIF download
+        if: matrix.part == 'custom'
+        run: node tests/qa/video-mobile-settings.mjs --browsers ${{ matrix.engine }}
       - name: Extract, Remove, and Rotate PDF native downloads
         if: matrix.part == 'custom' && !cancelled()
         run: node tests/qa/pdf-page-family-native.mjs ${{ matrix.engine }}

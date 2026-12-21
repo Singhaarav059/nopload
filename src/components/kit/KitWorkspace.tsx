@@ -175,6 +175,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     return () => { live = false; };
   }, [wantsPixels, files]);
   const info = useMemo<OptInfo>(() => ({ files: files.length, pixels: dims && dims.files === files ? dims.pixels : 0 }), [files, dims]);
+  const [sheet, setSheet] = useState(false);
   const [out, setOut] = useState<Out | null>(null);
   // Swapping From and To turns the result into the input, as translators do: the old input
   // read the other way round gave a wrong answer (JSON taken for CSV) or an error.
@@ -258,13 +259,18 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
       });
       // One file in, several out: each comes from that file (for the {name} naming token).
       if (id === job.current && !(r && typeof r === "object" && "error" in r)) trackRun(tool.slug);
-      if (id === job.current) setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
+      if (id === job.current) {
+        // Reveal a completed manual export on narrow screens. Keep the Run
+        // button mounted for keyboard focus and let users reopen their options.
+        if (!auto && fileInput && !firstOnly && hasNativeDownload(r) && matchMedia("(max-width: 859px)").matches) setSheet(false);
+        setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
+      }
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
     } finally {
       if (id === job.current) setBusy(false);
     }
-  }, [tool, text, text2, files, o, fileInput, setBusy]);
+  }, [tool, text, text2, files, o, fileInput, auto, setBusy]);
 
   // Each input's state after a run: done (with how many results), or failed and why.
   const status = useMemo(() => {
@@ -379,13 +385,11 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const panel = visible.length > 0 || needsButton || !!firstToggle;
   const hist = useHistory(o, setO);
   const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
-  // Phones: the settings are a bottom sheet (bench.css), folded to its handle and the run button until opened.
-  const [sheet, setSheet] = useState(false);
   const sheetBodyId = useId();
 
   return (
     <KitWordsProvider value={{ s, lang: locale }}>
-    <div data-kit-tool={tool.slug} data-live-settings={auto && tool.input === "none" && panel ? "" : undefined}
+    <div data-kit-tool={tool.slug} data-manual-download-ready={!auto && fileInput && !busy && hasNativeDownload(out) ? "" : undefined} data-live-settings={auto && tool.input === "none" && panel ? "" : undefined}
       data-live-text-settings={auto && panel && !fileInput && (tool.input === "text" || wide) ? "" : undefined} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
         {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} info={info} />}
@@ -838,6 +842,10 @@ const longRun = (s: string) => /\S{24,}/.test(s);
 
 /** `n`: this table's number when a result has several, so each scrolling
  * region gets its own name ("Result table 2"). */
+function hasNativeDownload(out: Out | null): boolean {
+  return !!out && typeof out === "object" && ("image" in out || "audio" in out || "video" in out || "pdf" in out || ("files" in out && out.files.length > 0));
+}
+
 export function Result({ out, tool, n }: { out: Out; tool: KitTool; n?: number }) {
   const w = useKitWords();
   if (typeof out === "string") return <TextOut text={out} name={`${tool.slug}.txt`} />;

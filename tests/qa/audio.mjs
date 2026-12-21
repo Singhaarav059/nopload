@@ -225,9 +225,11 @@ for (const engine of engines()) {
       await app.locator("#opt-afmt").selectOption("wav");
       await app.locator("[data-tray] input[type=file]").first().setInputFiles(["curve-a.wav","curve-b.wav"].map(name => join(FX, name)));
       await app.locator("[data-kit-run]").click();
-      if (await handle.isVisible() && await handle.getAttribute("aria-expanded") === "true") await handle.click();
+      // On a narrow screen the completed file reveals its Download action.
+      // A second toggle races with that collapse and can reopen the panel.
       const download = app.locator("section.kw-out").getByRole("button", { name: "Download", exact: true });
       await download.waitFor({ timeout: 30000 });
+      await app.locator('.kw-panel[data-sheet="shut"] > .tk-grab[aria-expanded="false"]').waitFor({ timeout: 8000 });
       const [event] = await Promise.all([pg.waitForEvent("download", { timeout: 15000 }), download.click()]);
       must(event.suggestedFilename() === "joined.wav", event.suggestedFilename());
       const bytes = readFileSync(await event.path());
