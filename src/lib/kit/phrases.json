@@ -3542,6 +3542,7 @@
    "Capped at {n} copies (20 million characters), so the page stays responsive.",
    "This comparison is too large to align precisely. Unchanged lines at the start and end are shown normally; the middle is one changed block. Compare smaller sections for exact counts.",
    "Used a line comparison because the selected comparison was too large.",
+   "{n|one:# unchanged line|other:# unchanged lines}",
    "Added lines",
    "Removed lines",
    "Added characters",

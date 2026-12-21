@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Crossfadecurve",
 "Equal power": "Constant vermogen",
 "Reduced the output level to prevent clipping.": "Het uitgangsniveau is verlaagd om clipping te voorkomen.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "De snelle modus kan extra frames in het bestand laten staan, ook als ze niet zichtbaar zijn. Codeer gevoelige clips opnieuw en controleer het geëxporteerde bestand voordat je het deelt."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "De snelle modus kan extra frames in het bestand laten staan, ook als ze niet zichtbaar zijn. Codeer gevoelige clips opnieuw en controleer het geëxporteerde bestand voordat je het deelt.",
+"Unchanged lines": "Ongewijzigde regels",
+"Show all": "Alles tonen",
+"Fold all unchanged lines": "Alle ongewijzigde regels inklappen",
+"Keep 3 context lines": "3 contextregels behouden",
+"Keep 6 context lines": "6 contextregels behouden",
+"Keep 12 context lines": "12 contextregels behouden",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Ongewijzigde regels: #}"
 }

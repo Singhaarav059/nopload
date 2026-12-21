@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Καμπύλη σταδιακής μίξης",
 "Equal power": "Σταθερή ισχύς",
 "Reduced the output level to prevent clipping.": "Η στάθμη εξόδου μειώθηκε για να αποφευχθεί ο ψαλιδισμός.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Η γρήγορη λειτουργία μπορεί να αφήσει επιπλέον καρέ στο αρχείο, ακόμη κι αν δεν φαίνονται. Για ευαίσθητα κλιπ, κωδικοποιήστε τα ξανά και ελέγξτε την εξαγωγή πριν την κοινοποίηση."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Η γρήγορη λειτουργία μπορεί να αφήσει επιπλέον καρέ στο αρχείο, ακόμη κι αν δεν φαίνονται. Για ευαίσθητα κλιπ, κωδικοποιήστε τα ξανά και ελέγξτε την εξαγωγή πριν την κοινοποίηση.",
+"Unchanged lines": "Αμετάβλητες γραμμές",
+"Show all": "Εμφάνιση όλων",
+"Fold all unchanged lines": "Σύμπτυξη όλων των αμετάβλητων γραμμών",
+"Keep 3 context lines": "Διατήρηση 3 γραμμών συμφραζομένων",
+"Keep 6 context lines": "Διατήρηση 6 γραμμών συμφραζομένων",
+"Keep 12 context lines": "Διατήρηση 12 γραμμών συμφραζομένων",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Αμετάβλητες γραμμές: #}"
 }

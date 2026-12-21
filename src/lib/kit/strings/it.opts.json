@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Curva della dissolvenza incrociata",
 "Equal power": "Potenza costante",
 "Reduced the output level to prevent clipping.": "Il livello di uscita è stato ridotto per evitare il clipping.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "La modalità rapida può lasciare fotogrammi aggiuntivi nel file anche se non sono visibili. Per i clip sensibili, ricodifica e controlla il file esportato prima di condividerlo."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "La modalità rapida può lasciare fotogrammi aggiuntivi nel file anche se non sono visibili. Per i clip sensibili, ricodifica e controlla il file esportato prima di condividerlo.",
+"Unchanged lines": "Righe invariate",
+"Show all": "Mostra tutto",
+"Fold all unchanged lines": "Comprimi tutte le righe invariate",
+"Keep 3 context lines": "Mantieni 3 righe di contesto",
+"Keep 6 context lines": "Mantieni 6 righe di contesto",
+"Keep 12 context lines": "Mantieni 12 righe di contesto",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Righe invariate: #}"
 }

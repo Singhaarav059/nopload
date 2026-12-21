@@ -5783,5 +5783,12 @@
 "Crossfade curve": "เส้นโค้งการเฟดเสียงซ้อน",
 "Equal power": "กำลังคงที่",
 "Reduced the output level to prevent clipping.": "ลดระดับเสียงขาออกเพื่อป้องกันเสียงแตก",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "โหมดเร็วอาจเก็บเฟรมเพิ่มเติมไว้ในไฟล์แม้จะมองไม่เห็น สำหรับคลิปที่มีเนื้อหาละเอียดอ่อน ให้เข้ารหัสใหม่และตรวจสอบไฟล์ที่ส่งออกก่อนแชร์"
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "โหมดเร็วอาจเก็บเฟรมเพิ่มเติมไว้ในไฟล์แม้จะมองไม่เห็น สำหรับคลิปที่มีเนื้อหาละเอียดอ่อน ให้เข้ารหัสใหม่และตรวจสอบไฟล์ที่ส่งออกก่อนแชร์",
+"Unchanged lines": "บรรทัดที่ไม่เปลี่ยนแปลง",
+"Show all": "แสดงทั้งหมด",
+"Fold all unchanged lines": "พับบรรทัดที่ไม่เปลี่ยนแปลงทั้งหมด",
+"Keep 3 context lines": "แสดงบรรทัดบริบทรอบการเปลี่ยนแปลง 3 บรรทัด",
+"Keep 6 context lines": "แสดงบรรทัดบริบทรอบการเปลี่ยนแปลง 6 บรรทัด",
+"Keep 12 context lines": "แสดงบรรทัดบริบทรอบการเปลี่ยนแปลง 12 บรรทัด",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:บรรทัดที่ไม่เปลี่ยนแปลง: #}"
 }

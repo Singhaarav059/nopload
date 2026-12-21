@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Kurva crossfade",
 "Equal power": "Daya konstan",
 "Reduced the output level to prevent clipping.": "Level keluaran diturunkan untuk mencegah kliping.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Mode cepat dapat menyisakan bingkai tambahan dalam file meski tidak terlihat. Untuk klip sensitif, enkode ulang dan periksa hasil ekspor sebelum membagikannya."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Mode cepat dapat menyisakan bingkai tambahan dalam file meski tidak terlihat. Untuk klip sensitif, enkode ulang dan periksa hasil ekspor sebelum membagikannya.",
+"Unchanged lines": "Baris tanpa perubahan",
+"Show all": "Tampilkan semua",
+"Fold all unchanged lines": "Lipat semua baris tanpa perubahan",
+"Keep 3 context lines": "Pertahankan 3 baris konteks",
+"Keep 6 context lines": "Pertahankan 6 baris konteks",
+"Keep 12 context lines": "Pertahankan 12 baris konteks",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Baris tanpa perubahan: #}"
 }

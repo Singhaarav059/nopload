@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Крива плавного переходу",
 "Equal power": "Стала потужність",
 "Reduced the output level to prevent clipping.": "Рівень виходу знижено, щоб уникнути кліпінгу.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Швидкий режим може залишити у файлі додаткові кадри, навіть якщо їх не видно. Якщо кліп містить чутливі дані, перекодуйте його та перевірте експортований файл перед поширенням."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Швидкий режим може залишити у файлі додаткові кадри, навіть якщо їх не видно. Якщо кліп містить чутливі дані, перекодуйте його та перевірте експортований файл перед поширенням.",
+"Unchanged lines": "Незмінені рядки",
+"Show all": "Показати всі",
+"Fold all unchanged lines": "Згорнути всі незмінені рядки",
+"Keep 3 context lines": "Залишити 3 рядки контексту",
+"Keep 6 context lines": "Залишити 6 рядків контексту",
+"Keep 12 context lines": "Залишити 12 рядків контексту",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Незмінені рядки: #}"
 }

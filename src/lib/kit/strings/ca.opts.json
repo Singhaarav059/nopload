@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Corba de fosa encadenada",
 "Equal power": "Potència constant",
 "Reduced the output level to prevent clipping.": "S’ha reduït el nivell de sortida per evitar la saturació.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "El mode ràpid pot deixar fotogrames addicionals al fitxer encara que no es vegin. Si el clip és delicat, torna'l a codificar i revisa el fitxer exportat abans de compartir-lo."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "El mode ràpid pot deixar fotogrames addicionals al fitxer encara que no es vegin. Si el clip és delicat, torna'l a codificar i revisa el fitxer exportat abans de compartir-lo.",
+"Unchanged lines": "Línies sense canvis",
+"Show all": "Mostra-ho tot",
+"Fold all unchanged lines": "Plega totes les línies sense canvis",
+"Keep 3 context lines": "Mantén 3 línies de context",
+"Keep 6 context lines": "Mantén 6 línies de context",
+"Keep 12 context lines": "Mantén 12 línies de context",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Línies sense canvis: #}"
 }

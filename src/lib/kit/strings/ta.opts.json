@@ -5783,5 +5783,12 @@
 "Crossfade curve": "ஒலிக் கலப்பு வளைவு",
 "Equal power": "சமமான திறன்",
 "Reduced the output level to prevent clipping.": "கிளிப்பிங்கைத் தவிர்க்க வெளியீட்டு அளவு குறைக்கப்பட்டது.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "வேகப் பயன்முறையில் காட்சியில் தெரியாத கூடுதல் சட்டகங்கள் கோப்பில் இருக்கலாம். தனிப்பட்ட கிளிப்களைப் பகிரும் முன் மீண்டும் குறியாக்கம் செய்து ஏற்றுமதிக் கோப்பைச் சரிபார்க்கவும்."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "வேகப் பயன்முறையில் காட்சியில் தெரியாத கூடுதல் சட்டகங்கள் கோப்பில் இருக்கலாம். தனிப்பட்ட கிளிப்களைப் பகிரும் முன் மீண்டும் குறியாக்கம் செய்து ஏற்றுமதிக் கோப்பைச் சரிபார்க்கவும்.",
+"Unchanged lines": "மாறாத வரிகள்",
+"Show all": "அனைத்தையும் காட்டு",
+"Fold all unchanged lines": "மாறாத வரிகள் அனைத்தையும் மடக்கு",
+"Keep 3 context lines": "சூழலுக்காக 3 வரிகளை வைத்திரு",
+"Keep 6 context lines": "சூழலுக்காக 6 வரிகளை வைத்திரு",
+"Keep 12 context lines": "சூழலுக்காக 12 வரிகளை வைத்திரு",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:மாறாத வரிகள்: #}"
 }

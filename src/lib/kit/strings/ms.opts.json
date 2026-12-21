@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Lengkung silang pudar",
 "Equal power": "Kuasa malar",
 "Reduced the output level to prevent clipping.": "Aras output dikurangkan untuk mengelakkan keratan audio.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Mod pantas boleh meninggalkan bingkai tambahan dalam fail walaupun tidak kelihatan. Untuk klip sensitif, kodkan semula dan semak fail eksport sebelum berkongsi."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Mod pantas boleh meninggalkan bingkai tambahan dalam fail walaupun tidak kelihatan. Untuk klip sensitif, kodkan semula dan semak fail eksport sebelum berkongsi.",
+"Unchanged lines": "Baris yang tidak berubah",
+"Show all": "Tunjukkan semua",
+"Fold all unchanged lines": "Lipat semua baris yang tidak berubah",
+"Keep 3 context lines": "Kekalkan 3 baris konteks",
+"Keep 6 context lines": "Kekalkan 6 baris konteks",
+"Keep 12 context lines": "Kekalkan 12 baris konteks",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Baris yang tidak berubah: #}"
 }

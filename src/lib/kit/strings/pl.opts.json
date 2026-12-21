@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Krzywa przenikania",
 "Equal power": "Stała moc",
 "Reduced the output level to prevent clipping.": "Poziom wyjściowy obniżono, aby uniknąć przesterowania.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Tryb szybki może pozostawić dodatkowe klatki w pliku, nawet gdy ich nie widać. Wrażliwe klipy zakoduj ponownie i sprawdź wyeksportowany plik przed udostępnieniem."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Tryb szybki może pozostawić dodatkowe klatki w pliku, nawet gdy ich nie widać. Wrażliwe klipy zakoduj ponownie i sprawdź wyeksportowany plik przed udostępnieniem.",
+"Unchanged lines": "Niezmienione wiersze",
+"Show all": "Pokaż wszystkie",
+"Fold all unchanged lines": "Zwiń wszystkie niezmienione wiersze",
+"Keep 3 context lines": "Pozostaw 3 wiersze kontekstu",
+"Keep 6 context lines": "Pozostaw 6 wierszy kontekstu",
+"Keep 12 context lines": "Pozostaw 12 wierszy kontekstu",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Niezmienione wiersze: #}"
 }

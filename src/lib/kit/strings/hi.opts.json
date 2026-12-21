@@ -5783,5 +5783,12 @@
 "Crossfade curve": "क्रॉसफ़ेड वक्र",
 "Equal power": "समान शक्ति",
 "Reduced the output level to prevent clipping.": "क्लिपिंग रोकने के लिए आउटपुट स्तर घटाया गया।",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "तेज़ मोड फ़ाइल में अतिरिक्त फ़्रेम रख सकता है, भले ही वे दिखाई न दें। संवेदनशील क्लिप शेयर करने से पहले उसे दोबारा एन्कोड करें और एक्सपोर्ट की गई फ़ाइल जाँचें।"
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "तेज़ मोड फ़ाइल में अतिरिक्त फ़्रेम रख सकता है, भले ही वे दिखाई न दें। संवेदनशील क्लिप शेयर करने से पहले उसे दोबारा एन्कोड करें और एक्सपोर्ट की गई फ़ाइल जाँचें।",
+"Unchanged lines": "बिना बदलाव वाली पंक्तियाँ",
+"Show all": "सभी दिखाएँ",
+"Fold all unchanged lines": "बिना बदलाव वाली सभी पंक्तियाँ समेटें",
+"Keep 3 context lines": "संदर्भ की 3 पंक्तियाँ रखें",
+"Keep 6 context lines": "संदर्भ की 6 पंक्तियाँ रखें",
+"Keep 12 context lines": "संदर्भ की 12 पंक्तियाँ रखें",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:बिना बदलाव वाली पंक्तियाँ: #}"
 }

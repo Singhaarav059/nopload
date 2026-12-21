@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Mkondo wa mpito wa sauti",
 "Equal power": "Nguvu sawa",
 "Reduced the output level to prevent clipping.": "Kiwango cha sauti ya kutoa kilipunguzwa ili kuepuka kukatika kwa vilele.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Hali ya haraka inaweza kuacha fremu za ziada kwenye faili hata zisipoonekana. Kwa klipu nyeti, isimba upya na ukague faili iliyotolewa kabla ya kuishiriki."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Hali ya haraka inaweza kuacha fremu za ziada kwenye faili hata zisipoonekana. Kwa klipu nyeti, isimba upya na ukague faili iliyotolewa kabla ya kuishiriki.",
+"Unchanged lines": "Mistari isiyobadilika",
+"Show all": "Onyesha yote",
+"Fold all unchanged lines": "Kunja mistari yote isiyobadilika",
+"Keep 3 context lines": "Acha mistari 3 ya muktadha",
+"Keep 6 context lines": "Acha mistari 6 ya muktadha",
+"Keep 12 context lines": "Acha mistari 12 ya muktadha",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Mistari isiyobadilika: #}"
 }

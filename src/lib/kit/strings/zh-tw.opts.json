@@ -5783,5 +5783,12 @@
 "Crossfade curve": "交叉淡化曲線",
 "Equal power": "等功率",
 "Reduced the output level to prevent clipping.": "已降低輸出電平以防止削波。",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "快速模式可能會在檔案中保留額外的影格，即使播放時看不到。分享敏感片段前，請重新編碼並檢查匯出的檔案。"
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "快速模式可能會在檔案中保留額外的影格，即使播放時看不到。分享敏感片段前，請重新編碼並檢查匯出的檔案。",
+"Unchanged lines": "未變更的行",
+"Show all": "顯示全部",
+"Fold all unchanged lines": "摺疊所有未變更的行",
+"Keep 3 context lines": "保留 3 行上下文",
+"Keep 6 context lines": "保留 6 行上下文",
+"Keep 12 context lines": "保留 12 行上下文",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:未變更的行：#}"
 }

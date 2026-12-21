@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Curva de fundido cruzado",
 "Equal power": "Potencia constante",
 "Reduced the output level to prevent clipping.": "Se redujo el nivel de salida para evitar la saturación.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "El modo rápido puede conservar fotogramas adicionales aunque no se vean. Si el clip es sensible, vuelve a codificarlo y revisa el archivo exportado antes de compartirlo."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "El modo rápido puede conservar fotogramas adicionales aunque no se vean. Si el clip es sensible, vuelve a codificarlo y revisa el archivo exportado antes de compartirlo.",
+"Unchanged lines": "Líneas sin cambios",
+"Show all": "Mostrar todo",
+"Fold all unchanged lines": "Contraer todas las líneas sin cambios",
+"Keep 3 context lines": "Mantener 3 líneas de contexto",
+"Keep 6 context lines": "Mantener 6 líneas de contexto",
+"Keep 12 context lines": "Mantener 12 líneas de contexto",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Líneas sin cambios: #}"
 }

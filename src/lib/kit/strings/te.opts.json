@@ -5783,5 +5783,12 @@
 "Crossfade curve": "క్రాస్‌ఫేడ్ వక్రరేఖ",
 "Equal power": "సమాన శక్తి",
 "Reduced the output level to prevent clipping.": "క్లిప్పింగ్‌ను నివారించడానికి అవుట్‌పుట్ స్థాయిని తగ్గించాం.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "వేగవంతమైన మోడ్‌లో కనిపించని అదనపు ఫ్రేమ్‌లు ఫైల్‌లో మిగలవచ్చు. సున్నితమైన క్లిప్‌లను పంచుకునే ముందు మళ్లీ ఎన్‌కోడ్ చేసి, ఎగుమతి చేసిన ఫైల్‌ను తనిఖీ చేయండి."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "వేగవంతమైన మోడ్‌లో కనిపించని అదనపు ఫ్రేమ్‌లు ఫైల్‌లో మిగలవచ్చు. సున్నితమైన క్లిప్‌లను పంచుకునే ముందు మళ్లీ ఎన్‌కోడ్ చేసి, ఎగుమతి చేసిన ఫైల్‌ను తనిఖీ చేయండి.",
+"Unchanged lines": "మార్పులేని పంక్తులు",
+"Show all": "అన్నీ చూపు",
+"Fold all unchanged lines": "మార్పులేని పంక్తులన్నీ మడవండి",
+"Keep 3 context lines": "సందర్భం కోసం 3 పంక్తులను ఉంచండి",
+"Keep 6 context lines": "సందర్భం కోసం 6 పంక్తులను ఉంచండి",
+"Keep 12 context lines": "సందర్భం కోసం 12 పంక్తులను ఉంచండి",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:మార్పులేని పంక్తులు: #}"
 }

@@ -5783,5 +5783,12 @@
 "Crossfade curve": "ক্রসফেডের রেখা",
 "Equal power": "সমান শক্তি",
 "Reduced the output level to prevent clipping.": "ক্লিপিং এড়াতে আউটপুটের মাত্রা কমানো হয়েছে।",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "দ্রুত মোডে দেখা না গেলেও ফাইলে অতিরিক্ত ফ্রেম থেকে যেতে পারে। সংবেদনশীল ক্লিপ শেয়ার করার আগে পুনরায় এনকোড করে রপ্তানি করা ফাইলটি যাচাই করুন।"
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "দ্রুত মোডে দেখা না গেলেও ফাইলে অতিরিক্ত ফ্রেম থেকে যেতে পারে। সংবেদনশীল ক্লিপ শেয়ার করার আগে পুনরায় এনকোড করে রপ্তানি করা ফাইলটি যাচাই করুন।",
+"Unchanged lines": "অপরিবর্তিত লাইন",
+"Show all": "সব দেখান",
+"Fold all unchanged lines": "সব অপরিবর্তিত লাইন গুটিয়ে রাখুন",
+"Keep 3 context lines": "প্রসঙ্গের 3টি লাইন রাখুন",
+"Keep 6 context lines": "প্রসঙ্গের 6টি লাইন রাখুন",
+"Keep 12 context lines": "প্রসঙ্গের 12টি লাইন রাখুন",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:অপরিবর্তিত লাইন: #}"
 }

@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Çapraz geçiş eğrisi",
 "Equal power": "Sabit güç",
 "Reduced the output level to prevent clipping.": "Kırpılmayı önlemek için çıkış seviyesi düşürüldü.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Hızlı mod, görünmeseler bile dosyada fazladan kare bırakabilir. Hassas klipleri paylaşmadan önce yeniden kodlayın ve dışa aktarılan dosyayı kontrol edin."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Hızlı mod, görünmeseler bile dosyada fazladan kare bırakabilir. Hassas klipleri paylaşmadan önce yeniden kodlayın ve dışa aktarılan dosyayı kontrol edin.",
+"Unchanged lines": "Değişmeyen satırlar",
+"Show all": "Tümünü göster",
+"Fold all unchanged lines": "Değişmeyen tüm satırları daralt",
+"Keep 3 context lines": "3 bağlam satırı göster",
+"Keep 6 context lines": "6 bağlam satırı göster",
+"Keep 12 context lines": "12 bağlam satırı göster",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Değişmeyen satırlar: #}"
 }

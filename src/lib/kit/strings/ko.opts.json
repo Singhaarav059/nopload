@@ -5783,5 +5783,12 @@
 "Crossfade curve": "크로스페이드 곡선",
 "Equal power": "등전력",
 "Reduced the output level to prevent clipping.": "클리핑을 방지하기 위해 출력 레벨을 낮췄습니다.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "빠른 모드에서는 화면에 보이지 않는 추가 프레임이 파일에 남을 수 있습니다. 민감한 클립은 다시 인코딩하고 내보낸 파일을 확인한 뒤 공유하세요."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "빠른 모드에서는 화면에 보이지 않는 추가 프레임이 파일에 남을 수 있습니다. 민감한 클립은 다시 인코딩하고 내보낸 파일을 확인한 뒤 공유하세요.",
+"Unchanged lines": "변경되지 않은 줄",
+"Show all": "모두 표시",
+"Fold all unchanged lines": "변경되지 않은 줄 모두 접기",
+"Keep 3 context lines": "변경 부분 앞뒤 3줄 유지",
+"Keep 6 context lines": "변경 부분 앞뒤 6줄 유지",
+"Keep 12 context lines": "변경 부분 앞뒤 12줄 유지",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:변경되지 않은 줄: #개}"
 }

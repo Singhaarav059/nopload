@@ -550,8 +550,8 @@ export const TEXT_TOOLS: KitTool[] = [
       return o.unit === "li" || o.unit === "h" ? items.join("\n") : items.join("\n\n");
     } }),
   t({ slug: "text-diff", name: "Text Diff", desc: "Compare two texts and highlight what changed, by character, word or line, inline or side by side", featured: true, input: "two", inputLabel: "Original", input2Label: "Changed", sample: "The cat sat on the mat.\nIt was happy.", sample2: "The cat sat on the red mat.\nIt was very happy.\nThe end.",
-    opts: [sel("by", "Compare by", [["words", "Words"], ["chars", "Characters"], ["lines", "Lines"]]), sel("view", "Show", [["inline", "Inline"], ["side", "Side by side"]]), tog("ci", "Ignore upper and lower case"), tog("ws", "Ignore differences in spaces")],
-    run: ({ text, text2, o }) => diffHtml(text, text2, String(o.by), { ci: !!o.ci, ws: !!o.ws, side: o.view === "side" }) }),
+    opts: [sel("by", "Compare by", [["words", "Words"], ["chars", "Characters"], ["lines", "Lines"]]), sel("view", "Show", [["inline", "Inline"], ["side", "Side by side"]]), tog("ci", "Ignore upper and lower case"), tog("ws", "Ignore differences in spaces"), { ...sel("context", "Unchanged lines", [["all", "Show all"], ["0", "Fold all unchanged lines"], ["3", "Keep 3 context lines"], ["6", "Keep 6 context lines"], ["12", "Keep 12 context lines"]]), when: { key: "by", is: ["lines"] } }],
+    run: ({ text, text2, o }) => diffHtml(text, text2, String(o.by), { ci: !!o.ci, ws: !!o.ws, side: o.view === "side", context: o.context === "all" || o.context == null ? undefined : Number(o.context) }) }),
   t({ slug: "markdown-diff", name: "Markdown Diff", desc: "Compare two Markdown documents line by line or word by word", input: "two", inputLabel: "Original", input2Label: "Changed", sample: "# Notes\n- one\n- two", sample2: "# Notes\n- one\n- two and a half\n- three",
     opts: [sel("by", "Compare by", [["lines", "Lines"], ["words", "Words"]]), sel("view", "Show", [["inline", "Inline"], ["side", "Side by side"]]), tog("ws", "Ignore differences in spaces")],
     run: ({ text, text2, o }) => diffHtml(text, text2, String(o.by), { ws: !!o.ws, side: o.view === "side" }) }),
@@ -740,7 +740,7 @@ export const TEXT_TOOLS: KitTool[] = [
     } }),
 ];
 
-export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean } = {}): Out {
+export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean; context?: number } = {}): Out {
   const originalMode = by;
   const changes = (mode: string) => {
     const budget = { timeout: 200, maxEditLength: 1_000, ignoreCase: !!o.ci };
@@ -773,14 +773,38 @@ export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws
   // Words are counted as words: the diff's own count includes the spaces between them.
   const n = (p: { value: string; count?: number }) => by === "lines" ? p.count ?? 1 : by === "chars" ? [...p.value].length : p.value.split(/\s+/).filter(Boolean).length;
   for (const p of parts) { if (p.added) add += n(p); if (p.removed) del += n(p); }
-  const body = o.side
-    ? `<div class="side"><div>${parts.map((p) => (p.added ? "" : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("")}</div><div>${parts.map((p) => (p.removed ? "" : p.added ? `<ins>${esc(p.value)}</ins>` : esc(p.value))).join("")}</div></div>`
-    : parts.map((p) => (p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("");
-  const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
+  type DiffPart = { value: string; added?: boolean; removed?: boolean };
+  const mark = (p: DiffPart) => p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value);
+  const render = (group: DiffPart[]) => o.side
+    ? `<div class="side"><div>${group.filter((p) => !p.added).map(mark).join("")}</div><div>${group.filter((p) => !p.removed).map(mark).join("")}</div></div>`
+    : group.map(mark).join("");
   const same = parts.every((p) => !p.added && !p.removed);
+  let body = render(parts);
+  const context = o.context;
+  // Do not fold unchanged text if the algorithm fell back or found no edits.
+  if (!blocks && !same && by === "lines" && originalMode === "lines" && context != null && Number.isInteger(context) && context >= 0 && context <= 12) {
+    const chunks: string[] = [];
+    let pending: DiffPart[] = [];
+    const flush = () => { if (pending.length) chunks.push(render(pending)); pending = []; };
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.added || p.removed) { pending.push(p); continue; }
+      const lines = p.value.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+      const from = i > 0 ? context : 0, to = lines.length - (i + 1 < parts.length ? context : 0);
+      if (to <= from) { pending.push(p); continue; }
+      if (from) pending.push({ value: lines.slice(0, from).join("") });
+      flush();
+      const label = km("{n|one:# unchanged line|other:# unchanged lines}", { n: to - from });
+      chunks.push(`<details class="diff-fold"><summary>${esc(label)}</summary>${render([{ value: lines.slice(from, to).join("") }])}</details>`);
+      if (to < lines.length) pending.push({ value: lines.slice(to).join("") });
+    }
+    flush();
+    body = chunks.join("");
+  }
+  const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
   return { ...(notice ? { note: notice } : {}), parts: [
     { stats: [...(blocks ? [[km("Compared as"), km("Changed block")]] as [string, string][] : [[added, add], [removed, del]] as [string, number][]), [km("Identical"), same ? km("Yes") : km("No")]] },
-    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;color:#1d1d1b}.diff-notice{font-family:system-ui;margin:0 0 .75rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.35rem}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${notice ? `<p class="diff-notice">${esc(notice)}</p>` : ""}${body}`, name: "diff.html" },
+    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;color:#1d1d1b}.diff-notice{font-family:system-ui;margin:0 0 .75rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.35rem}.diff-fold{margin:.3rem 0}.diff-fold summary{cursor:pointer;padding:.35rem .5rem;border:1px solid currentColor;border-radius:.35rem;white-space:normal}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${notice ? `<p class="diff-notice">${esc(notice)}</p>` : ""}${body}`, name: "diff.html" },
   ] };
 }
 

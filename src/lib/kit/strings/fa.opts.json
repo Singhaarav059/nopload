@@ -5783,5 +5783,12 @@
 "Crossfade curve": "منحنی محوشدن متقابل",
 "Equal power": "توان برابر",
 "Reduced the output level to prevent clipping.": "سطح خروجی برای جلوگیری از برش صدا کاهش یافت.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "حالت سریع ممکن است فریم‌های اضافی را در فایل نگه دارد، حتی اگر دیده نشوند. کلیپ‌های حساس را دوباره کدگذاری کنید و پیش از اشتراک‌گذاری، خروجی را بررسی کنید."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "حالت سریع ممکن است فریم‌های اضافی را در فایل نگه دارد، حتی اگر دیده نشوند. کلیپ‌های حساس را دوباره کدگذاری کنید و پیش از اشتراک‌گذاری، خروجی را بررسی کنید.",
+"Unchanged lines": "خطوط بدون تغییر",
+"Show all": "نمایش همه",
+"Fold all unchanged lines": "جمع‌کردن همهٔ خطوط بدون تغییر",
+"Keep 3 context lines": "نگه‌داشتن 3 خط از متن پیرامون",
+"Keep 6 context lines": "نگه‌داشتن 6 خط از متن پیرامون",
+"Keep 12 context lines": "نگه‌داشتن 12 خط از متن پیرامون",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:خطوط بدون تغییر: #}"
 }

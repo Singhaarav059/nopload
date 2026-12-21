@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Кривая плавного перехода",
 "Equal power": "Постоянная мощность",
 "Reduced the output level to prevent clipping.": "Уровень вывода снижен, чтобы избежать клиппинга.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Быстрый режим может оставить в файле дополнительные кадры, даже если их не видно. Если клип содержит чувствительные данные, перекодируйте его и проверьте экспортированный файл перед отправкой."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Быстрый режим может оставить в файле дополнительные кадры, даже если их не видно. Если клип содержит чувствительные данные, перекодируйте его и проверьте экспортированный файл перед отправкой.",
+"Unchanged lines": "Неизменённые строки",
+"Show all": "Показать всё",
+"Fold all unchanged lines": "Свернуть все неизменённые строки",
+"Keep 3 context lines": "Оставить 3 строки контекста",
+"Keep 6 context lines": "Оставить 6 строк контекста",
+"Keep 12 context lines": "Оставить 12 строк контекста",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Неизменённые строки: #}"
 }

@@ -5783,5 +5783,12 @@
 "Crossfade curve": "クロスフェード曲線",
 "Equal power": "等パワー",
 "Reduced the output level to prevent clipping.": "クリッピングを防ぐため出力レベルを下げました。",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "高速モードでは、表示されない余分なフレームがファイル内に残ることがあります。機密性のあるクリップは、再エンコードして出力を確認してから共有してください。"
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "高速モードでは、表示されない余分なフレームがファイル内に残ることがあります。機密性のあるクリップは、再エンコードして出力を確認してから共有してください。",
+"Unchanged lines": "変更のない行",
+"Show all": "すべて表示",
+"Fold all unchanged lines": "変更のない行をすべて折りたたむ",
+"Keep 3 context lines": "変更箇所の前後に 3 行を残す",
+"Keep 6 context lines": "変更箇所の前後に 6 行を残す",
+"Keep 12 context lines": "変更箇所の前後に 12 行を残す",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:変更のない行：#}"
 }

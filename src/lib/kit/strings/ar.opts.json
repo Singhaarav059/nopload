@@ -5783,5 +5783,12 @@
 "Crossfade curve": "منحنى التلاشي المتداخل",
 "Equal power": "قدرة متساوية",
 "Reduced the output level to prevent clipping.": "خُفّض مستوى الخرج لمنع التشويه الناتج عن القص.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "قد يُبقي الوضع السريع إطارات إضافية في الملف حتى إن لم تظهر. للمقاطع الحساسة، أعد الترميز وتحقق من الملف المصدّر قبل مشاركته."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "قد يُبقي الوضع السريع إطارات إضافية في الملف حتى إن لم تظهر. للمقاطع الحساسة، أعد الترميز وتحقق من الملف المصدّر قبل مشاركته.",
+"Unchanged lines": "الأسطر غير المتغيرة",
+"Show all": "إظهار الكل",
+"Fold all unchanged lines": "طيّ جميع الأسطر غير المتغيرة",
+"Keep 3 context lines": "إبقاء 3 أسطر من السياق",
+"Keep 6 context lines": "إبقاء 6 أسطر من السياق",
+"Keep 12 context lines": "إبقاء 12 أسطر من السياق",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:الأسطر غير المتغيرة: #}"
 }

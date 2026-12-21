@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Övertoningskurva",
 "Equal power": "Konstant effekt",
 "Reduced the output level to prevent clipping.": "Utnivån sänktes för att undvika klippning.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Snabbläget kan lämna kvar extra bildrutor i filen, även om de inte syns. Koda om känsliga klipp och kontrollera den exporterade filen innan du delar den."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Snabbläget kan lämna kvar extra bildrutor i filen, även om de inte syns. Koda om känsliga klipp och kontrollera den exporterade filen innan du delar den.",
+"Unchanged lines": "Oförändrade rader",
+"Show all": "Visa alla",
+"Fold all unchanged lines": "Fäll ihop alla oförändrade rader",
+"Keep 3 context lines": "Behåll 3 kontextrader",
+"Keep 6 context lines": "Behåll 6 kontextrader",
+"Keep 12 context lines": "Behåll 12 kontextrader",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Oförändrade rader: #}"
 }

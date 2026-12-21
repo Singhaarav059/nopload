@@ -5783,5 +5783,12 @@
 "Crossfade curve": "Überblendkurve",
 "Equal power": "Konstante Leistung",
 "Reduced the output level to prevent clipping.": "Ausgangspegel reduziert, um Übersteuerung zu vermeiden.",
-"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Der Schnellmodus kann zusätzliche Frames in der Datei belassen, auch wenn sie nicht sichtbar sind. Codiere sensible Clips neu und prüfe die exportierte Datei vor dem Teilen."
+"Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.": "Der Schnellmodus kann zusätzliche Frames in der Datei belassen, auch wenn sie nicht sichtbar sind. Codiere sensible Clips neu und prüfe die exportierte Datei vor dem Teilen.",
+"Unchanged lines": "Unveränderte Zeilen",
+"Show all": "Alle anzeigen",
+"Fold all unchanged lines": "Alle unveränderten Zeilen einklappen",
+"Keep 3 context lines": "3 Kontextzeilen beibehalten",
+"Keep 6 context lines": "6 Kontextzeilen beibehalten",
+"Keep 12 context lines": "12 Kontextzeilen beibehalten",
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Unveränderte Zeilen: #}"
 }
