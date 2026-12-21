@@ -27,6 +27,15 @@ const cases = [
   { slug:'stereo-to-mono', key:'op', value:'swap', file:'-swap.wav', chan:2, duration:6,
     samples:[[0.5,0,-.125],[0.5,1,.25],[4,0,-.25],[4,1,.5]] },
 ];
+// Set QA_AUDIO_MONO=1 to include the three actual mono exports.
+if (process.env.QA_AUDIO_MONO === '1') cases.push(
+  { slug:'stereo-to-mono', key:'op', value:'mono', file:'-mono.wav', chan:1, duration:6,
+    samples:[[0.5,0,.0625],[2,0,.0625],[4,0,.125],[5.5,0,.125]] },
+  { slug:'stereo-to-mono', key:'op', value:'left', file:'-left.wav', chan:1, duration:6,
+    samples:[[0.5,0,.25],[2,0,.25],[4,0,.5],[5.5,0,.5]] },
+  { slug:'stereo-to-mono', key:'op', value:'right', file:'-right.wav', chan:1, duration:6,
+    samples:[[0.5,0,-.125],[2,0,-.125],[4,0,-.25],[5.5,0,-.25]] },
+);
 const dir=mkdtempSync(join(tmpdir(),'audio-native-'));
 const browser=await pw.launch();
 let failed=0;
@@ -65,9 +74,9 @@ try {
    const pcm=execFileSync('ffmpeg',['-v','error','-i',dest,'-f','f32le','-'],{maxBuffer:12*1024*1024});
    assert.equal(pcm.length,hz*c.duration*c.chan*4);
    for(const [t,ch,v] of c.samples){const x=pcm.readFloatLE((Math.round(t*hz)*c.chan+ch)*4);assert(Math.abs(x-v)<.002,`${t}s ch${ch}: ${x} vs ${v}`);}
-   receipt.pass(engine, width, c.slug, "wav:" + ({'reverse-audio':'forward-backward','audio-fade':'linear','stereo-to-mono':'swap-channels'}[c.slug]));
-   console.log(`PASS ${engine} ${width} ${c.slug}: ${hz} Hz, ${c.duration}s, decoded sample/channel assertions`);
-  }catch(e){failed++;console.error(`FAIL ${engine} ${width} ${c.slug}: ${e.stack}`);}finally{await pg.close();}
+   receipt.pass(engine, width, c.slug, "wav:" + ({pal:'forward-backward',lin:'linear',swap:'swap-channels',mono:'mix-to-mono',left:'keep-left',right:'keep-right'}[c.value]));
+   console.log(`PASS ${engine} ${width} ${c.slug}/${c.value}: ${hz} Hz, ${c.duration}s, decoded sample/channel assertions`);
+  }catch(e){failed++;console.error(`FAIL ${engine} ${width} ${c.slug}/${c.value}: ${e.stack}`);}finally{await pg.close();}
  }
 }finally{await browser.close();rmSync(dir,{recursive:true,force:true});}
 assert.equal(failed,0);
