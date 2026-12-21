@@ -72,6 +72,9 @@ jobs:
         run: node tests/e2e/convert-all.mjs ${{ matrix.engine }}
         env:
           E2E_ONLY: "^PNG to (ICNS|TGA)"
+      - name: Fresh converter options survive saved-settings restore
+        if: matrix.part == 'custom' && !cancelled()
+        run: node tests/e2e/image-preference-native.mjs ${{ matrix.engine }}
       - name: Smart Split QR preserves every page in native downloads
         if: matrix.part == 'custom' && !cancelled()
         run: node tests/qa/smart-split-qr-native.mjs ${{ matrix.engine }}

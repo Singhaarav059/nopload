@@ -109,20 +109,34 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
       </div>
     );
   }
-  return <Generic tool={tool} s={strings} />;
+  return <Generic key={tool.slug} tool={tool} s={strings} />;
 }
 
 function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const { locale } = useI18n();
   const kui = (_: KitStrings | undefined, k: KitUiKey, v?: Record<string, string | number>) => kuiIn(s, k, v, locale);
-  const [o, setO] = useState<Vals>(() => defaults(tool.opts));
+  const [settings, setSettings] = useState<{ values: Vals; edited: Set<string>; loaded: boolean }>(
+    () => ({ values: defaults(tool.opts), edited: new Set(), loaded: false }),
+  );
+  const o = settings.values;
+  const editOptions = useCallback((update: React.SetStateAction<Vals>, explicit: string[] = []) => {
+    setSettings((old) => {
+      const values = typeof update === "function" ? update(old.values) : update;
+      if (old.loaded) return values === old.values ? old : { ...old, values };
+      const edited = new Set(old.edited);
+      for (const k of explicit) edited.add(k);
+      for (const k of new Set([...Object.keys(old.values), ...Object.keys(values)])) {
+        if (!Object.is(old.values[k], values[k])) edited.add(k);
+      }
+      return { ...old, values, edited };
+    });
+  }, []);
+  const setO: React.Dispatch<React.SetStateAction<Vals>> = editOptions;
   // The settings this tool was last used with on this device (src/lib/settings.ts): put back once
   // the page is up, then every change kept. Reset (all defaults again) forgets them.
-  const loaded = useRef(false);
   // A pair page (json-to-csv, mov-to-mp4) always opens at its own pair: its From and To aren't kept.
   const keptOpts = useMemo(() => (tool.under && tool.convert ? (tool.opts ?? []).filter((x) => x.key !== tool.convert!.from && x.key !== tool.convert!.to) : tool.opts ?? []), [tool]);
   const loadSaved = useEffectEvent(() => {
-    loaded.current = true;
     const v = savedSettings(`kit:${tool.slug}`, keptOpts) as Vals;
     // A converter opened for a pair (?from=pdf&to=svg, as other pages link to it) starts there.
     if (tool.convert) {
@@ -132,10 +146,13 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         if (x && want && x.type === "select" && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === want)) v[k] = want;
       }
     }
-    if (Object.keys(v).length) setO((cur) => ({ ...cur, ...v }));
+    setSettings((old) => old.loaded ? old : {
+      values: { ...old.values, ...Object.fromEntries(Object.entries(v).filter(([k]) => !old.edited.has(k))) },
+      edited: new Set(), loaded: true,
+    });
   });
   useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [tool.slug]);
-  useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o]);
+  useEffect(() => { if (settings.loaded) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o, settings.loaded]);
   // A converter: "From" can pick a file format (Excel) where the input is otherwise typed.
   const conv = tool.convert;
   const fromVal = conv?.from ? String(o[conv.from]) : "";
@@ -454,14 +471,14 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
                 <div className="kw-panel-head">
                   <h2 className="kw-panel-title">{kui(s, "ws.settings")}</h2>
                   <span className="flex items-center">
-                    {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> {kui(s, "ws.reset")}</button>}
+                    {changed && <button type="button" className="kw-reset" onClick={() => { const reset = defaults(tool.opts); editOptions(reset, Object.keys(reset)); }}><RotateCcw size={13} /> {kui(s, "ws.reset")}</button>}
                     <HistoryButtons h={hist} />
                     <ShortcutHelp open={keysOpen} setOpen={setKeysOpen} />
                   </span>
                 </div>
               )}
               {keysOpen && <ShortcutList />}
-              {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => setO((cur) => ({ ...cur, ...v }))} />}
+              {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => editOptions((cur) => ({ ...cur, ...v }), Object.keys(v))} />}
               {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" info={info} />}
               {firstToggle}
             </div>
