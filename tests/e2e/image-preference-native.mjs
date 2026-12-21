@@ -3,7 +3,7 @@ import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
-import {open,suite} from "./kit.mjs";
+import {base,open,suite} from "./kit.mjs";
 
 const dir=mkdtempSync(join(tmpdir(),"allkit-image-alpha-"));
 // The shared runner exits explicitly; flush optional passing receipts and clean fixtures synchronously.
@@ -46,7 +46,7 @@ await suite(async ({browser,test,name})=>{
    const start=Date.now();
    let phase="open";
    try {
-   if(seed) await p.goto(new URL("/en/image-converter",process.env.BASE_URL).href,{waitUntil:"commit"});
+   if(seed) await p.goto(new URL("/en/image-converter",base).href,{waitUntil:"commit"});
    else await open(p,"/en/image-converter");
    const root=p.locator('[data-kit-tool="image-converter"]');
    const to=root.locator("[data-kit-convert] select").nth(1);
