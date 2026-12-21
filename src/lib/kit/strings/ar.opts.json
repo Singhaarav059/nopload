@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "إبقاء 3 أسطر من السياق",
 "Keep 6 context lines": "إبقاء 6 أسطر من السياق",
 "Keep 12 context lines": "إبقاء 12 أسطر من السياق",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:الأسطر غير المتغيرة: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:الأسطر غير المتغيرة: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "أعلى من الحجم المستهدف بنسبة {pct}%: لم تحقق أي محاولة الحد؛ جرّب دقة أقل",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "لا يمكن لهذا المتصفح استهداف حجم أقصى لملف الفيديو. اختر معدل البت أو استخدم متصفحًا يدعم WebCodecs."
 }

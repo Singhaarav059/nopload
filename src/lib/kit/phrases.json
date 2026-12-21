@@ -2989,6 +2989,7 @@
    "audio",
    "subtitle",
    " and ",
+   "{pct}% over the target: no attempt fit; try a lower resolution",
    "{pct}% over the target: this clip can't get smaller at this resolution; try a lower one"
   ],
   "lib/yaml": [
@@ -4017,6 +4018,7 @@
    "Sound failed.",
    "The end must come after the start.",
    "Fast can leave extra frames in the file even when they are not visible. For sensitive clips, re-encode and check the export before sharing.",
+   "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.",
    "rotation set in the file, picture untouched",
    "Write the shape like 3:2.",
    "Container",

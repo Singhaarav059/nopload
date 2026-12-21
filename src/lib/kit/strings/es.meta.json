@@ -1246,7 +1246,7 @@
 "Slug Generator": "Generador de slugs",
 "Small Caps Text": "Texto en versalitas",
 "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs": "Archivos JPG, WebP y PNG más pequeños; MozJPEG para los mejores JPG",
-"Smaller videos, faster than real time: quality or an exact target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate": "Vídeos más pequeños, más rápido que en tiempo real: calidad o un tamaño objetivo exacto, resolución, códec (H.264, H.265, VP9, AV1), velocidad de fotogramas",
+"Smaller videos, faster than real time: quality or a maximum target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate": "Vídeos más pequeños: calidad o tamaño máximo, resolución, códec (H.264, H.265, VP9, AV1) y fotogramas por segundo",
 "Smart Quotes": "Comillas tipográficas",
 "Smooth fade-in and fade-out on any audio, with curve shapes": "Fundidos de entrada y salida suaves en cualquier audio, con formas de curva",
 "Smooth iOS-style superellipse shapes as SVG": "Superelipses suaves al estilo de iOS como SVG",

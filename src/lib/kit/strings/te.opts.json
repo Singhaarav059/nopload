@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "సందర్భం కోసం 3 పంక్తులను ఉంచండి",
 "Keep 6 context lines": "సందర్భం కోసం 6 పంక్తులను ఉంచండి",
 "Keep 12 context lines": "సందర్భం కోసం 12 పంక్తులను ఉంచండి",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:మార్పులేని పంక్తులు: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:మార్పులేని పంక్తులు: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "లక్ష్యం కంటే {pct}% ఎక్కువ: ఏ ప్రయత్నమూ పరిమితిలోకి రాలేదు; తక్కువ రిజల్యూషన్ ప్రయత్నించండి",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "ఈ బ్రౌజర్ గరిష్ఠ వీడియో ఫైల్ పరిమాణాన్ని లక్ష్యంగా పెట్టుకోలేదు. బిట్‌రేట్ ఎంచుకోండి లేదా WebCodecs ఉన్న బ్రౌజర్ వాడండి."
 }

@@ -113,7 +113,7 @@ jobs:
         if: matrix.part == 'custom' && matrix.engine == 'chromium' && !cancelled()
         run: |
           result=0
-          node --test tests/data-launch.mjs || result=1
+          node --test tests/data-launch.mjs tests/video-size-cap.mjs || result=1
           BASE_URL=http://localhost:3202 node tests/qa/video.mjs --browsers chromium --only 'slideshow|images to video|add audio|flip quadrants|speed pitch|trimmer' || result=1
           BASE_URL=http://localhost:3202 node tests/qa/image-constraints.mjs --browsers chromium || result=1
           exit "$result"
@@ -125,6 +125,9 @@ jobs:
           node --test tests/qa/subtitle-cues.test.mjs tests/qa/folder-path-depth.test.mjs tests/qa/kit-evidence-inventory.test.mjs tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
           node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
           exit "$result"
+      - name: Verify video size cap on native downloads
+        if: matrix.part == 'custom'
+        run: node tests/qa/video-cap-native.mjs --browsers ${{ matrix.engine }}
       - name: Save focused option evidence
         if: matrix.part == 'custom' && !cancelled()
         run: |

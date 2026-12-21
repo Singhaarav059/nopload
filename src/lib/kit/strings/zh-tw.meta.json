@@ -1246,7 +1246,7 @@
 "Slug Generator": "Slug 生成器",
 "Small Caps Text": "小型大寫字母",
 "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs": "更小的 JPG、WebP 和 PNG 檔案；用 MozJPEG 獲得最佳 JPG",
-"Smaller videos, faster than real time: quality or an exact target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate": "比實時更快地縮小影片：按品質或精確的目標大小，可設解析度、編解碼器（H.264、H.265、VP9、AV1）和幀率",
+"Smaller videos, faster than real time: quality or a maximum target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate": "縮小影片：品質或檔案大小上限、解析度、編解碼器（H.264、H.265、VP9、AV1）和影格率",
 "Smart Quotes": "智慧引號",
 "Smooth fade-in and fade-out on any audio, with curve shapes": "為任意音訊添加平滑的淡入和淡出，可選曲線形狀",
 "Smooth iOS-style superellipse shapes as SVG": "平滑的 iOS 風格超橢圓形狀，輸出為 SVG",

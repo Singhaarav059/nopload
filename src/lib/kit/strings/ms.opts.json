@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "Kekalkan 3 baris konteks",
 "Keep 6 context lines": "Kekalkan 6 baris konteks",
 "Keep 12 context lines": "Kekalkan 12 baris konteks",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Baris yang tidak berubah: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Baris yang tidak berubah: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% melebihi sasaran: tiada percubaan menepati had; cuba resolusi lebih rendah",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Pelayar ini tidak boleh menyasarkan saiz maksimum fail video. Pilih kadar bit atau gunakan pelayar yang menyokong WebCodecs."
 }

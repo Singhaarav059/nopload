@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "3 bağlam satırı göster",
 "Keep 6 context lines": "6 bağlam satırı göster",
 "Keep 12 context lines": "12 bağlam satırı göster",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Değişmeyen satırlar: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Değişmeyen satırlar: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "Hedefin %{pct} üzerinde: hiçbir deneme sınıra uymadı; daha düşük çözünürlük deneyin",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Bu tarayıcı azami video dosyası boyutunu hedefleyemez. Bit hızını seçin veya WebCodecs destekleyen bir tarayıcı kullanın."
 }

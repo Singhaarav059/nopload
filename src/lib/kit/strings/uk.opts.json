@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "Залишити 3 рядки контексту",
 "Keep 6 context lines": "Залишити 6 рядків контексту",
 "Keep 12 context lines": "Залишити 12 рядків контексту",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Незмінені рядки: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Незмінені рядки: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "На {pct}% понад ціль: жодна спроба не вклалася в обмеження; зменште роздільну здатність",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Цей браузер не може орієнтуватися на максимальний розмір відеофайла. Виберіть бітрейт або використайте браузер із WebCodecs."
 }

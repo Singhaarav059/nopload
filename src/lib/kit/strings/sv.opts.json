@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "Behåll 3 kontextrader",
 "Keep 6 context lines": "Behåll 6 kontextrader",
 "Keep 12 context lines": "Behåll 12 kontextrader",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Oförändrade rader: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Oförändrade rader: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% över målet: inget försök höll sig inom gränsen. Prova en lägre upplösning",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Den här webbläsaren kan inte sikta på en maximal videofilstorlek. Välj bithastighet eller använd en webbläsare med WebCodecs."
 }

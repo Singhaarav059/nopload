@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "نگه‌داشتن 3 خط از متن پیرامون",
 "Keep 6 context lines": "نگه‌داشتن 6 خط از متن پیرامون",
 "Keep 12 context lines": "نگه‌داشتن 12 خط از متن پیرامون",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:خطوط بدون تغییر: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:خطوط بدون تغییر: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% بالاتر از هدف: هیچ تلاشی در محدوده قرار نگرفت؛ وضوح کمتری را امتحان کنید",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "این مرورگر نمی‌تواند حداکثر حجم فایل ویدیو را هدف‌گذاری کند. نرخ بیت را انتخاب کنید یا از مرورگری با WebCodecs استفاده کنید."
 }

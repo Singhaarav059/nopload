@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "変更箇所の前後に 3 行を残す",
 "Keep 6 context lines": "変更箇所の前後に 6 行を残す",
 "Keep 12 context lines": "変更箇所の前後に 12 行を残す",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:変更のない行：#}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:変更のない行：#}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "目標を{pct}%超過：どの試行も上限に収まりませんでした。解像度を下げてお試しください",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "このブラウザーでは動画ファイルサイズの上限を指定できません。ビットレートを選ぶか、WebCodecs 対応ブラウザーを使ってください。"
 }

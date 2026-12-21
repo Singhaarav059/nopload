@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "சூழலுக்காக 3 வரிகளை வைத்திரு",
 "Keep 6 context lines": "சூழலுக்காக 6 வரிகளை வைத்திரு",
 "Keep 12 context lines": "சூழலுக்காக 12 வரிகளை வைத்திரு",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:மாறாத வரிகள்: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:மாறாத வரிகள்: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "இலக்கைவிட {pct}% அதிகம்: எந்த முயற்சியும் வரம்புக்குள் வரவில்லை; குறைந்த தெளிவுத்திறனை முயலவும்",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "இந்த உலாவி வீடியோ கோப்பின் அதிகபட்ச அளவை இலக்காகக் கொள்ள முடியாது. பிட் வீதத்தைத் தேர்ந்தெடுக்கவும் அல்லது WebCodecs ஆதரிக்கும் உலாவியைப் பயன்படுத்தவும்."
 }

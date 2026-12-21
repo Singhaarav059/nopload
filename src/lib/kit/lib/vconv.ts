@@ -181,17 +181,23 @@ export function bitrateFor(targetBytes: number, seconds: number, audioBps = 128_
 
 // Encoders miss a bitrate on hard or short clips, so a target size is checked and
 // tried again (up to twice) with the bitrate scaled by how far off it came out.
-export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, progress: (p: number) => void = () => {}, signal?: AbortSignal) {
+export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, progress: (p: number) => void = () => {}, signal?: AbortSignal, fit = false) {
   let bitrate = o.bitrate ?? 1_000_000, r = await convert(file, { ...o, bitrate, mode: "exact" }, (p) => progress(p / 3), signal);
+  let best = r;
   for (let k = 1; k < 3; k++) {
     const off = r.blob.size / targetBytes;
-    if (off <= 1.03 && off >= 0.75) break;
+    if (off <= (fit ? 1 : 1.03) && off >= 0.75) break;
     bitrate = Math.max(20_000, Math.floor(bitrate / off * 0.97));
     r = await convert(file, { ...o, bitrate, mode: "exact" }, (p) => progress((k + p) / 3), signal);
+    if (fit) {
+      const n = r.blob.size, previous = best.blob.size;
+      if (n <= targetBytes ? previous > targetBytes || n > previous : previous > targetBytes && n < previous) best = r;
+    }
   }
+  if (fit) r = best;
   progress(1);
   const off = r.blob.size / targetBytes;
-  return { ...r, note: [r.note, off > 1.05 ? km("{pct}% over the target: this clip can't get smaller at this resolution; try a lower one", { pct: Math.round((off - 1) * 100) }) : ""].filter(Boolean).join(" · ") };
+  return { ...r, note: [r.note, fit && off > 1 ? km("{pct}% over the target: no attempt fit; try a lower resolution", { pct: Math.ceil((r.blob.size - targetBytes) * 100 / targetBytes) }) : off > 1.05 ? km("{pct}% over the target: this clip can't get smaller at this resolution; try a lower one", { pct: Math.round((off - 1) * 100) }) : ""].filter(Boolean).join(" · ") };
 }
 
 // Everything a file says about itself, for Video Info.

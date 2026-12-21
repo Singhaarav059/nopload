@@ -1246,7 +1246,7 @@
 "Slug Generator": "مولّد الـ Slug",
 "Small Caps Text": "نص بأحرف كبيرة صغيرة",
 "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs": "ملفات JPG وWebP وPNG أصغر؛ وMozJPEG لأفضل ملفات JPG",
-"Smaller videos, faster than real time: quality or an exact target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate": "مقاطع فيديو أصغر، أسرع من الزمن الحقيقي: الجودة أو حجم مستهدف دقيق، والدقة والترميز (H.264 وH.265 وVP9 وAV1) ومعدل الإطارات",
+"Smaller videos, faster than real time: quality or a maximum target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate": "تقليل حجم الفيديو: الجودة أو الحد الأقصى لحجم الملف، الدقة، الترميز (H.264، H.265، VP9، AV1)، ومعدل الإطارات",
 "Smart Quotes": "علامات الاقتباس الذكية",
 "Smooth fade-in and fade-out on any audio, with curve shapes": "تلاشٍ ناعم في بداية أي صوت ونهايته، مع أشكال منحنيات",
 "Smooth iOS-style superellipse shapes as SVG": "أشكال superellipse ناعمة بأسلوب iOS بصيغة SVG",

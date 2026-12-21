@@ -658,17 +658,20 @@ export function upgradeVideo(tools: KitTool[]) {
   const comp = find("video-compressor");
   if (comp) {
     const old = comp.run!;
-    comp.desc = "Smaller videos, faster than real time: quality or an exact target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate";
+    comp.desc = "Smaller videos, faster than real time: quality or a maximum target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate";
     comp.input = "files"; comp.perFile = true;
     comp.opts = [...(comp.opts ?? []).map((x) => (x.key === "fmt" ? vfmt("fmt", "mp4") : x.key === "q" ? ({ ...x, label: "Bitrate", when: { key: "by", is: ["bitrate"] } } as Opt) : x)),
       sel("by", "Make it smaller by", [["quality", "Quality"], ["size", "Target size"], ["bitrate", "Bitrate"]], "quality"), { ...vquality("fmt", "medium"), when: { key: "by", is: ["quality"] } } as Opt, { ...sel("vpre", "Fit for", [["custom", "My own size"], ["16", "WhatsApp (16 MB)"], ["10", "Discord (10 MB)"], ["25", "Email (25 MB)"]], "custom"), when: { key: "by", is: ["size"] } } as Opt, { ...nm("vmb", "Target size", 10, 0.1, 100000, 0.1, "MB"), when: { key: "vpre", is: ["custom"] } } as Opt, vcodec("fmt"), vfps("fmt"), ...vaudio("fmt")];
     comp.run = async (c) => {
-      if (noWebCodecs()) return old(c);
+      if (noWebCodecs()) {
+        if (c.o.by === "size") return { error: km("This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.") };
+        return old(c);
+      }
       return batch(c.files, c, async (f, p) => {
         const info = await probeVideo(f), w = +c.o.w;
         const mb = c.o.by === "size" ? (+c.o.vpre > 0 ? +c.o.vpre : +c.o.vmb) : 0, e = engineOpts({ ...c.o, vmb: mb, vmode: "exact" }, info.duration, "fmt");
         const vo: VOpts = { ...e, format: e.format!, ...(c.o.by === "bitrate" ? { bitrate: +c.o.q } : {}), ...(w && w < info.width ? { width: w } : {}), mode: "exact" };
-        const r = c.o.by === "size" ? await convertToSize(f, vo, mb * 1e6, p, c.signal) : await convert(f, vo, p, c.signal);
+        const r = c.o.by === "size" ? await convertToSize(f, vo, mb * 1e6, p, c.signal, true) : await convert(f, vo, p, c.signal);
         return [{ name: `${base(f.name)}-small.${extFor(e.format!)}`, blob: r.blob, original: f, detail: r.note || undefined }];
       }, "compressed-videos.zip");
     };

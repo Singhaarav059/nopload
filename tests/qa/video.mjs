@@ -111,7 +111,7 @@ const CASES = [
   ["converter batch of 3", "video-converter", ["a.mp4", "b.mov", "c.webm"], { to: "mkv" }, (r, p) => { must(r.files.length === 3, `files ${r.files.length}`); p.forEach((x) => must(/matroska/.test(x.fmt), x.fmt)); }],
   ["trimmer lossless", "video-trimmer", ["a.mp4"], { from: "1", to: "3", fmt: "same", vmode: "copy" }, (r, p) => { near(p[0].dur, 2, 0.2, "length"); must(p[0].v.codec === "h264", p[0].v.codec); }],
   ["trimmer exact webm", "video-trimmer", ["a.mp4"], { from: "0:01.5", to: "0:02.5", fmt: "webm", vmode: "exact" }, (r, p) => { near(p[0].dur, 1, 0.1, "length"); near(p[0].v.frames, 30, 2, "frames"); }],
-  ["compressor by size", "video-compressor", ["a.mp4"], { by: "size", vmb: 0.35, fmt: "mp4" }, (r) => near(r.files[0].size / 0.35e6, 1, 0.08, "size / target")],
+  ["compressor by size", "video-compressor", ["a.mp4"], { by: "size", vmb: 0.35, fmt: "mp4" }, (r, p) => { must(r.files[0].size <= 350_000, `size ${r.files[0].size} exceeds 350000-byte cap`); near(p[0].dur, 4, 0.2, "length"); must(p[0].v.codec === "h264" && p[0].a, "decoded H.264 video with audio expected"); }],
   ["compressor size out of reach says so", "video-compressor", ["a.mp4"], { by: "size", vmb: 0.05, fmt: "mp4" }, (r) => must(/over the target/.test(r.note ?? ""), r.note)],
   ["compressor by quality webm", "video-compressor", ["a.mp4"], { by: "quality", vq: "low", fmt: "webm" }, (r, p) => must(/webm|matroska/.test(p[0].fmt), p[0].fmt)],
   ["mute copy", "mute-video", ["a.mp4"], { fmt: "same" }, (r, p) => { must(!p[0].a, "sound gone"); must(p[0].v.codec === "h264", "picture copied"); near(p[0].dur, 4, 0.2, "length"); }],

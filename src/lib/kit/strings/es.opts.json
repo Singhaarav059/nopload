@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "Mantener 3 líneas de contexto",
 "Keep 6 context lines": "Mantener 6 líneas de contexto",
 "Keep 12 context lines": "Mantener 12 líneas de contexto",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Líneas sin cambios: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Líneas sin cambios: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% por encima del objetivo: ningún intento respetó el límite; prueba una resolución menor",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Este navegador no puede ajustar el vídeo a un tamaño máximo. Elige la tasa de bits o un navegador con WebCodecs."
 }

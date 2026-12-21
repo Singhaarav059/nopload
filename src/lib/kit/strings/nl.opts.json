@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "3 contextregels behouden",
 "Keep 6 context lines": "6 contextregels behouden",
 "Keep 12 context lines": "12 contextregels behouden",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Ongewijzigde regels: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Ongewijzigde regels: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% boven het doel: geen poging bleef binnen de limiet. Probeer een lagere resolutie",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Deze browser kan niet op een maximale videobestandsgrootte mikken. Kies bitrate of gebruik een browser met WebCodecs."
 }

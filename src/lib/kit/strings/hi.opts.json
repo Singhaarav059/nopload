@@ -5790,5 +5790,7 @@
 "Keep 3 context lines": "संदर्भ की 3 पंक्तियाँ रखें",
 "Keep 6 context lines": "संदर्भ की 6 पंक्तियाँ रखें",
 "Keep 12 context lines": "संदर्भ की 12 पंक्तियाँ रखें",
-"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:बिना बदलाव वाली पंक्तियाँ: #}"
+"{n|one:# unchanged line|other:# unchanged lines}": "{n|other:बिना बदलाव वाली पंक्तियाँ: #}",
+  "{pct}% over the target: no attempt fit; try a lower resolution": "लक्ष्य से {pct}% ज़्यादा: कोई प्रयास सीमा के भीतर नहीं रहा; कम रिज़ॉल्यूशन आज़माएँ",
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "यह ब्राउज़र वीडियो फ़ाइल का अधिकतम आकार लक्ष्य के तौर पर नहीं ले सकता। बिटरेट चुनें या WebCodecs वाला ब्राउज़र इस्तेमाल करें।"
 }
