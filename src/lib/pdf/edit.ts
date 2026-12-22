@@ -670,9 +670,15 @@ async function watermarkOne(file: File, o: Parameters<typeof watermark>[1], onto
       const [vert, horiz] = o.position.split("-");
       // `inset` mm from the edge (24 pt when not given).
       const inset = o.inset !== undefined && Number.isFinite(o.inset) && o.inset >= 0 ? Math.min((o.inset / 25.4) * 72, Math.min(f.vw, f.vh) / 2) : 24;
-      const pad = inset + Math.max(mw, mh) / 2;
-      const cx = horiz === "left" ? pad : horiz === "right" ? f.vw - pad : f.vw / 2;
-      const cy = vert === "top" ? f.vh - pad : vert === "bottom" ? pad : f.vh / 2;
+      // Inset is from the visible, rotated bounds, not an unrotated square.
+      const boxPad = o.markBox && !image ? Math.max(4, o.fontSize * 0.3) * k : 0;
+      const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+      const halfX = (mw / 2 + boxPad) * c + (mh / 2 + boxPad) * s;
+      const halfY = (mw / 2 + boxPad) * s + (mh / 2 + boxPad) * c;
+      const padX = Math.min(inset + halfX, f.vw / 2);
+      const padY = Math.min(inset + halfY, f.vh / 2);
+      const cx = horiz === "left" ? padX : horiz === "right" ? f.vw - padX : f.vw / 2;
+      const cy = vert === "top" ? f.vh - padY : vert === "bottom" ? padY : f.vh / 2;
       draw(cx, cy);
     }
     if (o.layer === "under") sendLastStreamToBack(page, before);

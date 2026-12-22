@@ -75,3 +75,29 @@ export function isoWeekOf(date: Date) {
   jan1.setUTCMonth(0, 1);
   return { year, week: Math.floor(civilDays(jan1, thursday) / 7) + 1, weekday };
 }
+
+export function addBusinessCalendar(input: string, amount: number, saturday = false, holidays: readonly string[] = []): Date | null {
+  const start = calendarDate(input);
+  if (!start || !Number.isSafeInteger(amount)) return null;
+  if (amount === 0) return start;
+  const direction = Math.sign(amount);
+  const boundary = calendarDate(direction > 0 ? "9999-12-31" : "0001-01-01")!;
+  const max = Math.abs(civilDays(start, boundary));
+  const date = (days: number) => new Date(+start + direction * days * 86_400_000);
+  const excluded = [...new Set(holidays)].map(calendarDate).filter((d): d is Date => !!d && isWorkingDay(d.getUTCDay(), saturday)).map(Number).sort((a,b) => a-b);
+  const rank = (v: number, inclusive: boolean) => {
+    let l=0, h=excluded.length;
+    while(l<h){const m=(l+h)>>>1; if(excluded[m]<v || (inclusive && excluded[m]===v)) l=m+1; else h=m;}
+    return l;
+  };
+  const count = (days: number) => {
+    if(!days) return 0;
+    const first=date(1), last=date(days), lo=Math.min(+first,+last), hi=Math.max(+first,+last);
+    return workingDays(first,last,saturday).work-(rank(hi,true)-rank(lo,false));
+  };
+  const target=Math.abs(amount);
+  if(count(max)<target) return null;
+  let lo=1, hi=max;
+  while(lo<hi){const m=Math.floor((lo+hi)/2); if(count(m)<target) lo=m+1; else hi=m;}
+  return date(lo);
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addCalendar, calendarAge, calendarDate, civilDays, isoWeekOf, workingDays } from "../src/lib/kit/lib/add-calendar.ts";
+import { addCalendar, addBusinessCalendar, calendarAge, calendarDate, civilDays, isoWeekOf, workingDays } from "../src/lib/kit/lib/add-calendar.ts";
 
 const date = (...args) => addCalendar(...args)?.toISOString().slice(0, 10);
 
@@ -89,4 +89,64 @@ test("formatter shows both repeated instants, and Relative Time includes leftove
     const elapsed = await run("relative-time", { at: "2026-06-01T12:01:30", now: false, from: "2026-06-01T12:00:00", loc: "en", style: "long", auto: true });
     assert.match(Object.fromEntries(elapsed.stats).Exactly, /1 minute, 30 seconds/);
   } finally { if (old === undefined) delete process.env.TZ; else process.env.TZ = old; }
+});
+
+test("custom business dates agree with an independent bounded day-by-day oracle", { timeout: 3000 }, () => {
+  const holidayList = ["2024-02-29","2024-03-01","2024-03-04","2024-03-04","2024-03-05","2024-03-09"];
+  const holidaySet = new Set(holidayList);
+  const iso = d => d?.toISOString().slice(0,10);
+  const brute = (start, amount, saturday) => {
+    const d = new Date(start+"T00:00:00Z");
+    let left = Math.abs(amount);
+    while (left) {
+      d.setUTCDate(d.getUTCDate()+Math.sign(amount));
+      const day = d.getUTCDay();
+      if (day!==0 && (day!==6 || saturday) && !holidaySet.has(iso(d))) left--;
+    }
+    return iso(d);
+  };
+  for (const start of ["2024-03-01","2024-03-02","2024-03-03","2024-03-04","2024-03-05"]) {
+    for (const saturday of [false,true]) for(let amount=-60;amount<=60;amount++) {
+      assert.equal(iso(addBusinessCalendar(start,amount,saturday,holidayList)),brute(start,amount,saturday),JSON.stringify({start,amount,saturday}));
+    }
+  }
+  assert.equal(iso(addBusinessCalendar("2024-03-01",2,false,["2024-03-04"])),"2024-03-06");
+  assert.equal(iso(addBusinessCalendar("2024-03-05",-2,false,["2024-03-04"])),"2024-02-29");
+  assert.equal(iso(addBusinessCalendar("2024-03-01",1,true)),"2024-03-02");
+  assert.equal(iso(addBusinessCalendar("2024-03-03",0,false,["2024-03-03"])),"2024-03-03");
+  assert.equal(addBusinessCalendar("9999-12-31",1,true),null);
+  assert.equal(addBusinessCalendar("0001-01-01",-1,false),null);
+  assert.equal(addBusinessCalendar("2024-01-01",Number.MAX_SAFE_INTEGER,true),null);
+  assert.equal(addBusinessCalendar("2024-01-01",-Number.MAX_SAFE_INTEGER,true),null);
+  assert.equal(addBusinessCalendar("2024-02-30",1,true),null);
+});
+test("time and calendar tool handlers reject invalid options and preserve signed elapsed values", async () => {
+  const {loadLib}=await import("./lib/load.mjs");
+  const {UTILITY_TOOLS}=await loadLib("kit/utilities");
+  const run=(slug,o,text="")=>UTILITY_TOOLS.find(t=>t.slug===slug).run({o,text});
+  const stat=out=>Object.fromEntries(out.stats);
+  const time={bare:"m",as:"hms",x:1};
+  for(const input of ["1h +","++","1h ++ 30m","1h - -30m"])assert.match((await run("time-calculator",time,input)).error,/Type a sum of times/);
+  assert.equal(stat(await run("time-calculator",time,"-1h + 15m")).Result,"−0:45:00");
+  assert.equal(stat(await run("time-calculator",time,"1h + 30m")).Result,"1:30:00");
+  assert.equal(stat(await run("add-days",{d:"2024-03-01",n:2,unit:"bd",hol:"2024-03-04\n2024-03-04"})).ISO,"2024-03-06");
+  assert.match((await run("add-days",{d:"2024-03-01",n:2,unit:"bd",hol:"2024-02-30"})).error,/not a valid/);
+  assert.equal(stat(await run("add-days",{d:"2024-01-31",n:1,unit:"m",hol:"invalid",sat:true})).ISO,"2024-02-29");
+  const old=process.env.TZ;process.env.TZ="America/New_York";
+  try{
+    assert.match((await run("duration-calculator",{a:"",b:"2026-12-04T17:30"})).error,/valid date and time/);
+    const rev=stat(await run("duration-calculator",{a:"2026-12-04T17:30",b:"2026-12-03T09:00"}));
+    assert.deepEqual(rev,{Duration:"-1d 8h 30m 0s",Hours:"-32.5",Minutes:"-1,950",Seconds:"-117,000"});
+    assert.match((await run("duration-calculator",{a:"2024-03-10T02:30",b:"2024-03-10T03:30"})).error,/skipped/);
+    assert.equal(stat(await run("duration-calculator",{a:"2024-03-10T01:30",b:"2024-03-10T03:30"})).Seconds,"3,600");
+    const repeated=await run("duration-calculator",{a:"2024-11-03T01:30",b:"2024-11-03T01:45"});
+    assert.deepEqual(repeated.table.head,["Start (UTC)","End (UTC)","Duration","Hours","Minutes","Seconds"]);
+    assert.deepEqual(repeated.table.rows.map(r=>[r[0],r[1],r[5]]),[
+      ["2024-11-03T05:30:00.000Z","2024-11-03T05:45:00.000Z","900"],
+      ["2024-11-03T05:30:00.000Z","2024-11-03T06:45:00.000Z","4,500"],
+      ["2024-11-03T06:30:00.000Z","2024-11-03T05:45:00.000Z","-2,700"],
+      ["2024-11-03T06:30:00.000Z","2024-11-03T06:45:00.000Z","900"],
+    ]);
+    assert.equal(repeated.note,"Start: First occurrence / Second occurrence · End: First occurrence / Second occurrence");
+  }finally{if(old===undefined)delete process.env.TZ;else process.env.TZ=old;}
 });

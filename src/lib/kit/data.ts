@@ -312,7 +312,7 @@ export const DATA_TOOLS: KitTool[] = [
     const t = T(text, { ...o, header: true });
     let rows = t.rows.map((r) => (o.trim ? r.map((x) => x.trim().replace(/\s{2,}/g, " ")) : r));
     if (o.empty) rows = rows.filter((r) => r.some((x) => x.trim()));
-    if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = r.join("\u0001"); if (seen.has(k)) return false; seen.add(k); return true; }); }
+    if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; }); }
     let head = t.head.map((h, i) => (o.snake ? (h.trim().normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_|_$/g, "") || `column_${i + 1}`) : h.trim()));
     if (o.emptyCols) { const keep = head.map((_, i) => rows.some((r) => r[i]?.trim())); head = head.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
     return { parts: [{ stats: [[km("Rows before"), t.rows.length], [km("Rows after"), rows.length]] }, ...([tableOut({ head, rows }, "clean.csv")] as Out[])] };
@@ -424,7 +424,10 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "csv-formatter", name: "CSV to Text Table", desc: "Line up a CSV as a readable plain-text, Markdown or HTML table", opts: [delimOpt, sel("as", "Format", [["ascii", "Plain text"], ["md", "Markdown"], ["html", "HTML"]])], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const all = [t.head, ...t.rows];
-    if (o.as === "md") return { text: [`| ${t.head.join(" | ")} |`, `| ${t.head.map((_, i) => (columnType(t.rows.map((r) => r[i])) === "text" ? "---" : "--:")).join(" | ")} |`, ...t.rows.map((r) => `| ${r.map((x) => x.replace(/\|/g, "\\|")).join(" | ")} |`)].join("\n"), name: "table.md" };
+    if (o.as === "md") {
+      const md = (s: string) => s.replace(/[&<>\\*_`\[\]~]/g, (ch) => "&#" + ch.charCodeAt(0) + ";").replace(/\|/g, "\\|").replace(/\r\n|\r|\n/g, "<br>");
+      return { text: [`| ${t.head.map(md).join(" | ")} |`, `| ${t.head.map((_, i) => (columnType(t.rows.map((r) => r[i])) === "text" ? "---" : "--:")).join(" | ")} |`, ...t.rows.map((r) => `| ${r.map(md).join(" | ")} |`)].join("\n"), name: "table.md" };
+    }
     if (o.as === "html") { const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); return { text: `<table>\n  <thead><tr>${t.head.map((h) => `<th>${e(h)}</th>`).join("")}</tr></thead>\n  <tbody>\n${t.rows.map((r) => `    <tr>${r.map((x) => `<td>${e(x)}</td>`).join("")}</tr>`).join("\n")}\n  </tbody>\n</table>`, name: "table.html" }; }
     const w = t.head.map((_, i) => all.reduce((m, r) => Math.max(m, [...(r[i] ?? "")].length), 0)); // no spread: big files overflow the stack
     const line = `+${w.map((x) => "-".repeat(x + 2)).join("+")}+`;

@@ -3,7 +3,7 @@ import { km } from "./msg";
 import { qrSvg, qrArtSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
-import { addCalendar, calendarAge, calendarDate, civilDays, isoWeekOf, isWorkingDay, workingDays } from "./lib/add-calendar";
+import { addCalendar, addBusinessCalendar, calendarAge, calendarDate, civilDays, isoWeekOf, isWorkingDay, workingDays } from "./lib/add-calendar";
 import { chart } from "./lib/chart";
 import { resolveWallTime } from "./lib/wall-time";
 
@@ -441,7 +441,12 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "time-calculator", name: "Time Calculator", desc: "Add and subtract durations (2:45:30, 1h 20m, 90), then multiply if you like", input: "text", sample: "2:45:30 + 1h 20m 45s - 0:30", opts: [sel("bare", "A plain number like 90 means", [["m", "Minutes"], ["h", "Hours"], ["s", "Seconds"]]), sel("as", "Show the result as", [["hms", "h:mm:ss"], ["dhms", "Days, hours, minutes, seconds"], ["clock", "Clock time (wraps at 24 h)"]]), nm("x", "Then multiply by", 1, 0, 10000, 0.5)], run: ({ text, o }) => {
     if (!text.trim()) return { error: km("Type a sum of times, like 2:45 + 1:20.") };
     // Terms keep the user's own spelling for the message; spaces and case go only for reading them.
-    const terms = text.trim().replace(/[−–]/g, "-").match(/[-+]?[^-+]+/g) ?? []; let total = 0;
+    const normalized = text.trim().replace(/[−–]/g, "-");
+    const terms = normalized.match(/[-+]?[^-+]+/g) ?? [];
+    if (!terms.length || terms.join("") !== normalized || terms.some((term) => !term.replace(/^[-+]/, "").trim())) {
+      return { error: km("Type a sum of times, like 2:45 + 1:20.") };
+    }
+    let total = 0;
     for (const term of terms) {
       const sign = term.startsWith("-") ? -1 : 1, b = term.replace(/^[-+]/, "").replace(/\s+/g, "").toLowerCase();
       if (!b) continue;
@@ -456,6 +461,7 @@ export const UTILITY_TOOLS: KitTool[] = [
       total += sign * sec;
     }
     total = Math.round(total * num(o.x, 1));
+    if (!Number.isSafeInteger(total)) return { error: km("Type a sum of times, like 2:45 + 1:20.") };
     const a = Math.abs(total), sg = total < 0 ? "−" : "", hms = (v: number) => `${Math.floor(v / 3600)}:${String(Math.floor((v % 3600) / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
     const dhms = [[Math.floor(a / 86400), "d"], [Math.floor((a % 86400) / 3600), "h"], [Math.floor((a % 3600) / 60), "m"], [a % 60, "s"]].filter(([v]) => v).map(([v, un]) => `${v}${un}`).join(" ") || "0s";
     const wrap = ((total % 86400) + 86400) % 86400, dayShift = Math.floor(total / 86400);
@@ -487,11 +493,24 @@ export const UTILITY_TOOLS: KitTool[] = [
     }) : km("Outside the supported calendar range");
     return { stats: [[km("Age"), km("{y|one:# year|other:# years}, {m|one:# month|other:# months}, {d|one:# day|other:# days}", { y: age.years, m: age.months, d: age.days })], [km("Total days"), fmt(age.totalDays)], [km("Total weeks"), fmt(Math.floor(age.totalDays / 7))], [km("Next birthday"), next], [km("Born on a"), a.toLocaleDateString("en", { weekday: "long", timeZone: "UTC" })]] };
   } }),
-  u({ slug: "add-days", name: "Add Days to a Date", desc: "A date plus or minus days, weeks, months or business days", opts: [dt("d", "Start date"), nm("n", "Amount", 30), sel("unit", "Unit", [["d", "Days"], ["bd", "Business days"], ["w", "Weeks"], ["m", "Months"], ["y", "Years"]])], run: ({ o }) => {
+  u({ slug: "add-days", name: "Add Days to a Date", desc: "A date plus or minus days, weeks, months or business days", opts: [dt("d", "Start date"), nm("n", "Amount", 30), sel("unit", "Unit", [["d", "Days"], ["bd", "Business days"], ["w", "Weeks"], ["m", "Months"], ["y", "Years"]]),
+    { key: "hol", label: "Holidays (YYYY-MM-DD, one per line)", type: "textarea", default: "", rows: 3, when: { key: "unit", is: ["bd"] } },
+    { ...tog("sat", "Saturday is a working day"), when: { key: "unit", is: ["bd"] } },
+  ], run: ({ o }) => {
     const start = String(o.d ?? ""), raw = String(o.n ?? "").trim(), amount = Number(raw);
     if (!calendarDate(start)) return { error: km("Enter a valid start date.") };
     if (!raw || !Number.isFinite(amount)) return { error: km("Enter an amount to add or subtract.") };
-    const result = addCalendar(start, Math.trunc(amount), String(o.unit));
+    let result: Date | null;
+    if (o.unit === "bd") {
+      const holidays = String(o.hol ?? "").split(/[\s,]+/).filter(Boolean);
+      const invalid = holidays.find((value) => !calendarDate(value));
+      if (invalid) return { error: km("The holiday {date} is not a valid YYYY-MM-DD date.", { date: invalid }) };
+      result = holidays.length || o.sat
+        ? addBusinessCalendar(start, Math.trunc(amount), !!o.sat, holidays)
+        : addCalendar(start, Math.trunc(amount), "bd");
+    } else {
+      result = addCalendar(start, Math.trunc(amount), String(o.unit));
+    }
     if (!result) return { error: km("That lands outside the dates a calendar can show. Try a smaller amount.") };
     return { stats: [[km("Result"), result.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" })], ["ISO", result.toISOString().slice(0, 10)], [km("Weekday"), result.toLocaleDateString("en", { timeZone: "UTC", weekday: "long" })]] };
   } }),
@@ -572,7 +591,28 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "stopwatch", name: "Stopwatch", desc: "A stopwatch with laps", custom: "stopwatch" }),
   u({ slug: "timer", name: "Timer", desc: "A simple timer with an alarm sound", custom: "timer" }),
   u({ slug: "pomodoro-timer", name: "Pomodoro Timer", desc: "Focus and break cycles with gentle chimes", custom: "pomodoro" }),
-  u({ slug: "duration-calculator", name: "Duration Calculator", desc: "Time between two date-times, to the second", opts: [{ key: "a", label: "Start", type: "datetime", default: "2026-12-03T09:00" }, { key: "b", label: "End", type: "datetime", default: "2026-12-04T17:30" }], run: ({ o }) => { const s = (+new Date(String(o.b)) - +new Date(String(o.a))) / 1000; const a = Math.abs(s); return { stats: [[km("Duration"), `${Math.floor(a / 86400)}d ${Math.floor((a % 86400) / 3600)}h ${Math.floor((a % 3600) / 60)}m ${Math.round(a % 60)}s`], [km("Hours"), fmt(s / 3600, 3)], [km("Minutes"), fmt(s / 60, 1)], [km("Seconds"), fmt(s)]] }; } }),
+  u({ slug: "duration-calculator", name: "Duration Calculator", desc: "Time between two date-times, to the second", opts: [{ key: "a", label: "Start", type: "datetime", default: "2026-12-03T09:00" }, { key: "b", label: "End", type: "datetime", default: "2026-12-04T17:30" }], run: ({ o }) => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const from = resolveWallTime(String(o.a ?? ""), zone), to = resolveWallTime(String(o.b ?? ""), zone);
+    if (!from || !to) return { error: km("Enter a valid date and time.") };
+    if (!from.length || !to.length) return { error: km("That time was skipped in this zone when the clocks changed. Choose a different time.") };
+    const values = (s: number) => {
+      const a = Math.abs(s);
+      return [`${s < 0 ? "-" : ""}${Math.floor(a / 86400)}d ${Math.floor((a % 86400) / 3600)}h ${Math.floor((a % 3600) / 60)}m ${a % 60}s`, fmt(s / 3600, 3), fmt(s / 60, 1), fmt(s)];
+    };
+    const labels = [km("Duration"), km("Hours"), km("Minutes"), km("Seconds")];
+    if (from.length > 1 || to.length > 1) return {
+      note: from.length > 1 && to.length > 1
+        ? [km("Start"), km("End")].map(label => label + ": " + km("First occurrence") + " / " + km("Second occurrence")).join(" · ")
+        : km("That time occurred twice in this zone when the clocks changed. Both results are shown."),
+      table: {
+        head: [km("Start") + " (UTC)", km("End") + " (UTC)", ...labels],
+        rows: from.flatMap(a => to.map(b => [a.toISOString(), b.toISOString(), ...values((+b - +a) / 1000)])),
+      },
+    };
+    const v = values((+to[0] - +from[0]) / 1000);
+    return { stats: labels.map((label, i): [string, string] => [label, v[i]]) };
+  } }),
   u({ slug: "qr-generator", name: "QR Code Generator", desc: "Links, text, Wi-Fi, contacts and more, with your colours and logo, PNG or SVG", featured: true, input: "text", sample: "https://allkit.site", opts: [...qrOpts, ...qrExtraOpts], run: ({ text, o }) => qrChecked(text.trim(), o) }),
   u({ slug: "wifi-qr", name: "Wi-Fi QR Code", desc: "Guests scan to join your Wi-Fi without typing the password", opts: [tx("ssid", "Network name", "MyHomeWiFi"), tx("pass", "Password", ""), sel("sec", "Security", [["WPA", "WPA/WPA2/WPA3"], ["WEP", "WEP"], ["nopass", "None"]]), tog("hidden", "Hidden network"), ...qrOpts], run: ({ o }) => qr(`WIFI:T:${o.sec};S:${vEsc(o.ssid)};${o.sec !== "nopass" ? `P:${vEsc(o.pass)};` : ""}${o.hidden ? "H:true;" : ""};`, o) }),
   u({ slug: "vcard-qr", name: "Contact (vCard) QR Code", desc: "A QR code that adds you to someone's contacts", opts: [tx("fn", "First name", "Ada"), tx("ln", "Last name", "Lovelace"), tx("tel", "Phone", "+91 98765 43210"), tx("email", "Email", "ada@example.com"), tx("org", "Company", ""), tx("title", "Job title", ""), tx("url", "Website", ""), ...qrOpts], run: ({ o }) => qr(["BEGIN:VCARD", "VERSION:3.0", `N:${vEsc(o.ln)};${vEsc(o.fn)};;;`, `FN:${vEsc(`${o.fn} ${o.ln}`.trim())}`, o.org && `ORG:${vEsc(o.org)}`, o.title && `TITLE:${vEsc(o.title)}`, o.tel && `TEL;TYPE=CELL:${o.tel}`, o.email && `EMAIL:${o.email}`, o.url && `URL:${o.url}`, "END:VCARD"].filter(Boolean).join("\n"), o) }),
