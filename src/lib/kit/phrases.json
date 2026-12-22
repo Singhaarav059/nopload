@@ -1968,6 +1968,7 @@
    "Rows after",
    "Missing",
    "Share",
+   "Column {col}: {n} values do not match the selected number format. Check the number format.",
    "There's no table here: paste a CSV or open a file.",
    "Cells without a problem",
    "Problems found",

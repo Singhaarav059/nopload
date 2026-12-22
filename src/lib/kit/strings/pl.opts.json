@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "Pozostaw 12 wierszy kontekstu",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Niezmienione wiersze: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% powyżej celu: żadna próba nie zmieściła się w limicie. Spróbuj niższej rozdzielczości",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Ta przeglądarka nie może dążyć do maksymalnego rozmiaru pliku wideo. Wybierz przepływność lub użyj przeglądarki z WebCodecs."
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Ta przeglądarka nie może dążyć do maksymalnego rozmiaru pliku wideo. Wybierz przepływność lub użyj przeglądarki z WebCodecs.",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "Kolumna {col}: {n} wartości nie pasuje do wybranego formatu liczb. Sprawdź format liczb."
 }

@@ -22,6 +22,31 @@ const c = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 const hdr = tog("header", "First row is the header", true);
 const delimOpt = own(sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]), { kind: "text", placeholder: "Any character or text", default: ":" });
 const T = (text: string, o: Record<string, unknown>): Table => table(text, String(o.delim ?? "") || undefined, o.header !== false);
+function meanToken(raw: string, style: string): number | null {
+  const v = raw.trim();
+  const comma = style === "eu" || style === "plain-comma";
+  const grouped = style === "us" || style === "eu";
+  const decimal = comma ? "," : "\\.";
+  const group = comma ? "\\." : ",";
+  const integer = grouped ? "(?:\\d+|\\d{1,3}(?:" + group + "\\d{3})+)" : "\\d+";
+  const pat = new RegExp("^[+-]?(?:" + integer + "(?:" + decimal + "\\d*)?|" + decimal + "\\d+)(?:[eE][+-]?\\d+)?$");
+  if (!pat.test(v)) return null;
+  const n = Number((grouped ? v.split(comma ? "." : ",").join("") : v).replace(comma ? "," : ".", "."));
+  return Number.isFinite(n) ? n : null;
+}
+function numericLike(raw: string): boolean {
+  const v = raw.trim();
+  return /^[+-]?(?:\d|[.,]\d)[\d.,\s_\u2019']*(?:[eE][+-]?\d*)?$/.test(v) || /^[+-]?Infinity$/i.test(v);
+}
+function meanNumber(nums: number[]): number | null {
+  if (!nums.length) return null;
+  let scale=0;
+  for (const n of nums) scale=Math.max(scale,Math.abs(n));
+  if (!scale) return 0;
+  let sum=0;
+  for (const n of nums) sum+=n/scale;
+  return Math.max(-1,Math.min(1,sum/nums.length))*scale;
+}
 // Merge CSV Files, join mode: the first file keeps all its columns, each later file adds its own beside the matching key.
 function colAt(t: Table, spec: string): number {
   const s = spec.trim();
@@ -330,14 +355,38 @@ export const DATA_TOOLS: KitTool[] = [
     const { rows, duplicates } = duplicateRows(t.rows, idx, o.keep);
     return { parts: [{ stats: [[km("Rows"), t.rows.length], [km("Duplicate rows"), duplicates]] }, tableOut({ head: t.head, rows }, "deduped.csv")] };
   } }),
-  c({ slug: "csv-missing", name: "CSV Missing Values", desc: "Find empty cells, and fill or drop them", opts: [delimOpt, sel("act", "Then", [["report", "Just report"], ["drop", "Drop rows with gaps"], ["fill", "Fill with a value"], ["mean", "Fill numbers with the column mean"]]), tx("fill", "Fill value", "N/A")], run: ({ text, o }) => {
+  c({ slug: "csv-missing", name: "CSV Missing Values", desc: "Find empty cells, and fill or drop them", opts: [delimOpt, sel("act", "Then", [["report", "Just report"], ["drop", "Drop rows with gaps"], ["fill", "Fill with a value"], ["mean", "Fill numbers with the column mean"]]), { ...sel("meanFormat", "Number format", [["us", "1,234.56"], ["eu", "1.234,56"], ["plain-dot", "1234.56"], ["plain-comma", "1234,56"]]), when: { key: "act", is: ["mean"] } }, tx("fill", "Fill value", "N/A")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const missing = t.head.map((h, i) => [h, t.rows.filter((r) => !(r[i] ?? "").trim()).length, `${fmt((t.rows.filter((r) => !(r[i] ?? "").trim()).length / Math.max(1, t.rows.length)) * 100, 1)}%`]);
     const report: Out = { table: { head: [km("Column"), km("Missing"), km("Share")], rows: missing } };
     if (o.act === "report") return report;
     let rows = t.rows;
     if (o.act === "drop") rows = rows.filter((r) => r.every((x) => x.trim()));
-    else rows = rows.map((r) => r.map((x, i) => { if (x.trim()) return x; if (o.act === "mean") { const s = stats(t.rows.map((rr) => rr[i]).filter((v) => v.trim() && isNum(v)).map(toNum)); return s ? String(+s.mean.toFixed(4)) : String(o.fill); } return String(o.fill); }));
+    else if (o.act === "mean") {
+      const requested = String(o.meanFormat ?? "us");
+      const style = ["us", "eu", "plain-dot", "plain-comma"].includes(requested) ? requested : "us";
+      const comma = style === "eu" || style === "plain-comma";
+      const fills = t.head.map(() => String(o.fill));
+      for (let i = 0; i < t.head.length; i++) {
+        if (!rows.some((r) => !(r[i] ?? "").trim())) continue;
+        const nums: number[] = [];
+        let invalid = 0;
+        for (const r of rows) {
+          const raw = r[i] ?? "";
+          if (!raw.trim()) continue;
+          const parsed = meanToken(raw, style);
+          if (parsed !== null) nums.push(parsed);
+          else if (numericLike(raw)) invalid++;
+        }
+        if (invalid) return { error: km("Column {col}: {n} values do not match the selected number format. Check the number format.", { col: t.head[i], n: invalid }) };
+        const mean = meanNumber(nums);
+        if (mean !== null) {
+          const rounded = String(+mean.toFixed(4));
+          fills[i] = comma ? rounded.replace(".", ",") : rounded;
+        }
+      }
+      rows = rows.map((r) => r.map((x, i) => x.trim() ? x : fills[i]));
+    } else rows = rows.map((r) => r.map((x) => x.trim() ? x : String(o.fill)));
     return { parts: [report, tableOut({ head: t.head, rows }, "filled.csv")] };
   } }),
   // One report for everything that's wrong with a table, then a cleaned copy (src/lib/kit/lib/quality.ts).

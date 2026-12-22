@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "แสดงบรรทัดบริบทรอบการเปลี่ยนแปลง 12 บรรทัด",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:บรรทัดที่ไม่เปลี่ยนแปลง: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "เกินเป้าหมาย {pct}%: ไม่มีครั้งใดอยู่ในขีดจำกัด ลองลดความละเอียด",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "เบราว์เซอร์นี้ไม่สามารถกำหนดขนาดไฟล์วิดีโอสูงสุดได้ เลือกบิตเรตหรือใช้เบราว์เซอร์ที่รองรับ WebCodecs"
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "เบราว์เซอร์นี้ไม่สามารถกำหนดขนาดไฟล์วิดีโอสูงสุดได้ เลือกบิตเรตหรือใช้เบราว์เซอร์ที่รองรับ WebCodecs",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "คอลัมน์ {col}: มี {n} ค่าที่ไม่ตรงกับรูปแบบตัวเลขที่เลือก ตรวจสอบรูปแบบตัวเลข"
 }

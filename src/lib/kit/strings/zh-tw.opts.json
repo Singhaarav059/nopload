@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "保留 12 行上下文",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:未變更的行：#}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "超出目標 {pct}%：所有嘗試均未符合上限；請嘗試降低解析度",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "此瀏覽器無法以影片檔案大小上限為目標。請選擇位元率，或使用支援 WebCodecs 的瀏覽器。"
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "此瀏覽器無法以影片檔案大小上限為目標。請選擇位元率，或使用支援 WebCodecs 的瀏覽器。",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "欄位 {col}：有 {n} 個值與選取的數字格式不符。請檢查數字格式。"
 }

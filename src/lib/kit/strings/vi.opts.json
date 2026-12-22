@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "Giữ 12 dòng ngữ cảnh",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Dòng không thay đổi: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "Vượt mục tiêu {pct}%: không lần thử nào đạt giới hạn; hãy thử độ phân giải thấp hơn",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Trình duyệt này không thể nhắm tới kích thước tệp video tối đa. Hãy chọn tốc độ bit hoặc dùng trình duyệt có WebCodecs."
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Trình duyệt này không thể nhắm tới kích thước tệp video tối đa. Hãy chọn tốc độ bit hoặc dùng trình duyệt có WebCodecs.",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "Cột {col}: {n} giá trị không khớp với định dạng số đã chọn. Hãy kiểm tra định dạng số."
 }

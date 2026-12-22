@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "سیاق کی 12 سطریں دکھائیں",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:بغیر تبدیلی کی سطریں: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "ہدف سے {pct}% زیادہ: کوئی کوشش حد کے اندر نہیں رہی؛ کم ریزولیوشن آزمائیں",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "یہ براؤزر ویڈیو فائل کے زیادہ سے زیادہ سائز کو ہدف نہیں بنا سکتا۔ بٹ ریٹ منتخب کریں یا WebCodecs والا براؤزر استعمال کریں۔"
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "یہ براؤزر ویڈیو فائل کے زیادہ سے زیادہ سائز کو ہدف نہیں بنا سکتا۔ بٹ ریٹ منتخب کریں یا WebCodecs والا براؤزر استعمال کریں۔",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "کالم {col}: {n} اقدار منتخب کردہ عددی فارمیٹ سے مطابقت نہیں رکھتیں۔ عددی فارمیٹ چیک کریں۔"
 }

@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "12 bağlam satırı göster",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Değişmeyen satırlar: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "Hedefin %{pct} üzerinde: hiçbir deneme sınıra uymadı; daha düşük çözünürlük deneyin",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Bu tarayıcı azami video dosyası boyutunu hedefleyemez. Bit hızını seçin veya WebCodecs destekleyen bir tarayıcı kullanın."
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Bu tarayıcı azami video dosyası boyutunu hedefleyemez. Bit hızını seçin veya WebCodecs destekleyen bir tarayıcı kullanın.",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "{col} sütunu: {n} değer seçilen sayı biçimiyle eşleşmiyor. Sayı biçimini kontrol edin."
 }

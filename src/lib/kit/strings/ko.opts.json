@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "변경 부분 앞뒤 12줄 유지",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:변경되지 않은 줄: #개}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "목표보다 {pct}% 초과: 모든 시도가 한도를 넘었습니다. 해상도를 낮춰 보세요",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "이 브라우저에서는 동영상 파일 크기의 상한을 목표로 설정할 수 없습니다. 비트레이트를 선택하거나 WebCodecs를 지원하는 브라우저를 사용하세요."
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "이 브라우저에서는 동영상 파일 크기의 상한을 목표로 설정할 수 없습니다. 비트레이트를 선택하거나 WebCodecs를 지원하는 브라우저를 사용하세요.",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "열 {col}: 값 {n}개가 선택한 숫자 형식과 일치하지 않습니다. 숫자 형식을 확인하세요."
 }

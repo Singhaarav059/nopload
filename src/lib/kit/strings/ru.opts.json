@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "Оставить 12 строк контекста",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Неизменённые строки: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "На {pct}% больше цели: ни одна попытка не уложилась в лимит; попробуйте снизить разрешение",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Этот браузер не может ориентироваться на максимальный размер видеофайла. Выберите битрейт или используйте браузер с WebCodecs."
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Этот браузер не может ориентироваться на максимальный размер видеофайла. Выберите битрейт или используйте браузер с WebCodecs.",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "Столбец {col}: {n} значений не соответствуют выбранному числовому формату. Проверьте числовой формат."
 }

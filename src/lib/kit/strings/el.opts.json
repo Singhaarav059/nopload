@@ -5792,5 +5792,6 @@
 "Keep 12 context lines": "Διατήρηση 12 γραμμών συμφραζομένων",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Αμετάβλητες γραμμές: #}",
   "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% πάνω από τον στόχο: καμία προσπάθεια δεν χωρούσε στο όριο· δοκίμασε χαμηλότερη ανάλυση",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να στοχεύσει σε μέγιστο μέγεθος βίντεο. Διάλεξε ρυθμό bit ή πρόγραμμα περιήγησης με WebCodecs."
+  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να στοχεύσει σε μέγιστο μέγεθος βίντεο. Διάλεξε ρυθμό bit ή πρόγραμμα περιήγησης με WebCodecs.",
+ "Column {col}: {n} values do not match the selected number format. Check the number format.": "Στήλη {col}: {n} τιμές δεν ταιριάζουν με την επιλεγμένη μορφή αριθμού. Ελέγξτε τη μορφή αριθμού."
 }
