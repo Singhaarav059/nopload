@@ -98,23 +98,69 @@ const LOADERS: Record<string, { css: string; html: string }> = {
 const SVG_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generator: Sketch 99 -->\n<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:sketch="http://www.bohemiancoding.com/sketch/ns">\n  <title>check</title>\n  <desc>Created with Sketch.</desc>\n  <g id="Page-1" stroke="none" fill="none">\n    <g>\n      <path d="M4.000000,12.500000 L9.250000,17.750000 L20.000000,6.000000" stroke="#16A34A" stroke-width="2.500000"/>\n    </g>\n  </g>\n</svg>`;
 type SvgOpts = { keepTitle?: boolean; keepIds?: boolean; noSize?: boolean; shortHex?: boolean; pretty?: boolean };
 function optimizeSvg(src: string, precision: number, op: SvgOpts = {}) {
-  let s = op.keepTitle ? src.replace(/<title>([\s\S]*?)<\/title>/gi, "\u0001$1\u0002") : src;
-  s = s
-    .replace(/<\?xml[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "").replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<metadata[\s\S]*?<\/metadata>/gi, "").replace(/<title>[\s\S]*?<\/title>/gi, "").replace(/<desc>[\s\S]*?<\/desc>/gi, "")
-    .replace(/<(sodipodi|inkscape):[^>]*?\/>/g, "").replace(/<(sodipodi|inkscape):[\s\S]*?<\/\1:[^>]*>/g, "")
-    .replace(/\s(xmlns:(sodipodi|inkscape|sketch|dc|cc|rdf|serif|figma)|(sodipodi|inkscape|sketch|serif|data-name|figma):[\w-]+|data-name)="[^"]*"/g, "")
-    .replace(/\s(version|xml:space|enable-background)="[^"]*"/g, "")
-    .replace(op.keepIds ? /$^/ : /\s(id)="(path|g|rect|layer|svg|circle|Layer)[-_]?\d*"/g, "")
-    .replace(/>\s+</g, "><").replace(/\s{2,}/g, " ").replace(/\s*(\/?>)/g, "$1");
-  if (op.keepTitle) s = s.replace(/\u0001([\s\S]*?)\u0002/g, "<title>$1</title>");
-  // Width and height off (viewBox kept): the picture then fills whatever box CSS gives it.
-  if (op.noSize) s = s.replace(/<svg\b[^>]*>/, (t) => (/viewBox=/.test(t) ? t.replace(/\s(width|height)="[^"]*"/g, "") : t));
-  if (op.shortHex) s = s.replace(/#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3\b/gi, "#$1$2$3").replace(/#[0-9A-F]{3,6}\b/g, (m) => m.toLowerCase());
-  s = s.replace(/-?\d*\.\d+/g, (m) => { const v = +(+m).toFixed(precision); return String(v).replace(/^0\./, ".").replace(/^-0\./, "-."); });
-  s = s.replace(/<g>([\s\S]*?)<\/g>/g, (m, inner) => (/<g[\s>]/.test(inner) ? m : inner));
-  if (op.pretty) { let depth = 0; s = s.replace(/></g, ">\n<").split("\n").map((l) => { if (/^<\//.test(l)) depth = Math.max(0, depth - 1); const out = "  ".repeat(depth) + l; if (/^<[^/!?][^>]*[^/]>$/.test(l) && !/<\/[^>]+>$/.test(l)) depth++; return out; }).join("\n"); }
-  return s.trim();
+  const doc = new DOMParser().parseFromString(src, "image/svg+xml");
+  const bad = xmlProblem(doc, src, "SVG");
+  if (bad) throw new Error(bad);
+  const root = doc.documentElement;
+  // A precision setting refers to drawing coordinates, not words, IDs, URLs,
+  // accessible descriptions, or arbitrary CSS. Work on known attributes only.
+  const geometry = new Set("d points viewBox x y x1 x2 y1 y2 cx cy r rx ry width height dx dy transform gradientTransform patternTransform stroke-width stroke-dasharray stroke-dashoffset textLength startOffset refX refY markerWidth markerHeight".split(" "));
+  const paints = new Set(["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color"]);
+  const editorPrefix = /^(sodipodi|inkscape|sketch|serif|figma)$/;
+  const keepSpace = (el: Element) => {
+    for (let p: Element | null = el; p; p = p.parentElement) {
+      if (p.getAttribute("xml:space") === "preserve" || /^(text|tspan|textPath|style|script|title|desc|foreignObject)$/i.test(p.localName)) return true;
+    }
+    return false;
+  };
+  const all = [root, ...root.querySelectorAll("*")];
+  // Dropping an apparently auto-generated ID must not break references from
+  // href, paint URLs, ARIA, CSS, or other attributes. Be conservative.
+  const mentions = all.flatMap((el) => [...el.attributes].filter((a) => a.name !== "id").map((a) => a.value));
+  mentions.push(root.textContent ?? "");
+  for (const el of all) {
+    // Foreign content may contain independent HTML/XML text, styling, and
+    // metadata. Leave every descendant untouched, even its title or attributes.
+    if (el.parentElement?.closest("foreignObject")) continue;
+    if (el !== root && editorPrefix.test(el.prefix ?? "")) { el.remove(); continue; }
+    if (el.namespaceURI !== root.namespaceURI) continue;
+    if (el !== root && (el.localName === "metadata" ||
+      (!op.keepTitle && (el.localName === "title" || el.localName === "desc")))) { el.remove(); continue; }
+    for (const at of [...el.attributes]) {
+      const name = at.name, value = at.value;
+      if (editorPrefix.test(at.prefix ?? "") || name === "data-name" || name === "version" || name === "enable-background") {
+        el.removeAttributeNode(at); continue;
+      }
+      if (name === "id" && !op.keepIds && /^(path|g|rect|layer|svg|circle|Layer)[-_]?\d*$/.test(value) &&
+        !mentions.some((m) => m.includes(value))) { el.removeAttributeNode(at); continue; }
+      if (paintIsHex(name, value) && op.shortHex) {
+        at.value = value.toLowerCase().replace(/^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$/, "#$1$2$3");
+      } else if (!at.namespaceURI && geometry.has(name) && !/[()]/.test(value.replace(/(?:matrix|translate|scale|rotate|skewX|skewY)\([^)]*\)/g, ""))) {
+        at.value = value.replace(/-?(?:\d+\.\d*|\.\d+)(?:e[+-]?\d+)?/gi, (m) => {
+          const v = +(+m).toFixed(precision);
+          return String(v).replace(/^0\./, ".").replace(/^-0\./, "-.");
+        });
+      }
+    }
+  }
+  function paintIsHex(name: string, value: string) { return paints.has(name) && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value); }
+  if (op.noSize && root.hasAttribute("viewBox")) { root.removeAttribute("width"); root.removeAttribute("height"); }
+  // Preserve mixed text and xml:space. Indent only structural, element-only
+  // groups, otherwise whitespace changes can alter visible glyphs or labels.
+  function tidy(el: Element, depth: number) {
+    const preserve = keepSpace(el);
+    if (!preserve) for (const child of [...el.childNodes]) if (child.nodeType === 8) child.remove();
+    for (const child of [...el.children]) tidy(child, depth + 1);
+    if (preserve || [...el.childNodes].some((n) => n.nodeType === 3 && !!n.textContent?.trim() || n.nodeType === 4)) return;
+    if (!el.children.length) return;
+    for (const child of [...el.childNodes]) if (child.nodeType === 3 && !child.textContent?.trim()) child.remove();
+    if (op.pretty) {
+      for (const child of [...el.children]) el.insertBefore(doc.createTextNode("\n" + "  ".repeat(depth + 1)), child);
+      el.appendChild(doc.createTextNode("\n" + "  ".repeat(depth)));
+    }
+  }
+  tidy(root, 0);
+  return new XMLSerializer().serializeToString(root).trim();
 }
 
 function sfntInfo(buf: ArrayBuffer) {
