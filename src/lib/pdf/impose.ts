@@ -163,7 +163,7 @@ export function bookletOrder(n: number): [number, number][] {
 // `sheets`: sheets folded together into each signature (0 = all in one). A
 // thick book is several signatures, stacked after folding: each has 4 pages a
 // sheet, and only the last is padded with blank pages.
-export async function booklet(file: File, o: { paper: string; binding: string; sheets?: number }, progress?: Progress): Promise<Output[]> {
+export async function booklet(file: File, o: { paper: string; binding: string; sheets?: number; creepMm?: number }, progress?: Progress): Promise<Output[]> {
   const src = await loadPdf(file, file.name);
   const out = await PDFDocument.create();
   const pages = await shownPages(src, out);
@@ -175,18 +175,34 @@ export async function booklet(file: File, o: { paper: string; binding: string; s
   const half = sw / 2;
   const m = Math.min(sw, sh) * MARGIN;
   const per = o.sheets && o.sheets > 0 ? Math.floor(o.sheets) * 4 : n;
-  const order: [number, number][] = [];
+  const mm = o.creepMm ?? 0;
+  if (!Number.isFinite(mm) || Math.abs(mm) > 20) throw new PdfError("bad_creep", file.name);
+  const maxShift = Math.abs(mm) * 36 / 25.4; // half of the total spread creep, in points
+  const cell = half - 1.5 * m;
+  if (n > 4 && per > 4 && maxShift > cell / 3) throw new PdfError("bad_creep", file.name);
+  const order: { l: number; r: number; reserve: number; shift: number }[] = [];
   for (let start = 0; start < n; start += per) {
-    for (const [l, r] of bookletOrder(Math.min(per, n - start))) order.push([l + start, r + start]);
+    const size = Math.min(per, n - start);
+    const steps = size / 4 - 1;
+    const reserve = steps ? maxShift : 0;
+    bookletOrder(size).forEach(([l, r], k) => {
+      const depth = Math.floor(k / 2); // front and back share the same sheet shift
+      const shift = steps ? reserve * (mm < 0 ? depth : steps - depth) / steps : 0;
+      order.push({ l: l + start, r: r + start, reserve, shift });
+    });
   }
   for (const [k, side] of order.entries()) {
     progress?.(k, order.length);
     const sheet = out.addPage([sw, sh]);
     // Bound on the right (right-to-left scripts), each side reads the other way round.
-    const [l, r] = o.binding === "right" ? [side[1], side[0]] : side;
+    const [l, r] = o.binding === "right" ? [side.r, side.l] : [side.l, side.r];
     // Pages past the end are left blank; the gutter is the sheet's middle.
-    if (pages[l - 1]) place(sheet, pages[l - 1], m, m, half - 1.5 * m, sh - 2 * m);
-    if (pages[r - 1]) place(sheet, pages[r - 1], half + m / 2, m, half - 1.5 * m, sh - 2 * m);
+    // Reserve travel in both page cells before shifting. Content stays inside
+    // the original page slots at every depth, on both sides of the sheet.
+    const leftInset = mm < 0 ? side.shift : side.reserve - side.shift;
+    const rightInset = mm < 0 ? side.reserve - side.shift : side.shift;
+    if (pages[l - 1]) place(sheet, pages[l - 1], m + leftInset, m, cell - side.reserve, sh - 2 * m);
+    if (pages[r - 1]) place(sheet, pages[r - 1], half + m / 2 + rightInset, m, cell - side.reserve, sh - 2 * m);
   }
   return [{ name: `${baseName(file.name)}-booklet.pdf`, blob: await save(out) }];
 }

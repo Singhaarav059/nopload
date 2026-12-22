@@ -324,7 +324,14 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "booklet": {
       const { booklet } = await import("./impose");
-      return each(files, progress, (f, p) => booklet(f, { paper: paper(o, "sheetSize"), binding: s(o.binding), sheets: o.signatureSheets === undefined || s(o.signatureSheets) === "all" ? 0 : n(o.signatureSheets) }, p), signal);
+      const direction = s(o.creepDirection);
+      const amount = direction === "inner" || direction === "outer" ? n(o.creepAmount ?? 0) : 0;
+      if (amount < 0) throw new PdfError("bad_creep", files[0]?.name);
+      return each(files, progress, (f, p) => booklet(f, {
+        paper: paper(o, "sheetSize"), binding: s(o.binding),
+        sheets: o.signatureSheets === undefined || s(o.signatureSheets) === "all" ? 0 : n(o.signatureSheets),
+        creepMm: direction === "inner" ? -amount : amount,
+      }, p), signal);
     }
     case "removeBlank": {
       const { removeBlank } = await import("./impose");

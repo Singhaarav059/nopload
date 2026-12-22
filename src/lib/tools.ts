@@ -44,7 +44,7 @@ export type OptionDef =
   // Up to `max` of the choices, joined with "+" ("eng+hin"), in the order picked.
   | { key: string; type: "multi"; choices: string[]; max: number; default: string; when?: Cond }
   | { key: string; type: "toggle"; default: boolean; when?: Cond }
-  | { key: string; type: "number"; min: number; max: number; step?: number; default: number; when?: Cond }
+  | { key: string; type: "number"; min: number; max: number; step?: number; default: number; when?: Cond; noteKey?: string }
   // The slider runs from min to max; typedMin and typedMax widen what can be typed beside it.
   | { key: string; type: "range"; min: number; max: number; step?: number; default: number; unit?: string; typedMin?: number; typedMax?: number; when?: Cond }
   // `lines`: a box of that many lines, not one line.
@@ -217,6 +217,8 @@ const ALL: Tool[] = [
       { key: "binding", type: "select", choices: ["left", "right"], default: "left" },
       // Sheets folded together into each signature; "all" is one signature.
       { key: "signatureSheets", type: "select", choices: ["all", "4", "8"], default: "all", custom: { min: 1, max: 1000, default: "5" } },
+      { key: "creepDirection", type: "select", choices: ["off", "inner", "outer"], default: "off" },
+      { key: "creepAmount", type: "number", min: 0, max: 20, step: 0.1, default: 0, when: { key: "creepDirection", is: ["inner", "outer"] }, noteKey: "opt.creepAmount.note" },
     ],
   },
   {

@@ -93,4 +93,99 @@ const spec = {
     },
   },
 };
+if (process.env.QA_BOOKLET_CREEP === "1") {
+const creepSample = await (async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let n = 1; n <= 17; n++) doc.addPage([340, 220]).drawText(`CREEP${n}`, { x: 30, y: 110, size: 10, font });
+  const file = join(mkdtempSync(join(tmpdir(), "e2e-booklet-creep-")), "creep-17.pdf");
+  writeFileSync(file, await doc.save());
+  return file;
+})();
+const standard = [[12,1],[2,11],[10,3],[4,9],[8,5],[6,7],[null,13],[14,null],[null,15],[16,17]];
+const coord = (actual, target, detail) => must(Math.abs(actual - target) < 0.25, `${detail}: ${actual} vs ${target}`);
+for (const width of [390, 1280]) for (const direction of ["off", "inner", "outer"]) for (const binding of ["left", "right"]) {
+  spec.variants[`creep ${direction} and ${binding} binding at ${width}px`] = {
+    viewport: { width, height: width === 390 ? 844 : 900 },
+    files: [creepSample],
+    set: async h => {
+      await h.select("sheetSize", "letter");
+      await h.select("binding", binding);
+      await h.select("signatureSheets", "__custom__");
+      const sig = h.page.locator('main select[id$="-signatureSheets"] + div input[type="number"]');
+      await sig.fill("3"); await sig.press("Tab");
+      if (direction !== "off") {
+        await h.select("creepDirection", direction);
+        const field = h.page.locator('main input[id$="-creepAmount"]');
+        await field.fill("10"); await field.press("Tab");
+        must(await field.inputValue() === "10", "the setting did not commit");
+      } else must(await h.page.locator('main input[id$="-creepAmount"]').count() === 0, "default exposes amount");
+    },
+    check: async r => {
+      must(r.type === "pdf" && r.pages === 10, "expected ten imposition sides");
+      const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      const task = getDocument({ data: new Uint8Array(readFileSync(r.path)), verbosity: 0 });
+      try {
+        const doc = await task.promise;
+        // Hand-derived for Letter landscape and the wide fixture: 18.36-pt fixed margin.
+        // Deliberately not shared with the engine; the content width limits scale.
+        const baseCell = 368.46, reserve = direction === "off" ? 0 : 5 * 72 / 25.4;
+        const scale = (baseCell - reserve) / 340;
+        const travel = direction === "off" ? [0,0,0,0,0]
+          : direction === "inner" ? [0,0.5,1,0,1] : [1,0.5,0,1,0];
+        for (let i = 0; i < 10; i++) {
+          const page = await doc.getPage(i + 1);
+          must(page.view.join(",") === "0,0,792,612", "wrong media box");
+          const items = (await page.getTextContent()).items.filter(t => /^CREEP\d+$/.test(t.str));
+          const seen = [null, null];
+          const distance = travel[Math.floor(i/2)] * reserve;
+          const left = 18.36 + (direction === "inner" ? distance : reserve - distance);
+          const right = 405.18 + (direction === "inner" ? reserve - distance : distance);
+          for (const { str, transform } of items) {
+            const slot = transform[4] < 396 ? 0 : 1;
+            must(seen[slot] === null, "duplicate mark in one physical slot");
+            seen[slot] = Number(str.slice(5));
+            coord(transform[4], (slot === 0 ? left : right) + 30 * scale, `side ${i + 1} slot ${slot} x`);
+            coord(transform[0], 10 * scale, `side ${i + 1} slot ${slot} scale`);
+            coord(transform[5], 306, `side ${i + 1} slot ${slot} y`);
+            must((slot === 0 ? left + 340 * scale <= 396 : right >= 396), "source page overlaps fold");
+          }
+          const expected = binding === "left" ? standard[i] : [...standard[i]].reverse();
+          must(JSON.stringify(seen) === JSON.stringify(expected), `side ${i + 1} wrong source order: ${seen}`);
+        }
+        return "ten exact page slots and blank pads with per-sheet translations independent of binding";
+      } finally { await task.destroy(); }
+    },
+  };
+}
+
+const tinyDownload = new WeakMap();
+for (const width of [390, 1280]) spec.variants[`creep rejects excessive travel on tiny custom paper at ${width}px`] = {
+  viewport: { width, height: width === 390 ? 844 : 900 },
+  files: [creepSample],
+  set: async h => {
+    await h.select("sheetSize", "custom");
+    for (const [key, value] of [["pageWidth", "20"], ["pageHeight", "15"]]) {
+      const field = h.page.locator(`main input[id$="-${key}"]`);
+      await field.fill(value);
+      await field.press("Tab");
+      must(await field.inputValue() === value, `${key} not committed`);
+    }
+    await h.select("creepDirection", "inner");
+    const creep = h.page.locator('main input[id$="-creepAmount"]');
+    await creep.fill("20"); await creep.press("Tab");
+    must(await creep.inputValue() === "20", "total creep not committed");
+    const observed = [];
+    tinyDownload.set(h.page, observed);
+    h.page.on("download", d => observed.push(d));
+  },
+  check: async (r, h) => {
+    must(r.kind === "error" && !r.path, "must reject instead of exporting a clipped booklet");
+    must(r.text.includes("Reduce the shift or choose larger paper."), `wrong setting error: ${r.text}`);
+    await h.page.waitForTimeout(500);
+    must(tinyDownload.get(h.page).length === 0, "rejected booklet still downloaded");
+    return "unsafe creep rejected without a download";
+  },
+};
+}
 export default spec;
