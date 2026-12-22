@@ -47,7 +47,8 @@ const styleParts = (text: string, o: Vals): Out[] => {
   ];
 };
 
-const words = (s: string) => s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
+// Combining marks and join controls belong to the written word, not a new word.
+const words = (s: string) => s.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}\u200c\u200d'’-]*/gu) ?? [];
 const sentences = (s: string) => s.split(/(?<=[.!?…])\s+(?=\S)/u).filter((x) => /[\p{L}\p{N}]/u.test(x));
 const paragraphs = (s: string) => s.split(/\n\s*\n/).filter((p) => p.trim());
 const tokens = (s: string) => s
@@ -734,8 +735,28 @@ export const TEXT_TOOLS: KitTool[] = [
     } }),
   t({ slug: "wrap-text", name: "Wrap Text", desc: "Hard-wrap lines at a set width, for emails, commit messages and code comments", opts: [nm("w", "Width", 72, 10, 400, 1, "chars"), tog("long", "Break words longer than the width"), tx("indent", "Start each line with (e.g. > or // )", ""), tog("keepPara", "Keep paragraph breaks", true)],
     run: ({ text, o }) => {
-      const pre = String(o.indent), width = Math.max(1, +o.w - [...pre].length);
-      const wrap = (p: string) => { const out: string[] = []; let line = ""; for (let w of p.split(/\s+/).filter(Boolean)) { while (o.long && [...w].length > width) { if (line) { out.push(line); line = ""; } out.push([...w].slice(0, width).join("")); w = [...w].slice(width).join(""); } if ([...(line + " " + w).trim()].length > width && line) { out.push(line); line = w; } else line = (line + " " + w).trim(); } if (line) out.push(line); return out.map((l) => pre + l).join("\n"); };
+      const pre = String(o.indent), width = Math.max(1, +o.w - graphemes(pre).length);
+      const wrap = (p: string) => {
+        const out: string[] = [];
+        let line = "";
+        for (let w of p.split(/\s+/).filter(Boolean)) {
+          const chars = graphemes(w);
+          if (o.long && chars.length > width) {
+            if (line) { out.push(line); line = ""; }
+            let at = 0;
+            while (chars.length - at > width) {
+              out.push(chars.slice(at, at + width).join(""));
+              at += width;
+            }
+            w = chars.slice(at).join("");
+          }
+          if (graphemes((line + " " + w).trim()).length > width && line) {
+            out.push(line); line = w;
+          } else line = (line + " " + w).trim();
+        }
+        if (line) out.push(line);
+        return out.map((l) => pre + l).join("\n");
+      };
       return o.keepPara ? paragraphs(text).map(wrap).join(`\n${pre.trimEnd()}\n`) : wrap(text);
     } }),
 ];

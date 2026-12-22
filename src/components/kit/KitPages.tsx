@@ -18,7 +18,6 @@ import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { pagePhrases } from "@/lib/kit/phrases";
 import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolStrings } from "@/lib/kit/i18n";
-import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
 import { rampOf } from "@/lib/ramps";
@@ -31,10 +30,8 @@ export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
 }
 
-// A kit page in a language. The static build has the kit's pages under /en
-// only (a page per tool per language would pass the host's file limit); the
-// server build renders each language's page when it's first asked for.
-export const kitLang = (lang: Locale): Locale => (STATIC ? "en" : lang);
+// Kit pages are served only under /en in both builds (see pageOf).
+export const kitLang = (lang: Locale): Locale => lang === "en" ? lang : "en";
 export const kitHref = (slug: string, lang: Locale = "en") => `/${kitLang(lang)}/${slug}`;
 // A family's name inside a sentence: lower case in English ("More images tools").
 export const famWord = (name: string, lang: Locale) => (lang === "en" ? name.toLowerCase() : name);

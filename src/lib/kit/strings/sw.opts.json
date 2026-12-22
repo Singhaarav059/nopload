@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "Acha mistari 6 ya muktadha",
 "Keep 12 context lines": "Acha mistari 12 ya muktadha",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Mistari isiyobadilika: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "Asilimia {pct} juu ya lengo: hakuna jaribio lililotoshea; jaribu mwonekano wa chini",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Kivinjari hiki hakiwezi kulenga ukubwa wa juu wa faili ya video. Chagua kasi ya biti au tumia kivinjari chenye WebCodecs.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "Safu wima {col}: thamani {n} hazilingani na umbizo la nambari lililochaguliwa. Angalia umbizo la nambari."
+"{pct}% over the target: no attempt fit; try a lower resolution": "Asilimia {pct} juu ya lengo: hakuna jaribio lililotoshea; jaribu mwonekano wa chini",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Kivinjari hiki hakiwezi kulenga ukubwa wa juu wa faili ya video. Chagua kasi ya biti au tumia kivinjari chenye WebCodecs.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "Safu wima {col}: thamani {n} hazilingani na umbizo la nambari lililochaguliwa. Angalia umbizo la nambari.",
+"Cell contents (exclude formulas)": "Yaliyomo kwenye seli (bila fomula)",
+"Cell contents (include formulas)": "Yaliyomo kwenye seli (pamoja na fomula)",
+"Displayed values (find only)": "Thamani zinazoonyeshwa (tafuta tu)",
+"Match entire cell contents": "Linganisha yaliyomo yote kwenye seli",
+"{n} replaced": "Zimebadilishwa: {n}"
 }

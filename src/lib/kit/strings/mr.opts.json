@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "संदर्भासाठी 6 ओळी ठेवा",
 "Keep 12 context lines": "संदर्भासाठी 12 ओळी ठेवा",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:न बदललेल्या ओळी: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "लक्ष्यापेक्षा {pct}% जास्त: एकही प्रयत्न मर्यादेत बसला नाही; कमी रिझोल्यूशन वापरून पाहा",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "हा ब्राउझर व्हिडिओ फाइलच्या कमाल आकाराचे लक्ष्य वापरू शकत नाही. बिटरेट निवडा किंवा WebCodecs असलेला ब्राउझर वापरा.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "स्तंभ {col}: {n} मूल्ये निवडलेल्या संख्या स्वरूपाशी जुळत नाहीत. संख्या स्वरूप तपासा."
+"{pct}% over the target: no attempt fit; try a lower resolution": "लक्ष्यापेक्षा {pct}% जास्त: एकही प्रयत्न मर्यादेत बसला नाही; कमी रिझोल्यूशन वापरून पाहा",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "हा ब्राउझर व्हिडिओ फाइलच्या कमाल आकाराचे लक्ष्य वापरू शकत नाही. बिटरेट निवडा किंवा WebCodecs असलेला ब्राउझर वापरा.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "स्तंभ {col}: {n} मूल्ये निवडलेल्या संख्या स्वरूपाशी जुळत नाहीत. संख्या स्वरूप तपासा.",
+"Cell contents (exclude formulas)": "सेलमधील मजकूर व मूल्ये (सूत्रे वगळून)",
+"Cell contents (include formulas)": "सेलमधील मजकूर व मूल्ये (सूत्रांसह)",
+"Displayed values (find only)": "दर्शवलेली मूल्ये (फक्त शोध)",
+"Match entire cell contents": "सेलमधील संपूर्ण मजकूर जुळवा",
+"{n} replaced": "{n} बदलले"
 }

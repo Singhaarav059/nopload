@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "Behåll 6 kontextrader",
 "Keep 12 context lines": "Behåll 12 kontextrader",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Oförändrade rader: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% över målet: inget försök höll sig inom gränsen. Prova en lägre upplösning",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Den här webbläsaren kan inte sikta på en maximal videofilstorlek. Välj bithastighet eller använd en webbläsare med WebCodecs.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "Kolumn {col}: {n} värden stämmer inte med valt talformat. Kontrollera talformatet."
+"{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% över målet: inget försök höll sig inom gränsen. Prova en lägre upplösning",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Den här webbläsaren kan inte sikta på en maximal videofilstorlek. Välj bithastighet eller använd en webbläsare med WebCodecs.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "Kolumn {col}: {n} värden stämmer inte med valt talformat. Kontrollera talformatet.",
+"Cell contents (exclude formulas)": "Cellinnehåll (utan formler)",
+"Cell contents (include formulas)": "Cellinnehåll (med formler)",
+"Displayed values (find only)": "Visade värden (endast sökning)",
+"Match entire cell contents": "Matcha hela cellinnehållet",
+"{n} replaced": "{n} ersatta"
 }

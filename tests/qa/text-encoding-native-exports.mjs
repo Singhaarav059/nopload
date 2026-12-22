@@ -10,7 +10,12 @@ for(const engine of engines){
 const b=await pw[engine].launch({executablePath:engine==='webkit'?process.env.WEBKIT_PATH:process.env.CHROME_PATH});try{
  for(const [from,eol,bom] of modes){
  const p=await b.newPage({viewport:{width:390,height:850},hasTouch:true,isMobile:true,acceptDownloads:true,locale:'en-US'});p.setDefaultTimeout(23000);try{
- const slug='text-encoding-converter', res=await p.goto(base+'/en/'+slug,{waitUntil:'commit',timeout:45000});assert.equal(res.status(),200);
+ const slug='text-encoding-converter', receipt={engine,from,eol,bom,url:base+'/en/'+slug};
+ p.on('pageerror',e=>console.error('ENC_PAGEERROR',JSON.stringify({...receipt,pageUrl:p.url(),message:e.message,stack:e.stack})));
+ p.on('requestfailed',request=>{if(request.isNavigationRequest())console.error('ENC_NAVFAIL',JSON.stringify({...receipt,requestUrl:request.url(),pageUrl:p.url(),failure:request.failure()}));});
+ console.log('ENC_NAV_BEGIN',JSON.stringify(receipt));
+ const res=await p.goto(receipt.url,{waitUntil:'commit',timeout:45000});
+ console.log('ENC_NAV_RESPONSE',JSON.stringify({...receipt,status:res?.status(),responseUrl:res?.url()}));assert.equal(res.status(),200);
  const w=p.locator('[data-kit-tool='+slug+']'), h=w.locator('.tk-grab');
  await p.waitForFunction(()=>{const n=document.querySelector('[data-kit-tool=text-encoding-converter] .tk-grab');return n&&Object.keys(n).some(k=>k.startsWith('__reactProps')&&n[k]?.onClick);},null,{timeout:50000});
  await h.press('Enter');await w.locator('[data-sheet=open]').waitFor();

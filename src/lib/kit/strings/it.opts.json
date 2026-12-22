@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "Mantieni 6 righe di contesto",
 "Keep 12 context lines": "Mantieni 12 righe di contesto",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Righe invariate: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% sopra l’obiettivo: nessun tentativo ha rispettato il limite; prova una risoluzione più bassa",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Questo browser non può puntare a una dimensione massima del video. Scegli il bitrate o usa un browser con WebCodecs.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "Colonna {col}: {n} valori non corrispondono al formato numerico selezionato. Controlla il formato numerico."
+"{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% sopra l’obiettivo: nessun tentativo ha rispettato il limite; prova una risoluzione più bassa",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Questo browser non può puntare a una dimensione massima del video. Scegli il bitrate o usa un browser con WebCodecs.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "Colonna {col}: {n} valori non corrispondono al formato numerico selezionato. Controlla il formato numerico.",
+"Cell contents (exclude formulas)": "Contenuto delle celle (senza formule)",
+"Cell contents (include formulas)": "Contenuto delle celle (con formule)",
+"Displayed values (find only)": "Valori visualizzati (solo ricerca)",
+"Match entire cell contents": "Corrispondenza con l’intero contenuto della cella",
+"{n} replaced": "{n} sostituiti"
 }

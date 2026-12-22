@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "சூழலுக்காக 6 வரிகளை வைத்திரு",
 "Keep 12 context lines": "சூழலுக்காக 12 வரிகளை வைத்திரு",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:மாறாத வரிகள்: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "இலக்கைவிட {pct}% அதிகம்: எந்த முயற்சியும் வரம்புக்குள் வரவில்லை; குறைந்த தெளிவுத்திறனை முயலவும்",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "இந்த உலாவி வீடியோ கோப்பின் அதிகபட்ச அளவை இலக்காகக் கொள்ள முடியாது. பிட் வீதத்தைத் தேர்ந்தெடுக்கவும் அல்லது WebCodecs ஆதரிக்கும் உலாவியைப் பயன்படுத்தவும்.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "நெடுவரிசை {col}: {n} மதிப்புகள் தேர்ந்தெடுத்த எண் வடிவத்துடன் பொருந்தவில்லை. எண் வடிவத்தைச் சரிபார்க்கவும்."
+"{pct}% over the target: no attempt fit; try a lower resolution": "இலக்கைவிட {pct}% அதிகம்: எந்த முயற்சியும் வரம்புக்குள் வரவில்லை; குறைந்த தெளிவுத்திறனை முயலவும்",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "இந்த உலாவி வீடியோ கோப்பின் அதிகபட்ச அளவை இலக்காகக் கொள்ள முடியாது. பிட் வீதத்தைத் தேர்ந்தெடுக்கவும் அல்லது WebCodecs ஆதரிக்கும் உலாவியைப் பயன்படுத்தவும்.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "நெடுவரிசை {col}: {n} மதிப்புகள் தேர்ந்தெடுத்த எண் வடிவத்துடன் பொருந்தவில்லை. எண் வடிவத்தைச் சரிபார்க்கவும்.",
+"Cell contents (exclude formulas)": "கல உள்ளடக்கம் (சூத்திரங்கள் தவிர)",
+"Cell contents (include formulas)": "கல உள்ளடக்கம் (சூத்திரங்கள் உட்பட)",
+"Displayed values (find only)": "காட்டப்படும் மதிப்புகள் (தேடல் மட்டும்)",
+"Match entire cell contents": "கலத்தின் முழு உள்ளடக்கத்தையும் பொருத்து",
+"{n} replaced": "{n} மாற்றப்பட்டன"
 }

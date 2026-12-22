@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "Pertahankan 6 baris konteks",
 "Keep 12 context lines": "Pertahankan 12 baris konteks",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Baris tanpa perubahan: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% di atas target: tidak ada percobaan yang memenuhi batas; coba resolusi lebih rendah",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Peramban ini tidak dapat menargetkan ukuran maksimum berkas video. Pilih laju bit atau gunakan peramban yang mendukung WebCodecs.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "Kolom {col}: {n} nilai tidak sesuai dengan format angka yang dipilih. Periksa format angka."
+"{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% di atas target: tidak ada percobaan yang memenuhi batas; coba resolusi lebih rendah",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Peramban ini tidak dapat menargetkan ukuran maksimum berkas video. Pilih laju bit atau gunakan peramban yang mendukung WebCodecs.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "Kolom {col}: {n} nilai tidak sesuai dengan format angka yang dipilih. Periksa format angka.",
+"Cell contents (exclude formulas)": "Isi sel (tanpa rumus)",
+"Cell contents (include formulas)": "Isi sel (termasuk rumus)",
+"Displayed values (find only)": "Nilai yang ditampilkan (hanya cari)",
+"Match entire cell contents": "Cocokkan seluruh isi sel",
+"{n} replaced": "{n} diganti"
 }

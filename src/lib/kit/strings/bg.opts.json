@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "Остави 6 реда контекст",
 "Keep 12 context lines": "Остави 12 реда контекст",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Непроменени редове: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% над целта: нито един опит не се вмести; опитайте с по-ниска разделителна способност",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Този браузър не може да зададе максимален размер на видеофайла. Изберете битрейт или браузър с WebCodecs.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "Колона {col}: {n} стойности не отговарят на избрания числов формат. Проверете числовия формат."
+"{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% над целта: нито един опит не се вмести; опитайте с по-ниска разделителна способност",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Този браузър не може да зададе максимален размер на видеофайла. Изберете битрейт или браузър с WebCodecs.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "Колона {col}: {n} стойности не отговарят на избрания числов формат. Проверете числовия формат.",
+"Cell contents (exclude formulas)": "Съдържание на клетките (без формули)",
+"Cell contents (include formulas)": "Съдържание на клетките (с формули)",
+"Displayed values (find only)": "Показвани стойности (само търсене)",
+"Match entire cell contents": "Съвпадение на цялото съдържание на клетката",
+"{n} replaced": "Заменени: {n}"
 }

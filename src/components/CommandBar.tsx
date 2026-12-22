@@ -11,7 +11,6 @@ import { exampleIntent, rankTools } from "@/lib/sayings";
 import { rankCatalog } from "@/lib/kit/search";
 import { loadKitCatalog } from "@/lib/kit/catalog-client";
 import type { KitMeta } from "@/lib/kit";
-import { STATIC } from "@/lib/mode";
 import { haptic, modKey } from "@/lib/device";
 import { usePresence } from "@/lib/presence";
 
@@ -132,7 +131,7 @@ export function CommandBar() {
     const extra = (currentIndex?.items ?? []).filter((item) => !seen.has(item.slug)).map((item) => ({ ...item, tool: undefined }));
     const ranked = rankCatalog(s, [...main, ...extra], locale, 9).map((item): Row => item.tool ? toolRow(item.tool) : ({
       id: `kit-${item.slug}`, label: item.name, icon: <Wrench size={16} aria-hidden />,
-      run: () => { haptic(); close(); router.push(`/${STATIC ? "en" : locale}/${item.slug}`); },
+      run: () => { haptic(); close(); router.push(`/en/${item.slug}`); },
     }));
     const primary = exampleIntent(s);
     const front = primary ? [toolRow(primary), ...ranked.filter((row) => row.id !== primary.id)] : ranked;

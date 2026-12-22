@@ -5791,7 +5791,12 @@
 "Keep 6 context lines": "Mantén 6 línies de context",
 "Keep 12 context lines": "Mantén 12 línies de context",
 "{n|one:# unchanged line|other:# unchanged lines}": "{n|other:Línies sense canvis: #}",
-  "{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% per sobre de l’objectiu: cap intent no s’hi ha ajustat; prova una resolució més baixa",
-  "This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Aquest navegador no permet fixar una mida màxima per al vídeo. Tria la taxa de bits o un navegador amb WebCodecs.",
- "Column {col}: {n} values do not match the selected number format. Check the number format.": "Columna {col}: {n} valors no coincideixen amb el format numèric seleccionat. Comprova el format numèric."
+"{pct}% over the target: no attempt fit; try a lower resolution": "{pct}% per sobre de l’objectiu: cap intent no s’hi ha ajustat; prova una resolució més baixa",
+"This browser can't target a maximum video file size. Choose Bitrate or use a browser with WebCodecs.": "Aquest navegador no permet fixar una mida màxima per al vídeo. Tria la taxa de bits o un navegador amb WebCodecs.",
+"Column {col}: {n} values do not match the selected number format. Check the number format.": "Columna {col}: {n} valors no coincideixen amb el format numèric seleccionat. Comprova el format numèric.",
+"Cell contents (exclude formulas)": "Contingut de les cel·les (sense fórmules)",
+"Cell contents (include formulas)": "Contingut de les cel·les (amb fórmules)",
+"Displayed values (find only)": "Valors mostrats (només cerca)",
+"Match entire cell contents": "Coincideix amb tot el contingut de la cel·la",
+"{n} replaced": "{n} substituïts"
 }

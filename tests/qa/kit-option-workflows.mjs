@@ -284,8 +284,17 @@ try {
             };
           });
           const errors = [];
-          page.on("pageerror", (e) => errors.push(e.message));
+          let previousCase = null, currentCase = null;
+          page.on("pageerror", (e) => {
+            errors.push(e.message);
+            console.error("KIT_PAGEERROR", JSON.stringify({ engine, width, previousCase, currentCase, url: page.url(), message: e.message, stack: e.stack }));
+          });
+          page.on("requestfailed", (request) => {
+            if (request.isNavigationRequest()) console.error("KIT_NAVFAIL", JSON.stringify({ engine, width, previousCase, currentCase, pageUrl: page.url(), requestUrl: request.url(), failure: request.failure() }));
+          });
           for (const { slug, name, actions, expected } of active) await R.test(engine, width + ": " + slug + " " + name, async () => {
+            previousCase = currentCase;
+            currentCase = { slug, name };
             errors.length = 0;
             // Keep the browser cache, but do not leak a prior witness’s settings.
             await page.evaluate(() => { try { localStorage.clear(); } catch {} });
