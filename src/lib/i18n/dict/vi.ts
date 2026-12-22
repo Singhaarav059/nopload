@@ -1810,6 +1810,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Các trang đã được chuyển thành hình ảnh {dpi} dpi để vừa kích thước; chữ được giữ thành một lớp ẩn nên vẫn tìm kiếm và sao chép được.",
   "res.targetMissedRaster": "Tệp này không thể nhỏ hơn {target}, kể cả khi chuyển các trang thành hình ảnh 30 dpi. Nhỏ nhất có thể là {to} (trước đây {from}), và đó là tệp bạn nhận được. Hãy thử bỏ bớt trang hoặc chia nhỏ tệp.",
   "res.targetLowDpi": "Ảnh giờ khoảng {dpi} dpi, nên chữ nhỏ có thể khó đọc. Hãy kiểm tra kết quả trước khi tải lên.",
+  "res.splitOverLimit": "Các tệp sau vượt quá kích thước tối đa đã chọn. Các trang của chúng vẫn được giữ nguyên.",
+  "res.splitOverLimitSizes": "{size} (giới hạn {limit})",
   "res.targetMissed": "Tệp này không thể xuống dưới {target}. Mức nhỏ nhất chúng tôi làm được là {to} (trước là {from}), và đó là tệp bạn nhận. Chữ và hình vẽ không bị chuyển thành ảnh, nên chúng đặt ra mức sàn. Hãy thử cho phép thang xám, bỏ bớt trang hoặc chia tệp.",
   "res.underTarget": "Tệp này {size}, đã dưới {target}, nên không thay đổi.",
   "res.exam": "{w} x {h} px, {size} (yêu cầu từ {min} đến {max} KB).",

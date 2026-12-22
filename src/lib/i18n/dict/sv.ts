@@ -1838,6 +1838,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Sidorna gjordes om till bilder i {dpi} dpi för att få plats; texten finns kvar som ett osynligt lager, så den går fortfarande att söka i och kopiera.",
   "res.targetMissedRaster": "Filen kommer inte under {target}, inte ens med sidorna som bilder i 30 dpi. Det minsta vi fick fram är {to} (var {from}), och det är det du får. Ta bort sidor eller dela upp filen.",
   "res.targetLowDpi": "Bilderna är nu ungefär {dpi} dpi, så liten text kan vara svår att läsa. Kontrollera resultatet innan du laddar upp det.",
+  "res.splitOverLimit": "Följande filer överskrider den valda maximala storleken. Deras sidor har behållits.",
+  "res.splitOverLimitSizes": "{size} (gräns {limit})",
   "res.targetMissed": "Den här filen kan inte komma under {target}. Det minsta vi kunde göra är {to} (var {from}), och det är vad du får. Text och teckningar görs inte om till bilder, så de sätter ett golv. Prova att tillåta gråskala, ta bort sidor eller dela filen.",
   "res.underTarget": "Filen är {size}, redan under {target}, så den är oförändrad.",
   "res.exam": "{w} x {h} px, {size} (begärt: {min} till {max} KB).",

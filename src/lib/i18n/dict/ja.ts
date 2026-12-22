@@ -1201,6 +1201,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "収めるためにページを {dpi} dpi の画像にしました。文字は見えないテキスト層として残るので、検索やコピーができます。",
   "res.targetMissedRaster": "ページを 30 dpi の画像にしても、このファイルは {target} 未満になりません。最小は {to}（元は {from}）で、それをお渡しします。ページを減らすか、ファイルを分割してください。",
   "res.targetLowDpi": "画像は約 {dpi} dpi になったため、小さな文字は読みにくい場合があります。アップロード前に確認してください。",
+  "res.splitOverLimit": "次のファイルは指定した最大サイズを超えています。ページは保持されています。",
+  "res.splitOverLimitSizes": "{size}（上限 {limit}）",
   "res.targetMissed": "このファイルは {target} 未満にできません。最小で {to}（元は {from}）になり、そのファイルをお渡しします。テキストや図形は画像に変えないため、それ以上は小さくなりません。グレースケールを許可する、ページを削除する、ファイルを分割する、などを試してください。",
   "res.underTarget": "このファイルは {size} で、すでに {target} を下回っているため変更していません。",
   "res.exam": "{w} x {h} px、{size}（指定：{min}〜{max} KB）。",

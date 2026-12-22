@@ -1201,6 +1201,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "為符合大小，頁面已轉為 {dpi} dpi 的圖片；文字保留為隱藏的文字層，仍可搜尋和複製。",
   "res.targetMissedRaster": "即使把頁面轉為 30 dpi 的圖片，這個檔案也無法小於 {target}。能做到的最小是 {to}（原為 {from}），你拿到的就是它。請試著刪除部分頁面或分割檔案。",
   "res.targetLowDpi": "圖片現在約為 {dpi} dpi，小字可能不易辨識。上傳前請檢查結果。",
+  "res.splitOverLimit": "以下檔案超過所選的大小上限，其中的頁面均已保留。",
+  "res.splitOverLimitSizes": "{size}（上限 {limit}）",
   "res.targetMissed": "此檔案無法壓到 {target} 以下。我們能做到的最小大小是 {to}（原為 {from}），你拿到的就是這個檔案。文字和向量圖不會轉成圖片，所以它們決定了下限。可以嘗試允許灰階、移除頁面或分割檔案。",
   "res.underTarget": "此檔案為 {size}，已經低於 {target}，因此未做變更。",
   "res.exam": "{w} x {h} 像素，{size}（要求 {min} 到 {max} KB）。",

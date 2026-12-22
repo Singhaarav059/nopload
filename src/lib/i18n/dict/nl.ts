@@ -1838,6 +1838,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "De pagina's zijn omgezet in afbeeldingen van {dpi} dpi om te passen; de tekst blijft als onzichtbare laag, dus u kunt nog zoeken en kopiëren.",
   "res.targetMissedRaster": "Dit bestand komt niet onder {target}, zelfs niet met de pagina's als afbeeldingen van 30 dpi. Het kleinste is {to} (was {from}), en dat krijgt u. Verwijder pagina's of splits het bestand.",
   "res.targetLowDpi": "De afbeeldingen zijn nu ongeveer {dpi} dpi, dus kleine letters kunnen lastig te lezen zijn. Controleer het resultaat voordat je het uploadt.",
+  "res.splitOverLimit": "De volgende bestanden overschrijden de gekozen maximale grootte. De pagina's zijn behouden.",
+  "res.splitOverLimitSizes": "{size} (limiet {limit})",
   "res.targetMissed": "Dit bestand kan niet onder {target} komen. Het kleinste wat we konden maken is {to} (was {from}), en dat krijg je. Tekst en tekeningen worden niet in afbeeldingen omgezet en bepalen dus een ondergrens. Sta grijstinten toe, verwijder pagina’s of splits het bestand.",
   "res.underTarget": "Dit bestand is {size}, al onder {target}, dus het is niet gewijzigd.",
   "res.exam": "{w} x {h} px, {size} (gevraagd: {min} tot {max} KB).",

@@ -1810,6 +1810,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Las páginas se convirtieron en imágenes a {dpi} ppp para que quepa; su texto se conserva como una capa invisible, así que se puede buscar y copiar.",
   "res.targetMissedRaster": "Este archivo no baja de {target} ni siquiera con las páginas convertidas en imágenes a 30 ppp. Lo más pequeño que logramos es {to} (antes {from}), y es lo que recibes. Prueba a quitar páginas o a dividir el archivo.",
   "res.targetLowDpi": "Las imágenes tienen ahora unos {dpi} ppp, así que la letra pequeña puede costar de leer. Revisa el resultado antes de subirlo.",
+  "res.splitOverLimit": "Los siguientes archivos superan el tamaño máximo seleccionado. Se han conservado sus páginas.",
+  "res.splitOverLimitSizes": "{size} (límite {limit})",
   "res.targetMissed": "Este archivo no puede bajar de {target}. Lo más pequeño que pudimos hacer es {to} (antes {from}), y es lo que recibes. El texto y los dibujos no se convierten en imágenes, así que marcan un mínimo. Prueba a permitir la escala de grises, a quitar páginas o a dividir el archivo.",
   "res.underTarget": "Este archivo ocupa {size}, ya por debajo de {target}, así que no cambia.",
   "res.exam": "{w} x {h} px, {size} (se pedían de {min} a {max} KB).",

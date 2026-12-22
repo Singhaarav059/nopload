@@ -1810,6 +1810,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Halaman diubah menjadi gambar pada {dpi} dpi agar muat; teksnya disimpan sebagai lapisan tak terlihat, jadi tetap bisa dicari dan disalin.",
   "res.targetMissedRaster": "File ini tidak bisa di bawah {target}, bahkan dengan halaman diubah menjadi gambar pada 30 dpi. Yang terkecil adalah {to} (semula {from}), dan itulah yang Anda dapat. Coba hapus beberapa halaman atau pisahkan file.",
   "res.targetLowDpi": "Gambar kini sekitar {dpi} dpi, jadi tulisan kecil mungkin sulit dibaca. Periksa hasilnya sebelum mengunggah.",
+  "res.splitOverLimit": "File berikut melebihi ukuran maksimum yang dipilih. Halamannya tetap dipertahankan.",
+  "res.splitOverLimitSizes": "{size} (batas {limit})",
   "res.targetMissed": "File ini tidak bisa di bawah {target}. Ukuran terkecil yang bisa kami buat adalah {to} (sebelumnya {from}), dan itulah yang Anda terima. Teks dan gambar vektor tidak diubah menjadi gambar, jadi keduanya menetapkan batas bawah. Coba izinkan skala abu-abu, hapus halaman, atau pisahkan file.",
   "res.underTarget": "File ini berukuran {size}, sudah di bawah {target}, jadi tidak diubah.",
   "res.exam": "{w} x {h} px, {size} (diminta {min} hingga {max} KB).",

@@ -1838,6 +1838,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Les pàgines s'han convertit en imatges a {dpi} ppp per cabre-hi; el text es manté com una capa invisible, així que encara es pot cercar i copiar.",
   "res.targetMissedRaster": "Aquest fitxer no pot baixar de {target}, ni tan sols amb les pàgines convertides en imatges a 30 ppp. El més petit que hem aconseguit és {to} (abans {from}), i és el que obtens. Prova de treure pàgines o de dividir el fitxer.",
   "res.targetLowDpi": "Les imatges ara fan uns {dpi} ppp, així que la lletra petita pot costar de llegir. Revisa el resultat abans de pujar-lo.",
+  "res.splitOverLimit": "Els fitxers següents superen la mida màxima seleccionada. Se n'han conservat les pàgines.",
+  "res.splitOverLimitSizes": "{size} (límit {limit})",
   "res.targetMissed": "Aquest fitxer no pot baixar de {target}. El més petit que hem pogut fer és {to} (abans {from}), i és el que reps. El text i els dibuixos no es converteixen en imatges, així que marquen un mínim. Prova de permetre l'escala de grisos, de treure pàgines o de dividir el fitxer.",
   "res.underTarget": "Aquest fitxer fa {size}, ja per sota de {target}, així que no canvia.",
   "res.exam": "{w} x {h} px, {size} (es demanaven de {min} a {max} KB).",

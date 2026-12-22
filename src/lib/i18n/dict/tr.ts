@@ -1810,6 +1810,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Sığması için sayfalar {dpi} dpi resme dönüştürüldü; metinleri görünmez bir katman olarak duruyor, yani hâlâ aranabilir ve kopyalanabilir.",
   "res.targetMissedRaster": "Sayfalar 30 dpi resme dönüştürülse bile bu dosya {target} altına inemiyor. Elde edilen en küçük boyut {to} (önceden {from}) ve size verilen bu. Sayfa çıkarmayı ya da dosyayı bölmeyi deneyin.",
   "res.targetLowDpi": "Görseller şimdi yaklaşık {dpi} dpi; küçük yazılar zor okunabilir. Yüklemeden önce sonucu kontrol edin.",
+  "res.splitOverLimit": "Aşağıdaki dosyalar seçilen azami boyutu aşıyor. Sayfaları korundu.",
+  "res.splitOverLimitSizes": "{size} (sınır {limit})",
   "res.targetMissed": "Bu dosya {target} altına inemiyor. Yapabildiğimiz en küçük boyut {to} (önce {from}) ve size verilen bu. Metin ve çizimler görsele dönüştürülmez, bu yüzden bir alt sınır oluşturur. Gri tonlamaya izin vermeyi, sayfa silmeyi veya dosyayı bölmeyi deneyin.",
   "res.underTarget": "Bu dosya {size}, zaten {target} altında, bu yüzden değiştirilmedi.",
   "res.exam": "{w} x {h} px, {size} (istenen: {min} ile {max} KB arası).",

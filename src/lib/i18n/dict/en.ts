@@ -2495,6 +2495,8 @@ const en = {
   "res.targetRaster": "Pages were turned into pictures at {dpi} dpi to fit; their text is kept as an invisible layer, so it can still be searched and copied.",
   "res.targetMissedRaster": "This file can't get under {target}, even with its pages turned into pictures at 30 dpi. The smallest we could make is {to} (was {from}), which is what you're getting. Try removing pages or splitting the file.",
   "res.targetLowDpi": "Images are now about {dpi} dpi, so small print may be hard to read. Check the result before you upload it.",
+  "res.splitOverLimit": "The following files exceed the selected maximum size. Their pages were kept.",
+  "res.splitOverLimitSizes": "{size} (limit {limit})",
   "res.targetMissed": "This file can't get under {target}. The smallest we could make is {to} (was {from}), which is what you're getting. Text and drawings aren't turned into pictures, so they set a floor. Try allowing greyscale, removing pages, or splitting the file.",
   "res.underTarget": "This file is {size}, already under {target}, so it's unchanged.",
   "res.exam": "{w} x {h} px, {size} (asked for {min} to {max} KB).",

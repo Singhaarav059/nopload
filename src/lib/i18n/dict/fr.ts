@@ -1816,6 +1816,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Les pages ont été transformées en images à {dpi} ppp pour tenir ; leur texte est gardé en calque invisible, il reste donc cherchable et copiable.",
   "res.targetMissedRaster": "Ce fichier ne peut pas descendre sous {target}, même avec les pages transformées en images à 30 ppp. Le plus petit obtenu fait {to} (au lieu de {from}), c'est ce que vous recevez. Essayez de retirer des pages ou de diviser le fichier.",
   "res.targetLowDpi": "Les images sont maintenant à environ {dpi} ppp : les petits caractères peuvent être difficiles à lire. Vérifiez le résultat avant l’envoi.",
+  "res.splitOverLimit": "Les fichiers suivants dépassent la taille maximale choisie. Leurs pages ont été conservées.",
+  "res.splitOverLimitSizes": "{size} (limite {limit})",
   "res.targetMissed": "Ce fichier ne peut pas descendre sous {target}. Le plus petit résultat possible est {to} (avant : {from}), et c’est celui que vous obtenez. Le texte et les dessins ne sont pas transformés en images, ils fixent donc un plancher. Essayez d’autoriser les niveaux de gris, de supprimer des pages ou de diviser le fichier.",
   "res.underTarget": "Ce fichier fait {size}, déjà sous {target} : il n’a pas été modifié.",
   "res.exam": "{w} x {h} px, {size} (demandé : de {min} à {max} Ko).",

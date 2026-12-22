@@ -1816,6 +1816,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Die Seiten wurden mit {dpi} dpi in Bilder umgewandelt, damit es passt; ihr Text bleibt als unsichtbare Ebene erhalten und lässt sich weiter durchsuchen und kopieren.",
   "res.targetMissedRaster": "Diese Datei kommt nicht unter {target}, selbst wenn die Seiten mit 30 dpi zu Bildern werden. Das Kleinste ist {to} (vorher {from}), und das erhalten Sie. Entfernen Sie Seiten oder teilen Sie die Datei.",
   "res.targetLowDpi": "Die Bilder haben jetzt etwa {dpi} dpi, Kleingedrucktes ist also womöglich schwer lesbar. Prüfe das Ergebnis vor dem Hochladen.",
+  "res.splitOverLimit": "Die folgenden Dateien überschreiten die gewählte Maximalgröße. Ihre Seiten wurden beibehalten.",
+  "res.splitOverLimitSizes": "{size} (Limit {limit})",
   "res.targetMissed": "Diese Datei kommt nicht unter {target}. Das Kleinste, was wir erreichen konnten, ist {to} (vorher {from}), und das bekommst du. Text und Zeichnungen werden nicht in Bilder umgewandelt und setzen daher eine Untergrenze. Erlaube Graustufen, entferne Seiten oder teile die Datei.",
   "res.underTarget": "Diese Datei hat {size} und liegt schon unter {target}, sie bleibt also unverändert.",
   "res.exam": "{w} x {h} px, {size} (verlangt: {min} bis {max} KB).",

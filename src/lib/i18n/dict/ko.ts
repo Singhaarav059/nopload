@@ -1201,6 +1201,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "크기에 맞추려고 페이지를 {dpi}dpi 그림으로 바꿨습니다. 텍스트는 보이지 않는 층으로 남아 있어 검색하고 복사할 수 있습니다.",
   "res.targetMissedRaster": "페이지를 30dpi 그림으로 바꿔도 이 파일은 {target} 아래로 줄지 않습니다. 가장 작게 만든 것은 {to}(원래 {from})이며 그 파일을 드립니다. 페이지를 줄이거나 파일을 나눠 보세요.",
   "res.targetLowDpi": "이미지가 이제 약 {dpi} dpi라 작은 글씨는 읽기 어려울 수 있습니다. 업로드하기 전에 결과를 확인하세요.",
+  "res.splitOverLimit": "다음 파일은 선택한 최대 크기를 초과합니다. 해당 페이지는 모두 유지되었습니다.",
+  "res.splitOverLimitSizes": "{size} (한도 {limit})",
   "res.targetMissed": "이 파일은 {target} 아래로 줄일 수 없습니다. 만들 수 있는 가장 작은 크기는 {to}(원래 {from})이며 그 파일을 드립니다. 텍스트와 도형은 이미지로 바꾸지 않으므로 하한이 생깁니다. 회색조를 허용하거나, 페이지를 지우거나, 파일을 나눠 보세요.",
   "res.underTarget": "이 파일은 {size}로 이미 {target}보다 작아서 바꾸지 않았습니다.",
   "res.exam": "{w} x {h} px, {size}(요청: {min}~{max} KB).",

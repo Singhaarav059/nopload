@@ -1201,6 +1201,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "为满足大小，页面已转为 {dpi} dpi 的图片；文字保留为隐藏的文本层，仍可搜索和复制。",
   "res.targetMissedRaster": "即使把页面转为 30 dpi 的图片，这个文件也无法小于 {target}。能做到的最小是 {to}（原为 {from}），你得到的就是它。请尝试删除部分页面或拆分文件。",
   "res.targetLowDpi": "图片现在约为 {dpi} dpi，小字可能不易辨认。上传前请检查结果。",
+  "res.splitOverLimit": "以下文件超过所选的最大大小，其中的页面均已保留。",
+  "res.splitOverLimitSizes": "{size}（上限 {limit}）",
   "res.targetMissed": "此文件无法压到 {target} 以下。我们能做到的最小大小是 {to}（原为 {from}），你得到的就是这个文件。文字和矢量图不会被转成图片，所以它们决定了下限。可以尝试允许灰度、删除页面或拆分文件。",
   "res.underTarget": "此文件为 {size}，已经低于 {target}，因此未做改动。",
   "res.exam": "{w} x {h} 像素，{size}（要求 {min} 到 {max} KB）。",

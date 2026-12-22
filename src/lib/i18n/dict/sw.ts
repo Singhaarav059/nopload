@@ -1810,6 +1810,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Kurasa zimegeuzwa kuwa picha za dpi {dpi} ili zitoshee; maandishi yake yamehifadhiwa kama safu isiyoonekana, kwa hivyo bado yanaweza kutafutwa na kunakiliwa.",
   "res.targetMissedRaster": "Faili hii haiwezi kushuka chini ya {target}, hata kurasa zikigeuzwa kuwa picha za dpi 30. Ndogo zaidi tuliyoweza ni {to} (ilikuwa {from}), na ndiyo unayopata. Jaribu kuondoa kurasa au kugawanya faili.",
   "res.targetLowDpi": "Picha sasa ziko takriban dpi {dpi}, kwa hiyo maandishi madogo yanaweza kuwa magumu kusoma. Kagua matokeo kabla ya kupakia.",
+  "res.splitOverLimit": "Faili zifuatazo zimezidi ukubwa wa juu uliochaguliwa. Kurasa zake zimehifadhiwa.",
+  "res.splitOverLimitSizes": "{size} (kikomo {limit})",
   "res.targetMissed": "Faili hili haliwezi kushuka chini ya {target}. Ukubwa mdogo zaidi tulioweza kufikia ni {to} (awali {from}), na ndio unaopata. Maandishi na michoro havigeuzwi kuwa picha, kwa hiyo huweka kikomo cha chini. Jaribu kuruhusu rangi ya kijivu, kuondoa kurasa au kugawanya faili.",
   "res.underTarget": "Faili hili ni {size}, tayari chini ya {target}, kwa hiyo halijabadilishwa.",
   "res.exam": "{w} x {h} px, {size} (iliombwa KB {min} hadi {max}).",

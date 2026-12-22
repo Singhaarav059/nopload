@@ -56,6 +56,13 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   const first = outputs[0];
   // Summaries are read on the page; downloading is the user's choice.
   const summary = tool.id === "summarize";
+  const overSplitLimit = tool.id === "split" ? outputs.filter(
+    (o): o is Output & { splitLimit: number } => typeof o.splitLimit === "number" && Number.isFinite(o.splitLimit) && o.blob.size > o.splitLimit
+  ) : [];
+  // Human-readable size plus exact bytes: a rounded KB value can hide an overage.
+  const splitSize = (bytes: number) => bytes >= 1024
+    ? `${humanSize(bytes)} (${bytes.toLocaleString(locale, { maximumFractionDigits: 6 })} B)`
+    : humanSize(bytes);
 
   // Focus moves to the heading, so keyboard and screen-reader users land on the result.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -170,6 +177,19 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
       <h2 ref={heading} tabIndex={-1} data-result className={`font-(family-name:--display-family) font-bold tracking-[-0.04em] outline-none ${first?.proof ? "mt-2 text-[1.4rem]" : "mt-5 text-[1.9rem]"}`}>
         {summary ? t(outputs.length > 1 ? "res.summaryTitlePlural" : "res.summaryTitle") : outputs.length > 1 ? t("res.doneTitlePlural") : t("res.doneTitle")}
       </h2>
+      {overSplitLimit.length > 0 && (
+        <div data-split-oversize className="mx-auto mt-3 max-w-[520px] rounded-lg border border-line bg-surface-2 p-3 text-start text-[14px] text-ink-2">
+          <p className="font-medium">{t("res.splitOverLimit")}</p>
+          <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+            {overSplitLimit.map((o, i) => (
+              <li key={i} data-split-size={o.blob.size} data-split-limit={o.splitLimit} className="flex flex-wrap items-baseline gap-x-2">
+                <bdi className="break-all font-medium">{o.name}</bdi>
+                <span className="tabular">{t("res.splitOverLimitSizes", { size: splitSize(o.blob.size), limit: splitSize(o.splitLimit) })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {saved && (
         <p className="tabular mt-2 text-[15px] text-ink-2" data-saved>
           {t("res.saved", { pct: Math.round((1 - saved[2] / saved[1]) * 100), from: humanSize(saved[1]), to: humanSize(saved[2]) })}

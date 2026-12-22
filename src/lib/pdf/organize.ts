@@ -799,7 +799,8 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     for (const part of parts) {
       let blob = await sweep(part.blob);
       if (blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
-      outputs.push(named(part.pages, blob));
+      // Keep the selected limit with the final output, after sweep and optional squeeze.
+      outputs.push({ ...named(part.pages, blob), splitLimit: limit });
     }
     return note(outputs);
   }

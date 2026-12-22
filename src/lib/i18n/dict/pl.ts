@@ -1810,6 +1810,8 @@ const d: { [K in DictKey]?: string } = {
   "res.targetRaster": "Strony zamieniono na obrazy {dpi} dpi, aby się zmieścić; tekst zachowano jako niewidoczną warstwę, więc nadal można go wyszukiwać i kopiować.",
   "res.targetMissedRaster": "Tego pliku nie da się zmniejszyć poniżej {target} nawet po zamianie stron na obrazy 30 dpi. Najmniejszy wynik to {to} (było {from}) i ten otrzymujesz. Usuń część stron lub podziel plik.",
   "res.targetLowDpi": "Obrazy mają teraz około {dpi} dpi, więc drobny druk może być trudny do odczytania. Sprawdź wynik przed wysłaniem.",
+  "res.splitOverLimit": "Poniższe pliki przekraczają wybrany maksymalny rozmiar. Ich strony zostały zachowane.",
+  "res.splitOverLimitSizes": "{size} (limit {limit})",
   "res.targetMissed": "Tego pliku nie da się zmniejszyć poniżej {target}. Najmniej, ile udało się osiągnąć, to {to} (było {from}), i to właśnie dostajesz. Tekst i rysunki nie są zamieniane w obrazy, więc wyznaczają dolną granicę. Spróbuj zezwolić na odcienie szarości, usunąć strony lub podzielić plik.",
   "res.underTarget": "Ten plik ma {size}, już poniżej {target}, więc pozostał bez zmian.",
   "res.exam": "{w} x {h} px, {size} (wymagane: od {min} do {max} KB).",
