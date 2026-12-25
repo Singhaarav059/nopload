@@ -62,6 +62,10 @@ async function openEditor(page, file, { keep = false } = {}) {
   await page.locator(".pe2-page [data-content=text]").first().waitFor({ timeout: 30000 });
   // the editor settles into place under the header (one scroll after it opens): wait until it stops moving
   await page.waitForFunction(() => { const t = Math.round(document.querySelector(".pe2").getBoundingClientRect().top) + ":" + scrollY; const same = window.__pe2Top === t; window.__pe2Top = t; return same; }, null, { polling: 250, timeout: 10000 });
+  // and painted: before its first frame a click falls through the opening animation to the panel
+  // behind (no person is that fast; a quick machine's test is)
+  await page.waitForFunction(() => { const t = document.querySelector(".pe2-page [data-content=text]"), r = t?.getBoundingClientRect(); return !!r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-content]") === t; }, null, { polling: "raf", timeout: 10000 });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 async function saveFile(page) {
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), (async () => {
