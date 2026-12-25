@@ -4,7 +4,7 @@
 // `host.preview` (a redraw of just the part that changed) and hands it to history on release.
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import { add, find, newId, put, shift, type BoxO, type Doc, type LineO, type Obj, type PenO, type Pt, type Rect, type TextO } from "./doc";
-import { frameOf, handles, hit, inRect, local, norm, rotOf } from "./geom";
+import { frameOf, handles, hit, inRect, local, norm, rotOf, textHit } from "./geom";
 import { draws } from "./render";
 import { bend, edges, layout, lineX } from "./text";
 import { has, tintURL, type Mask, type MaskOp } from "./masks";
@@ -33,6 +33,8 @@ export interface Host {
   retype(el: Elem, at: Pt): void;
   // Whether a line of the picture can be retyped (read, or still being read).
   readable(el: Elem): boolean;
+  scanText(): boolean;
+  scanTextAt(x: number, y: number): Elem | null;
   lineState(el: Elem): "read" | "unsure" | "unread";
   // A click on the picture in the select tool: the words under it opened for typing, found from
   // the click itself; else the part under it chosen (Editor.clickText).
@@ -138,6 +140,15 @@ export class Stage {
     this.fitted = true; this.autoFit = true;
     this.apply();
   }
+  focusLine(line: Rect) {
+    const r = this.pane.getBoundingClientRect(), v = this.view();
+    const h = Math.max(80, r.height - this.below);
+    this.z = Math.max(.02, Math.min(6, r.width * .86 / line.w, h * .65 / line.h));
+    this.px = r.width / 2 - (line.x + line.w / 2 - v.c.x + v.pad) * this.z;
+    this.py = h / 2 - (line.y + line.h / 2 - v.c.y + v.pad) * this.z;
+    this.autoFit = false;
+    this.apply();
+  }
   zoomAt(z: number, mx: number, my: number) {
     z = Math.max(0.05, Math.min(16, z));
     this.px = mx - ((mx - this.px) * z) / this.z; this.py = my - ((my - this.py) * z) / this.z; this.z = z;
@@ -212,7 +223,7 @@ export class Stage {
     if (ed) {
       // A click in the text being typed moves the caret; anywhere else ends the typing.
       const [ex, ey] = this.toDoc(sx, sy), o = find(this.shownDoc(), ed.id);
-      if (o && inRect(frameOf(o)!, ...local(o, ex, ey), 4 / this.z)) { this.host.editText(ed.id, [ex, ey]); return; }
+      if (o?.kind === "text" && this.passOver(o, ex, ey) && textHit(o, ex, ey, 4 / this.z)) { this.host.editText(ed.id, [ex, ey]); return; }
       this.host.endEdit();
       if (this.host.tool() === "text") return;
     }
@@ -226,8 +237,16 @@ export class Stage {
       return;
     }
     // A handle of what's chosen, with any tool.
-    const hd = this.handleAt(sx, sy);
-    if (hd) { const o = find(d, hd.id)!; this.drag = { k: "handle", id: hd.id, h: hd.h, from: d, o, x, y }; return; }
+    const hd = this.host.scanText() ? null : this.handleAt(sx, sy);
+    if (hd) {
+      const o = find(d, hd.id)!;
+      // At fit-to-screen zoom, a text handle's target can cover the next line.
+      // Give that line priority when the pointer is over its own letters.
+      if (tool !== "select" || this.passOver(o, x, y)) {
+        this.drag = { k: "handle", id: hd.id, h: hd.h, from: d, o, x, y };
+        return;
+      }
+    }
     if (tool === "select" || tool === "area" || tool === "lasso" || tool === "poly" || tool === "brush" || tool === "wand") {
       const s = this.host.sel();
       // With a selecting tool, Shift adds to what's chosen and Alt takes away.
@@ -246,7 +265,8 @@ export class Stage {
       // Inside a chosen part of the picture: drag it (Alt with the select tool: a copy).
       const inSel = s?.k === "area" ? this.inArea(s, x, y) : s?.k === "el" ? (() => { const el = this.host.elems().find((q) => q.id === s.id); return !!el && inRect(el, x, y, 1); })() : false;
       if (inSel && s && op === "set") {
-        void this.host.lift(s);
+        // A click inside a selected card may be a text edit. Only extract pixels
+        // after the pointer crosses the drag threshold.
         this.drag = { k: "lift", s, x, y, copy: e.altKey, from: d, id: null, started: false, dx: 0, dy: 0 };
         return;
       }
@@ -262,9 +282,20 @@ export class Stage {
       return;
     }
     if (tool === "text") {
+      if (this.host.scanText()) {
+        const text = [...d.objects].reverse().find((o) => o.kind === "text" && !o.hidden && textHit(o, x, y, Math.min(3, tol)));
+        if (text) { this.host.select({ k: "obj", id: text.id }); this.host.editText(text.id, [x, y]); return; }
+        const line = this.host.scanTextAt(x, y);
+        if (line) {
+          this.host.prime();
+          this.host.select({ k: "el", id: line.id });
+          this.host.retype(line, [x, y]);
+        } else this.host.select(null);
+        return;
+      }
       const o = this.passOver(this.topObj(x, y, tol), x, y);
       if (o?.kind === "text") { this.host.select({ k: "obj", id: o.id }); this.host.editText(o.id, [x, y]); return; }
-      const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && inRect(frameOf(q)!, x, y, 2));
+      const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && textHit(q, x, y, 2));
       if (retyped) { this.host.select({ k: "obj", id: retyped.id }); this.host.editText(retyped.id, [x, y]); return; }
       const el = this.elemAt(x, y);
       if (el?.kind === "text") { this.host.retype(el, [x, y]); return; }
@@ -461,7 +492,7 @@ export class Stage {
           // A click on the chosen part: the part inside or round it chosen at once; words there
           // then opened for typing.
           if (g.s?.k === "el") this.tapAgain(g.s.id, x, y);
-          if (g.s?.k === "el" && this.host.tool() === "select") { this.host.prime(); this.host.clickText(x, y, this.elemAt(x, y)); }
+          if (this.host.tool() === "select") { this.host.prime(); this.host.clickText(x, y, this.elemAt(x, y)); }
           break;
         }
         if (g.id) {
@@ -517,7 +548,8 @@ export class Stage {
   // A retyped heading's frame (its line height) reaches well past its letters, over the lines
   // round it: a click there, on another line of the picture, is for that line.
   private passOver(o: Obj | null, x: number, y: number): Obj | null {
-    if (o?.kind !== "text" || o.orig === undefined || o.rot || o.arc) return o;
+    if (o?.kind !== "text" || o.orig === undefined || o.rot) return o;
+    if (o.arc) return textHit(o, x, y, 4 / this.z) ? o : null;
     if (y >= o.y - o.size * 0.85 && y <= o.y + o.size * 0.3) return o;
     const el = this.elemAt(x, y);
     return el?.kind === "text" && !(el.y + el.h / 2 >= o.y - o.size * 0.85 && el.y + el.h / 2 <= o.y + o.size * 0.3) ? null : o;
@@ -530,13 +562,13 @@ export class Stage {
     if (this.poly) { this.closePoly(); return; }
     // While typing: a double click in the text takes the word.
     const ed = this.host.editing();
-    if (ed) { const o = find(this.shownDoc(), ed.id); if (o && inRect(frameOf(o)!, ...local(o, x, y), 4 / this.z)) this.host.editText(ed.id, [x, y], true); return; }
+    if (ed) { const o = find(this.shownDoc(), ed.id); if (o?.kind === "text" && textHit(o, x, y, 4 / this.z)) this.host.editText(ed.id, [x, y], true); return; }
     const t = this.host.tool();
     if (t !== "select" && t !== "area" && t !== "lasso") return;
     const d = this.host.doc();
     const o = this.passOver(this.topObj(x, y, 6 / this.z), x, y);
     if (o?.kind === "text") { this.host.select({ k: "obj", id: o.id }); this.host.editText(o.id, [x, y]); return; }
-    const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && inRect(frameOf(q)!, x, y, 2));
+    const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && textHit(q, x, y, 2));
     if (retyped) { this.host.select({ k: "obj", id: retyped.id }); this.host.editText(retyped.id, [x, y]); return; }
     // Its first click has already gone to the words there (Editor.clickText): the same again, which
     // that one being worked out takes as where the caret goes.
@@ -557,7 +589,10 @@ export class Stage {
   private hoverAt(sx: number, sy: number, x: number, y: number) {
     const tool = this.host.tool();
     let h: typeof this.hover = null;
-    if (tool === "select" || tool === "text") {
+    if (this.host.scanText()) {
+      const line = this.host.scanTextAt(x, y);
+      if (line) h = { k: "el", id: line.id };
+    } else if (tool === "select" || tool === "text") {
       const o = this.topObj(x, y, 6 / this.z);
       if (o) h = { k: "obj", id: o.id };
       else { const el = this.elemAt(x, y); if (el && (tool === "select" || el.kind === "text")) h = { k: "el", id: el.id }; }
@@ -635,7 +670,10 @@ export class Stage {
     };
     // A part's outline: its box, or for a line on a circle its curved band.
     const elShape = (el: Elem, cls: string, dx = 0, dy = 0) => {
-      if (!el.arc || !el.up) return rect({ x: el.x + dx, y: el.y + dy, w: el.w, h: el.h }, cls);
+      if (!el.arc || !el.up) {
+        const band = this.host.scanText() && el.kind === "text" && !el.angle && el.top !== undefined && el.base !== undefined;
+        return rect({ x: el.x + dx, y: (band ? el.top! : el.y) + dy, w: el.w, h: band ? el.base! - el.top! : el.h }, cls);
+      }
       const u = el.up, pts: string[] = [];
       for (let i = 0; i <= 24; i++) pts.push(this.toScr(...(bendPt(el.arc, u.x + (u.w * i) / 24, u.y) as [number, number])).map((v, k) => esc(v + (k ? dy : dx) * z)).join(","));
       for (let i = 24; i >= 0; i--) pts.push(this.toScr(...(bendPt(el.arc, u.x + (u.w * i) / 24, u.y + u.h) as [number, number])).map((v, k) => esc(v + (k ? dy : dx) * z)).join(","));
@@ -667,8 +705,8 @@ export class Stage {
     // how surely it was read (solid accent: read; amber: read unsurely, check it; grey dots: text
     // found that nothing could read, to type over).
     const s = this.host.sel();
-    if (tool === "select" && !this.drag && !this.host.editing()) for (const el of this.host.elems()) {
-      const text = el.kind === "text" && !el.angle && this.host.readable(el), unread = el.kind === "icon" && el.suspect;
+    if ((tool === "select" || this.host.scanText()) && !this.drag && !this.host.editing()) for (const el of this.host.elems()) {
+      const text = el.kind === "text" && (this.host.scanText() || !el.angle) && this.host.readable(el), unread = !this.host.scanText() && el.kind === "icon" && el.suspect;
       if ((!text && !unread) || (s?.k === "el" && s.id === el.id)) continue;
       // Only what's shaped like a line of text: wider than tall, and not a big piece of the picture
       // (a drawing the first look took for lettering would only clutter the picture).
@@ -676,7 +714,7 @@ export class Stage {
       if (!lineLike) continue;
       const state = unread ? "unread" : this.host.lineState(el);
       if (state !== "read" && el.w < 3 * el.h) continue;
-      if (d.objects.some((o) => o.kind === "text" && o.orig !== undefined && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2))) continue;
+      if (d.objects.some((o) => o.kind === "text" && o.orig !== undefined && textHit(o, el.x + el.w / 2, el.y + el.h / 2, 0))) continue;
       parts.push(elShape(el, state === "read" ? "sh-txt" : `sh-txt sh-txt-${state}`));
     }
     // Hover.

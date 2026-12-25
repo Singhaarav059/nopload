@@ -39,8 +39,22 @@ async function set(page, values) {
 async function run(page, slug, file, values = []) {
   await open(page, `/en/${slug}`);
   await page.locator("[data-kit-tool] input[type=file]").first().setInputFiles(file);
-  await set(page, values);
-  await page.locator("[data-kit-run]").click();
+  if (slug === "ai-background-remover") {
+    const root = page.locator("[data-kit-tool]");
+    for (const [label, value] of values) {
+      if (label === "Detail" || label === "Subject") await root.getByLabel(label, { exact: true }).selectOption(value);
+    }
+    await root.getByRole("button", { name: "Remove background", exact: true }).click();
+    const save = root.getByRole("button", { name: "Save PNG" });
+    const error = root.getByRole("alert");
+    await save.or(error).first().waitFor({ timeout: 180000 });
+    if (await error.count()) throw new Error(await error.first().innerText());
+    await set(page, values.filter(([label]) => label !== "Detail" && label !== "Subject"));
+    await save.click();
+  } else {
+    await set(page, values);
+    await page.locator("[data-kit-run]").click();
+  }
   await page.waitForFunction(() => { const s = document.querySelector("[data-kit-tool] section[aria-live]"); return s && s.getAttribute("aria-busy") !== "true" && s.querySelector("img,[role=alert]"); }, null, { timeout: 240000 });
   return page.evaluate(async () => {
     const s = document.querySelector("[data-kit-tool] section[aria-live]");

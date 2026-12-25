@@ -1,0 +1,79 @@
+.studio-shell {
+  --studio-line: var(--b-line, var(--line));
+  --studio-panel: var(--b-raised, var(--surface));
+  --studio-corner: 12px;
+  --studio-gap: 8px;
+  min-inline-size: 0;
+}
+
+.studio-shell[data-studio="image"] {
+  display: flex;
+  flex-direction: column;
+  background: var(--b-bg, var(--bg));
+  padding: var(--studio-gap);
+  gap: var(--studio-gap);
+}
+
+.studio-shell > :is(.shot-top, .pe2-bar) {
+  flex: none;
+  min-block-size: 54px;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-corner);
+  background: var(--studio-panel);
+}
+
+.studio-workspace {
+  flex: 1 1 0;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+[data-studio="image"] .studio-workspace {
+  display: grid;
+  grid-template-columns: var(--sh-rail, 60px) minmax(0, 1fr) minmax(240px, 292px);
+  grid-template-rows: minmax(0, 1fr) 28px;
+  grid-template-areas: "rail pane side" "rail status side";
+  gap: var(--studio-gap);
+}
+
+[data-studio="image"] :is(.shot-rail, .shot-side) {
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-corner);
+}
+
+[data-studio="image"] .shot-pane {
+  border-radius: var(--studio-corner);
+}
+
+[data-studio="image"] .shot-status {
+  border: 1px solid var(--studio-line);
+  border-radius: 8px;
+}
+
+[data-studio="pdf"] .studio-workspace {
+  grid-template-columns: var(--pe2-rail) minmax(0, 1fr) var(--pe2-insp);
+}
+
+@media (max-width: 760px) {
+  .studio-shell[data-studio="image"] {
+    padding: env(safe-area-inset-top) 0 0;
+    gap: 0;
+  }
+
+  .studio-shell[data-studio="image"] > .shot-top {
+    border-radius: 0;
+    border-inline: 0;
+  }
+
+  [data-studio="image"] .studio-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) calc(62px + env(safe-area-inset-bottom));
+    grid-template-areas: "pane" "rail";
+    gap: 0;
+  }
+
+  [data-studio="image"] :is(.shot-rail, .shot-pane) {
+    border-radius: 0;
+    border-inline: 0;
+  }
+}

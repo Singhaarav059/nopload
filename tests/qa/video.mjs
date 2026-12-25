@@ -24,6 +24,7 @@ const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
 ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", "-c:a", "aac", "-shortest", join(FX, "a.mp4"));
 ff("-f", "lavfi", "-i", "testsrc=size=480x480:rate=30:duration=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", join(FX, "b.mov"));
 ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-c:v", "libvpx-vp9", "-b:v", "500k", "-deadline", "realtime", join(FX, "c.webm"));
+ff("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=15:duration=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libvpx", "-c:a", "libopus", "-shortest", join(FX, "legacy.webm"));
 // Shaky: a still picture moved a few pixels at random each frame.
 ff("-f", "lavfi", "-i", "testsrc2=size=800x500:rate=30:duration=2", "-vf", "crop=640:360:80+40*sin(n*1.7):70+30*cos(n*2.3)", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(FX, "shaky.mp4"));
 ff("-f", "lavfi", "-i", "sine=frequency=660:duration=6", "-c:a", "libmp3lame", "-b:a", "128k", join(FX, "song.mp3"));
@@ -46,6 +47,13 @@ const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${
 
 // [name, slug, files, options, check(result, probes)]
 const CASES = [
+  ["converter portable MP4 from WebM", "webm-to-mp4", ["legacy.webm"], {}, (r, p) => {
+    must(p[0].v?.codec === "h264" && p[0].a?.codec === "aac", JSON.stringify(p[0]));
+    near(p[0].dur, 2, 0.2, "length");
+  }],
+  ["converter portable MP4 from audio", "media-converter", ["song.mp3"], { to: "mp4" }, (r, p) => {
+    must(!p[0].v && p[0].a?.codec === "aac", JSON.stringify(p[0]));
+  }],
   ["converter mp4 copy", "video-converter", ["c.webm"], { to: "mp4", vcodec: "vp9" }, (r, p) => { must(/mp4/.test(p[0].fmt), p[0].fmt); must(p[0].v.codec === "vp9", p[0].v.codec); near(p[0].dur, 4, 0.2, "length"); }],
   ["converter mp4 → h264 720p 24fps", "video-converter", ["c.webm"], { to: "mp4", vcodec: "avc", vh: "720", vfps: "24", vmode: "exact" }, (r, p) => { must(p[0].v.codec === "h264", p[0].v.codec); must(p[0].v.h === 720 && p[0].v.w === 1280, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 96, 3, "frames"); }],
   ["converter mov", "video-converter", ["a.mp4"], { to: "mov" }, (r, p) => { must(/mov/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); must(r.files[0].name.endsWith(".mov"), r.files[0].name); }],

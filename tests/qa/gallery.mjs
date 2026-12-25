@@ -87,6 +87,7 @@ async function splitImage(page) {
   await dialog.waitFor({ state: "detached", timeout: 5000 });
   // Naming template: the names shown are the names zipped; off again gives the tool's own.
   const own = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
+  if (!(await page.locator("[data-gallery-naming]").isVisible())) await page.locator("[data-gallery-bar] details > summary").click();
   await page.locator("[data-gallery-naming]").check();
   await page.locator("[data-naming] input").first().fill("tile-{n:2}-{w}x{h}-{name}");
   await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "tile-01-200x200-stripes.jpg", null, { timeout: 10000 });
@@ -96,6 +97,7 @@ async function splitImage(page) {
   const z3 = await lastZip(page);
   must(z3.names.join() === "tile-01-200x200-stripes.jpg,tile-02-200x200-stripes.jpg,tile-03-200x200-stripes.jpg", `named ZIP: ${z3.names.join(", ")}`);
   await page.locator("[data-gallery-naming]").uncheck();
+  await page.waitForFunction(names => [...document.querySelectorAll("[data-gallery-item]")].every((el, i) => el.dataset.galleryItem === names[i]), own, { timeout: 3000 });
   const back = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
   must(back.join() === own.join(), `names after turning the template off: ${back.join(", ")}`);
   return `ZIP ${z.names.join(", ")} · inverted ${z2.names[0]} · named ${z3.names[0]}`;
@@ -156,13 +158,13 @@ async function videoFrames(page) {
   const kf = await run();
   must(kf.length === 10, `keyframes: ${kf.length}`);
   await mode.selectOption("frames");
-  await page.locator("[data-vframes] aside input[type=number]").fill("1");
+  await page.getByLabel(/^Every \(frames\)/).fill("1");
   await page.getByLabel(/^Repeats/).fill("5");
   const rp = await run();
   must(rp.length > 60 && rp.length < 200 && /repeats skipped/.test(await count(page)), `repeats: ${rp.length} · ${await count(page)}`);
   await page.getByLabel(/^Repeats/).fill("0");
   await mode.selectOption("count");
-  await page.locator("[data-vframes] aside input[type=number]").fill("4");
+  await page.getByRole("spinbutton", { name: "Frames", exact: true }).fill("4");
   await page.locator("[data-naming] input").first().fill("shot-{n:2}-{w}x{h}");
   const ct = await run();
   must(ct.join() === "shot-01-640x360.jpg,shot-02-640x360.jpg,shot-03-640x360.jpg,shot-04-640x360.jpg", `count + names: ${ct.join(", ")}`);
@@ -191,21 +193,29 @@ async function tray(page) {
   await page.waitForFunction(() => document.querySelectorAll("[data-tray-status=done]").length === 2 && document.querySelector("[data-tray-status=failed]"), null, { timeout: 30000 });
   const rows = () => page.locator("[data-tray-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tray-item")));
   must((await rows()).join() === "b-big.png,a-small.png,c-broken.png", `tray: ${(await rows()).join(", ")}`);
-  must(/left out/.test(await page.locator("[data-tray] [role=status]").innerText()), "the .txt in the ZIP wasn't reported");
+  must(/left out/.test(await page.locator("[data-tray] > p[role=status]").innerText()), "the .txt in the ZIP wasn't reported");
   must(await page.locator("[data-tray-retry]").count() === 1, "no Retry on the failed file");
   must(/3 files .* 1 failed/.test(await page.locator("[data-tray-limits]").innerText()), "limits line");
+  const failedGroup=page.getByRole("button",{name:"Retry failed (1)"});
+  await failedGroup.click();
+  await failedGroup.waitFor();
+  must(await page.locator("[data-gallery-item]").count()===2,"retry changed successful files");
   await page.locator("[data-tray-sort]").selectOption("name");
   must((await rows()).join() === "a-small.png,b-big.png,c-broken.png", `sorted: ${(await rows()).join(", ")}`);
-  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "a-small.jpg", null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item")?.match(/^a-small\.(png|jpg)$/), null, { timeout: 30000 });
   // Keyboard: lift the first, move it one place on, drop it.
   const handle = page.locator("[data-tray-item]").first().getByRole("button", { name: /^Move / });
   await handle.focus();
   await page.keyboard.press("Space");
+  // The keyboard sensor measures the grid on the next animation frame.
+  await page.waitForSelector('[data-tray-item] [aria-pressed="true"]', { timeout: 3000 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const cols = await page.locator("[data-tray] ul").evaluate((u) => getComputedStyle(u).gridTemplateColumns.split(" ").length);
   await page.keyboard.press(cols > 1 ? "ArrowRight" : "ArrowDown");
+  await page.waitForFunction(() => document.querySelectorAll("[data-tray-item]")[1]?.style.transform.startsWith("translate3d(") && !document.querySelectorAll("[data-tray-item]")[1].style.transform.startsWith("translate3d(0px, 0px,"), null, { timeout: 3000 });
   await page.keyboard.press("Space");
   await page.waitForFunction(() => document.querySelector("[data-tray-item]")?.getAttribute("data-tray-item") === "b-big.png", null, { timeout: 5000 });
-  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "b-big.jpg", null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item")?.match(/^b-big\.(png|jpg)$/), null, { timeout: 30000 });
   return `tray ${(await rows()).join(", ")}`;
 }
 
@@ -229,7 +239,11 @@ async function compare(page) {
   must(await dialog.locator("[data-compare]").count() === 0, "result-only still compares");
   await page.keyboard.press("Escape");
   // First-file preview: one result, then all of them.
+  const settings = page.locator(".kw-panel[data-sheet=shut] .tk-grab");
+  if (await settings.isVisible()) await settings.click();
   await page.locator("[data-kit-first-toggle]").check();
+  const opened = page.locator(".kw-panel[data-sheet=open] .tk-grab");
+  if (await opened.isVisible()) await opened.click();
   await page.waitForSelector("[data-kit-preview-note]", { timeout: 30000 });
   must(/a\.png/.test(await page.locator("[data-kit-preview-note]").innerText()), "preview note names the wrong file");
   await page.locator("[data-kit-run]").click();
@@ -253,7 +267,11 @@ async function compare(page) {
 async function polish(page) {
   await page.goto(`${base}/en/image-compressor`, { waitUntil: "load" });
   await page.waitForSelector("[data-tray]", { timeout: 20000 });
+  const settings = page.locator(".kw-panel[data-sheet=shut] .tk-grab");
+  if (await settings.isVisible()) await settings.click();
   const q = page.locator(".kw-panel input[type=range]").first();
+  const advanced = page.locator(".kw-panel details:not([open])").filter({ has: page.locator("#opt-q") });
+  if (await advanced.count()) await advanced.locator("summary").first().click();
   const val = () => q.inputValue();
   const start = await val();
   await q.fill("0.4");
@@ -275,6 +293,8 @@ async function polish(page) {
   must(await val() === "0.5", "preset didn't apply");
   await page.keyboard.press("?");
   must(await page.locator("[data-kit-shortcuts]").count() === 1, "no shortcut list on ?");
+  const opened = page.locator(".kw-panel[data-sheet=open] .tk-grab");
+  if (await opened.isVisible()) await opened.click();
   // Stop: 30 large pictures, stop after a few.
   const files = [];
   for (let i = 0; i < 30; i++) files.push({ name: `p${String(i).padStart(2, "0")}.png`, mimeType: "image/png", buffer: await stripes(page, 1600, 1200) });

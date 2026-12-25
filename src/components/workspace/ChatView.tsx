@@ -10,6 +10,7 @@ import { Blocks, Inline } from "./AnswerBlocks";
 import { LoadingOrb, Typing } from "../LoadingOrb";
 import { BrandMark } from "../Logo";
 import { humanSize } from "@/lib/pdf/common";
+import {missingFigures} from "@/lib/ai/check-claims";
 import type { Answer, DocIndex, Message } from "@/lib/ai/chat";
 import type { OptionDef } from "@/lib/tools";
 
@@ -214,6 +215,7 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
                     ) : (
                       <Typing />
                     )}
+                    {index&&x.a&&!writing&&<FigureCheck answer={x.a} index={index} open={setPage}/>}
                     {x.a && x.a.parts.length > 0 && !writing ? (
                       <div className="chat-meta blur-in">
                         <button type="button" className="chat-ghost" onClick={() => copy(x, i)}>
@@ -262,4 +264,13 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
       </aside>
     </div>
   );
+}
+
+function FigureCheck({answer,index,open}:{answer:Answer;index:DocIndex;open:(p:number)=>void}){
+ const [issues]=useState(()=>missingFigures(answer.parts,index.pages));
+ if(!issues.length)return null;
+ return <details className="mt-2 text-sm"><summary className="cursor-pointer">Check figures against the PDF</summary>
+ <p>These numbers have no exact match in the cited text. Calculations and formatting can differ.</p>
+ {issues.map(({missing,cited},i)=><p key={i}>{missing.join(", ")} · {cited.length?cited.map(p=><button type="button" className="underline mx-1" key={p} onClick={()=>open(p)}>Page {p}</button>):"No page cited"}</p>)}
+ </details>
 }

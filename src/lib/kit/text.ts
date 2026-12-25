@@ -2,7 +2,7 @@ import { diffChars, diffLines, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
-import { PDF_EXTRA_TOOLS } from "./pdf";
+import { PDF_DOCUMENT_PAIRS as docOwn } from "./pdf";
 import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
 // User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
@@ -704,10 +704,33 @@ export const TEXT_TOOLS: KitTool[] = [
 ];
 
 export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean } = {}): Out {
-  const opts = { ignoreCase: !!o.ci, ignoreWhitespace: !!o.ws };
+  const budget = { timeout: 350, maxEditLength: 2000, ignoreCase: !!o.ci };
+  const opts = { ...budget, ignoreWhitespace: !!o.ws };
   // Word and character diffs grow with the square of the text: big texts are compared by line.
   if (by !== "lines" && a.length + b.length > 200_000) by = "lines";
-  const parts = by === "lines" ? diffLines(a, b, opts) : by === "chars" ? diffChars(a, b, { ignoreCase: !!o.ci }) : diffWordsWithSpace(a, b, { ignoreCase: !!o.ci });
+  let parts = by === "lines" ? diffLines(a, b, opts) : by === "chars" ? diffChars(a, b, budget) : diffWordsWithSpace(a, b, budget);
+  if (!parts && by !== "lines") {
+    by = "lines";
+    parts = diffLines(a, b, opts);
+  }
+  // Bound worst-case edit distance even when both inputs contain thousands
+  // of unrelated lines. Preserve the exact common ends and both full inputs.
+  const coarse = !parts;
+  if (!parts) {
+    const split = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const left = split(a), right = split(b);
+    const key = (line: string) => {
+      const s = o.ws ? line.trim() : line;
+      return o.ci ? s.toLowerCase() : s;
+    };
+    let start = 0, end = 0;
+    const length = Math.min(left.length, right.length);
+    while (start < length && key(left[start]) === key(right[start])) start++;
+    while (start + end < length && key(left[left.length - 1 - end]) === key(right[right.length - 1 - end])) end++;
+    const block = (lines: string[], added = false, removed = false) => ({ value: lines.join(""), count: lines.length, added, removed });
+    parts = [block(left.slice(0, start)), block(left.slice(start, left.length - end), false, true),
+      block(right.slice(start, right.length - end), true), block(left.slice(left.length - end))].filter((p) => p.count);
+  }
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let add = 0, del = 0;
   // Words are counted as words: the diff's own count includes the spaces between them.
@@ -719,6 +742,7 @@ export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws
   const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
   const same = parts.every((p) => !p.added && !p.removed);
   return { parts: [
+    ...(coarse ? [{ text: km("Many lines changed. The changed section is shown as one block.") }] : []),
     { stats: [[added, add], [removed, del], [km("Identical"), same ? km("Yes") : km("No")]] },
     { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;padding:12px;margin:0;color:#1d1d1b}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${body}`, name: "diff.html" },
   ] };
@@ -790,9 +814,6 @@ const textConv: KitTool = t({
 // ── Documents through the same converter: PDF and Word (.docx) in; PDF, Word, Rich Text and
 // EPUB out. PDF to Text, PDF to HTML, Text to PDF and Markdown to PDF (once PDF extras of their
 // own) do that work, with their settings; their pages are this tool set to the pair.
-const DOC_PAIRS = ["pdf-to-text", "pdf-to-html", "text-to-pdf", "markdown-to-pdf"];
-const docOwn: Record<string, KitTool> = Object.fromEntries(DOC_PAIRS.map((x) => [x, PDF_EXTRA_TOOLS.find((y) => y.slug === x)!]));
-for (const x of DOC_PAIRS) PDF_EXTRA_TOOLS.splice(PDF_EXTRA_TOOLS.indexOf(docOwn[x]), 1);
 const DOC_IN: [string, string][] = [["pdf", "PDF"], ["docx", "Word (.docx)"]];
 const DOC_OUT: [string, string][] = [["pdf", "PDF"], ["docx", "Word (.docx)"], ["rtf", "Rich Text (.rtf)"], ["epub", "EPUB (e-book)"]];
 const optOf = (slug: string, key: string) => docOwn[slug].opts!.find((x) => x.key === key)!;
@@ -832,7 +853,9 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         text = typeof r === "object" && "parts" in r ? r.parts.map((p) => (typeof p === "object" && "text" in p ? p.text : "")).join("") : typeof r === "string" ? r : "";
         from = "text";
       } else {
-        const mammoth = await import("mammoth");
+        // The browser distribution avoids Node assert/util polyfills that
+        // probe generator support via Function(), blocked by our CSP.
+        const mammoth = (await import("mammoth/mammoth.browser.min.js")).default;
         text = (await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() })).value;
         from = "html";
       }

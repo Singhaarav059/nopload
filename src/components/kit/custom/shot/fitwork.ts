@@ -33,7 +33,8 @@ function siteSources(env: FitEnv): FaceSource[] {
   return out;
 }
 
-const agreed = new Map<string, Promise<boolean>>();
+const calibration = new WeakMap<Vision, Map<string, Promise<boolean>>>();
+const MAX_CALIBRATIONS = 32;
 let where: "worker" | "page" | null = null, differ: string[] = [];
 // Where the last line was matched, and the fonts the worker last drew differently (tests read them).
 export const fitWhere = () => ({ where, differ });
@@ -55,9 +56,16 @@ export async function fitAnywhere(vision: Vision | null, cover: Float32Array, w:
   const env = fitEnv(opts.faces), words = text.trim();
   if (vision?.canFit()) {
     const sources = [...servedSources(), ...siteSources(env)];
-    const key = `${env.cands.map((c) => c.family).join("|")}#${words}`;
-    let ok = agreed.get(key);
-    if (!ok) agreed.set(key, (ok = agrees(vision, env, sources, words)));
+    let matches = calibration.get(vision);
+    if (!matches) calibration.set(vision, matches = new Map());
+    const key = JSON.stringify([env.cands, env.E.legible, sources, words]);
+    const ok = matches.get(key) ?? agrees(vision, env, sources, words);
+    matches.delete(key);
+    matches.set(key, ok);
+    if (matches.size > MAX_CALIBRATIONS) {
+      const oldest = matches.keys().next();
+      if (!oldest.done) matches.delete(oldest.value);
+    }
     if (await ok) {
       try {
         const r = await vision.fit<Fit>({ op: "fit", sources, text, cover, w, h, opts, env });

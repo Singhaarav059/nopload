@@ -7,7 +7,7 @@ const spec = {
   prepare: (h) => h.waitPages(3),
   variants: {
     defaults: {
-      set: (h) => h.thumb(1).click({ force: true }),
+      set: (h) => h.thumb(1).click(),
       check: (r) => {
         must(r.type === "pdf" && r.pages === 2, `${r.type} ${r.pages}p, expected 2 pages`);
         must(/part 1/.test(r.text) && !/part 2/.test(r.text), "page 2 still there");

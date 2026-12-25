@@ -8,9 +8,10 @@
 //   CHROME_PATH=… node tests/barcodes.mjs
 import sharp from "sharp";
 import jsQR from "jsqr";
-import { qrSvg } from "../src/lib/kit/lib/qr.ts";
-import { barcodeSvg, upceToUpca, eanCheck } from "../src/lib/kit/lib/barcode.ts";
-import { dmSvg, dmCodewords, dmMatrix } from "../src/lib/kit/lib/datamatrix.ts";
+import { loadLib } from "./lib/load.mjs";
+const { qrSvg } = await loadLib("kit/lib/qr");
+const { barcodeSvg, upceToUpca, eanCheck } = await loadLib("kit/lib/barcode");
+const { dmSvg, dmCodewords, dmMatrix } = await loadLib("kit/lib/datamatrix");
 
 let failed = 0, skipped = 0;
 const test = async (name, fn) => {

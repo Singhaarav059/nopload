@@ -36,17 +36,24 @@ export const dateAs = (iso: unknown, f: unknown) => {
 // The money part of a paper: discounts (a percentage and/or an amount), tax
 // added to the prices or already in them, shipping, rounding to whole units,
 // and what's been paid so far.
+const minorUnits = (cur: unknown) => cur === "JPY" ? 1 : 100;
+function roundedMoney(n: number, cur: unknown) {
+  const scale = minorUnits(cur);
+  return Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON * Math.abs(n)) * scale) / scale;
+}
 export function totals(sub: number, o: Record<string, unknown>) {
-  const pct = (sub * num(o.disc)) / 100, flat = Math.max(0, num(o.discAmt));
-  const disc = Math.min(sub, pct + flat);
-  const rate = num(o.tax) / 100, after = sub - disc;
-  const taxable = o.incl ? after / (1 + rate) : after;
-  const tax = o.incl ? after - taxable : taxable * rate;
-  const ship = num(o.ship);
-  const exact = taxable + tax + ship;
+  const round = (n: number) => roundedMoney(n, o.cur);
+  sub = round(sub);
+  const pct = round(sub * num(o.disc) / 100), flat = round(Math.max(0, num(o.discAmt)));
+  const disc = Math.min(sub, round(pct + flat));
+  const rate = num(o.tax) / 100, after = round(sub - disc);
+  const taxable = o.incl ? round(after / (1 + rate)) : after;
+  const tax = round(o.incl ? after - taxable : taxable * rate);
+  const ship = round(num(o.ship));
+  const exact = round(taxable + tax + ship);
   const whole = o.round && String(o.cur) !== "JPY" ? Math.round(exact) : exact;
-  const paid = Math.max(0, num(o.paidAmt));
-  return { sub, pct, flat, disc, taxable, tax, ship, roundOff: whole - exact, total: whole, paid, due: whole - paid };
+  const paid = round(Math.max(0, num(o.paidAmt)));
+  return { sub, pct, flat, disc, taxable, tax, ship, roundOff: round(whole - exact), total: whole, paid, due: round(whole - paid) };
 }
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -167,7 +174,7 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   await header();
   let sub = 0;
   for (const it of items) {
-    const amount = it.q * it.p;
+    const amount = roundedMoney(it.q * it.p, o.cur);
     sub += amount;
     const desc = await wrap(it.d, descW, 10);
     if (y - desc.length * 13 < 140) { page = doc.addPage(A4); y = H - 64; await header(); }
@@ -187,7 +194,7 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
     if (o.incl && t.tax) rows.push(["Taxable value", moneyOf(t.taxable, o.cur)]);
     if (t.tax) {
       const inc = o.incl ? ", included" : "";
-      if (o.gst) { rows.push([`CGST (${rate / 2}%${inc})`, moneyOf(t.tax / 2, o.cur)]); rows.push([`SGST (${rate / 2}%${inc})`, moneyOf(t.tax / 2, o.cur)]); }
+      if (o.gst) { const half = roundedMoney(t.tax / 2, o.cur); rows.push([`CGST (${rate / 2}%${inc})`, moneyOf(half, o.cur)]); rows.push([`SGST (${rate / 2}%${inc})`, moneyOf(t.tax - half, o.cur)]); }
       else rows.push([`${o.taxName || "Tax"} (${rate}%${inc})`, moneyOf(t.tax, o.cur)]);
     }
     if (t.ship) rows.push(["Shipping", moneyOf(t.ship, o.cur)]);
@@ -264,7 +271,7 @@ const EINV_OPTS: Opt[] = [
 async function eInvoiceOut(k: Kind, o: Record<string, unknown>, r: { blob: Blob; total: number; due: number | null }): Promise<Out> {
   const { einvTotals, einvProblems, einvFatal, partyOf, ublInvoice, facturxXml, embedFacturX } = await import("./lib/einvoice");
   const cur = String(o.cur ?? "").trim().toUpperCase();
-  const items = parseItems(o), t = totals(items.reduce((s, it) => s + it.q * it.p, 0), o);
+  const items = parseItems(o), t = totals(items.reduce((s, it) => s + roundedMoney(it.q * it.p,o.cur), 0), o);
   const e = {
     num: String(o.num ?? "").trim(), date: String(o.date ?? ""), due: o.due ? String(o.due) : undefined, cur,
     buyerRef: String(o.bref ?? "").trim() || undefined, note: String(o.notes ?? "").trim() || undefined,
@@ -293,12 +300,24 @@ async function eInvoiceOut(k: Kind, o: Record<string, unknown>, r: { blob: Blob;
   }
   const tt = einvTotals(e);
   const pdfPays = r.due ?? r.total;
-  if (Math.abs(tt.payable - pdfPays) > 0.011) notes.push(km("The XML's amount to pay ({xml}) differs from the PDF's ({pdf}) by rounding of the lines.", { xml: moneyOf(tt.payable, cur), pdf: moneyOf(pdfPays, cur) }));
+  if (Math.abs(tt.payable - pdfPays) >= 0.005) notes.push(km("The XML's amount to pay ({xml}) differs from the PDF's ({pdf}) by rounding of the lines.", { xml: moneyOf(tt.payable, cur), pdf: moneyOf(pdfPays, cur) }));
   const missing = einvProblems(e);
   if (missing.length) notes.push(km("Before sending it to a buyer's system, add: {what}.", { what: missing.join("; ") }));
   return { files, note: [km("Total {total}", { total: moneyOf(tt.payable, cur) }), ...notes].join(" · ") };
 }
 
+export function invoiceTrace(o: Record<string,unknown>) {
+  const items=parseItems(o);
+  const format=(n:number)=>moneyOf(n,o.cur);
+  const amounts=items.map(it=>roundedMoney(it.q*it.p,o.cur));
+  const t=totals(amounts.reduce((n,v)=>n+v,0),o);
+  return [
+    ...items.map((it,i)=>(i+1)+". "+it.q+" × "+it.p+" → "+format(amounts[i])),
+    "Subtotal "+format(t.sub),"Discount −"+format(t.disc),"Taxable "+format(t.taxable),
+    "Tax "+format(t.tax)+(o.incl?" (included)":""),"Shipping "+format(t.ship),"Rounding "+format(t.roundOff),
+    "Total "+format(t.total),...(t.paid?["Paid "+format(t.paid),"Balance "+format(t.due)]:[])
+  ].join("\n");
+}
 const docTool = (slugName: string, name: string, desc: string, kind: string, featured = false): KitTool => {
   const k = KINDS[kind];
   // Headings over the settings, in the order they appear on the paper.

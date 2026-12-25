@@ -58,7 +58,7 @@ export type Out =
   | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean }
   | { html: string; name?: string } // shown in a sandboxed frame, scripts off
   | { css: string; preview: string; inner?: string } // a live preview element styled by `preview`
-  | { svg: string; name?: string }
+  | { svg: string; name?: string; payload?: string }
   | { swatches: string[] }
   | { image: Blob; name: string; note?: string }
   | { audio: Blob; name: string; note?: string }
@@ -69,7 +69,7 @@ export type Out =
   | { parts: Out[] };
 
 // An input file a batch tool couldn't do, and why (the rest of the batch goes on).
-export type Failure = { name: string; error: string };
+export type Failure = { name: string; error: string; original?:File };
 // Settings a waveform drives: a part (from + to, or from + len), fades, or Remove Silence's pauses.
 // A box drawn on the first picture (Crop Image, Pixelate's area). `when` shows it only while a setting is on; `noun` names it.
 export type BoxSpec = { x: string; y: string; w: string; h: string; ratio?: string; anchor?: string; when?: { key: string; is: unknown[] }; noun?: string };
@@ -329,7 +329,7 @@ export function batchify(tool: KitTool, zip = `${tool.slug}.zip`): KitTool {
         try { r = await one({ ...c, files: [f], progress: (p) => c.progress((i + p) / c.files.length) }); }
         catch (e) { r = { error: why(e, km("couldn't be done")) }; }
         const got = filesOf(r, f);
-        if ("error" in got) { failed.push({ name: f.name, error: got.error }); c.onFile?.(f, { state: "failed", error: got.error }); }
+        if ("error" in got) { failed.push({ name: f.name, error: got.error, original:f }); c.onFile?.(f, { state: "failed", error: got.error }); }
         else { out.push(...got.files); c.onFile?.(f, { state: "done", outputs: got.files.length }); }
         c.progress((i + 1) / c.files.length);
       }
@@ -342,7 +342,7 @@ export function batchify(tool: KitTool, zip = `${tool.slug}.zip`): KitTool {
   };
 }
 // The files in one run's result (an error, or text and stats, can't go in a batch).
-function filesOf(r: Out, from: File): { files: OutFile[] } | { error: string } {
+export function filesOf(r: Out, from: File): { files: OutFile[] } | { error: string } {
   if (typeof r === "string") return { error: km("This tool gives text, not files.") };
   if ("error" in r) return { error: r.error };
   if ("files" in r) return { files: r.files.map((f) => ({ ...f, original: f.original ?? from, detail: f.detail ?? r.note })) };

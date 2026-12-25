@@ -258,3 +258,18 @@ export function readSignatures(file: File, progress?: (done: number, total: numb
   }
   return p;
 }
+
+// File names from bookmark titles: characters file systems refuse become
+// spaces, and a name that's taken gets a number ("Notes (2).pdf"). No title
+// leaves the part to its page numbers.
+export function fileNames(titles: (string | undefined)[]) {
+  const taken = new Set<string>();
+  return titles.map((title) => {
+    const clean = (title ?? "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 120).trim();
+    if (!clean) return undefined;
+    let name = clean;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${clean} (${k})`;
+    taken.add(name.toLowerCase());
+    return `${name}.pdf`;
+  });
+}

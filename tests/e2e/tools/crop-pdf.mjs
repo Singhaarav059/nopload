@@ -9,7 +9,7 @@ const spec = {
   prepare: (h) => h.waitStage(),
   variants: {
     "defaults (auto-crop)": {
-      set: (h) => h.icon("crop", "main aside").click(),
+      set: async (h) => { await h.properties(); await h.icon("crop", "main aside").click(); },
       check: (r) => must(r.type === "pdf" && r.pages === 3 && r.crop.every((c) => !full(c)), `${r.type} crop boxes ${JSON.stringify(r.crop)}`),
     },
     "two files, one box": {
@@ -24,6 +24,7 @@ const spec = {
     // 20 mm typed on each side = 56.7 pt off each edge of the A4 page (box is x, y, width, height).
     "margins typed in mm": {
       set: async (h) => {
+        await h.properties();
         for (const k of ["top", "right", "bottom", "left"]) {
           const f = h.page.locator(`main [data-crop-margins] input[data-side="${k}"]`);
           await f.fill("20"); await f.press("Enter");

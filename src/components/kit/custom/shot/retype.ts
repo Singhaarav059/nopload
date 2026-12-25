@@ -184,23 +184,24 @@ export async function fitLine(cover: Float32Array, w: number, h: number, text: s
   firsts.sort((a, b) => a.e - b.e);
 
   // Refining: each parameter in turn, both ways, the step halved when neither helps.
-  const refine = async (p: P): Promise<P> => {
-    let best = p;
-    const steps = { size: Math.max(0.05, p.size * 0.02), ls: E.letterSpacing ? 0.25 : 0, ox: 0.5, oy: 0.5 };
-    // Size and spacing pull against each other (bigger letters, tighter spacing): they're also
-    // moved together, the spacing making up the width the size changed.
-    const n1 = Math.max(1, n - 1), perPx = (best.size > 0 ? obsW / best.size : 1) / n1;
+  const refine = async (seed: P): Promise<P> => {
+    let best = seed;
+    const steps = { size: Math.max(0.05, seed.size * 0.02), ls: 0.25, ox: 0.5, oy: 0.5 };
+    const perPx = obsW / Math.max(1, seed.size) / Math.max(1, n - 1);
+    const axes = E.letterSpacing ? ["size", "ls", "ox", "oy", "both"] as const : ["size", "ox", "oy"] as const;
+    const evaluated = new Map<string, P>();
     for (let round = 0; round < 60 && steps.ox > 0.03; round++) {
       await breathe();
       let moved = false;
-      for (const k of (E.letterSpacing ? ["size", "ls", "ox", "oy", "both"] : ["size", "ox", "oy"]) as ("size" | "ls" | "ox" | "oy" | "both")[]) {
+      for (const k of axes) {
         for (const dir of [1, -1]) {
-          const q = k === "both"
-            ? score({ ...best, size: best.size + dir * steps.size, ls: best.ls - dir * steps.size * perPx })
-            : score({ ...best, [k]: best[k] + dir * steps[k] });
-          // Never far from the size the letters' height gave: a font that can't match them (a
-          // script or slanted face) would otherwise shrink towards drawing nothing.
-          if (q.size < 0.7 * p.size || q.size > 1.4 * p.size) continue;
+          const candidate = k === "both"
+            ? { ...best, size: best.size + dir * steps.size, ls: best.ls - dir * steps.size * perPx }
+            : { ...best, [k]: best[k] + dir * steps[k] };
+          if (candidate.size < 0.7 * seed.size || candidate.size > 1.4 * seed.size) continue;
+          const key = `${candidate.size}/${candidate.ls}/${candidate.ox}/${candidate.oy}`;
+          const q = evaluated.get(key) ?? score(candidate);
+          evaluated.set(key, q);
           if (q.e < best.e - 1e-7) { best = q; moved = true; break; }
         }
       }
@@ -276,6 +277,37 @@ export async function fitLine(cover: Float32Array, w: number, h: number, text: s
   let gamma = 1, ge = cost(a);
   for (let k = 0.6; k <= 1.6001; k += 0.05) { const e = cost(a, k); if (e < ge) { ge = e; gamma = Math.round(k * 100) / 100; } }
   return { font: best.cand.font, family: best.cand.family, italic: !!best.cand.italic, size: best.size, weight: best.weight, ls: best.ls, ox: best.ox, oy: best.oy, gamma, legible: best.lg, dpr: best.k, score: 1 - ge };
+}
+
+// Tall isolated stems with a foot and a cap identify serif display capitals even
+// when hand-set letter spacing makes whole-line matching ambiguous.
+export function displaySerifs(cover: Float32Array, w: number, h: number, rise: number): boolean {
+  if (rise < 48) return false;
+  const cols = new Uint16Array(w);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (cover[y * w + x] > 0.5) cols[x]++;
+  let stems = 0;
+  for (let a = 0; a < w;) {
+    if (!cols[a]) { a++; continue; }
+    let b = a + 1;
+    while (b < w && cols[b]) b++;
+    if (b - a >= rise * 0.18 && b - a <= rise * 0.62) {
+      const rows = Array.from({ length: h }, (_, y) => {
+        let n = 0;
+        for (let x = a; x < b; x++) if (cover[y * w + x] > 0.5) n++;
+        return n;
+      });
+      const top = rows.findIndex((n) => n >= 3), bottom = h - 1 - [...rows].reverse().findIndex((n) => n >= 3);
+      const len = bottom - top + 1;
+      if (len >= rise * 0.7) {
+        const stem = Math.max(...rows.slice(top + Math.floor(len * 0.26), top + Math.floor(len * 0.74)));
+        const head = Math.max(...rows.slice(top, top + Math.ceil(len * 0.18)));
+        const foot = Math.max(...rows.slice(bottom - Math.ceil(len * 0.18), bottom + 1));
+        if (stem > 0 && Math.min(head, foot) >= stem * 1.4 && ++stems >= 2) return true;
+      }
+    }
+    a = b;
+  }
+  return false;
 }
 
 // A first guess at a line's look, at once: its letters' height gives the size (in the family the

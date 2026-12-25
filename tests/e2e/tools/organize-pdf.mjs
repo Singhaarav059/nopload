@@ -13,11 +13,14 @@ const spec = {
     "add a file, delete a page": {
       set: async (h) => {
         await h.pick(["report-v2.pdf"]);
+        // Mobile thumbnails are loaded when their cards enter the board viewport.
+        const cards=h.page.locator("[data-page-board] li");
+        await cards.nth(5).scrollIntoViewIfNeeded();
         await h.waitPages(6);
-        const first = h.page.locator("main ul li:has(img)").first();
+        const first = h.page.locator("[data-page-board] li:has(img)").first();
         await first.hover();
-        await first.locator("button:has(svg.lucide-trash-2)").click({ force: true });
-        await h.page.waitForFunction(() => document.querySelectorAll("main ul li img").length === 5, null, { timeout: 10000 });
+        await first.locator("button:has(svg.lucide-trash-2)").click();
+        await h.page.waitForFunction(() => document.querySelectorAll("[data-page-board] li img").length === 5, null, { timeout: 10000 });
       },
       check: (r) => must(r.type === "pdf" && r.pages === 5 && /2,500/.test(r.text), `${r.type} ${r.pages}p, expected 5 pages with the second file`),
     },

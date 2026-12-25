@@ -2993,6 +2993,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "完成",
   "pe2.replace": "取代",
   "pe2.editImage": "編輯圖片",
+  "pe2.editScanText": "編輯掃描文字",
   "pe2.imageCant": "此圖片無法在這裡編輯，請改用「取代」。",
   "pe2.rotate": "旋轉",
   "pe2.moveHint": "拖曳以移動，拖曳角點以調整大小。方向鍵可微調位置。",

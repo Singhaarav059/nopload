@@ -248,6 +248,7 @@ export default function ImageRedact({ tool }: { tool: KitTool }) {
       )}
       {boxes.some((b) => b.style === "pixelate" || b.style === "blur") && <p className="text-[14px] text-muted">{t("Pixelate and blur can sometimes be reversed on short text. For passwords, card or ID numbers, use a black or white box.")}</p>}
       {err && <Result out={{ error: err }} tool={tool} />}
+      {saved && <CoverCheck blob={saved.blob} boxes={live}/>}
       {saved && <Result out={{ image: saved.blob, name: saved.name, note: `${bytes(saved.blob.size)} · ${t("location and camera details removed")}` }} tool={tool} />}
       {batch && <Result out={{ files: batch.files, zip: "redacted.zip", note: batch.note }} tool={tool} />}
     </div>
@@ -265,7 +266,7 @@ function paint(g: CanvasRenderingContext2D, img: ImageBitmap, boxes: Box[]) {
     if (b.style === "black" || b.style === "white" || b.style === "color") { g.fillStyle = b.style === "black" ? "#000" : b.style === "white" ? "#fff" : b.color || "#000"; shape(); g.fill(); continue; }
     // Shrink the area and draw it back: hard edges for pixelate, smoothed (three passes) for blur.
     // Cells across the longer side: 14 (pixelate) or 10 (blur) at strength 5, fewer when stronger.
-    // Never more than 24, and never under 6 px, so a weak setting still can't be read back.
+    // Blur and pixelation can retain identifiable detail.
     const across = Math.min(24, Math.max(2, Math.round(((b.style === "pixelate" ? 14 : 10) * 5) / (b.strength ?? 5))));
     const cell = Math.max(6, Math.round(Math.max(w, h) / across));
     const sw = Math.max(1, Math.round(w / cell)), sh = Math.max(1, Math.round(h / cell));
@@ -291,4 +292,45 @@ function paint(g: CanvasRenderingContext2D, img: ImageBitmap, boxes: Box[]) {
     g.restore();
   }
   g.imageSmoothingEnabled = true;
+}
+
+function CoverCheck({blob,boxes}:{blob:Blob;boxes:Box[]}){
+ const [report,set]=useState<{file:Blob;message:string}>();
+ async function inspect(){
+   set({file:blob,message:"Reading saved image…"});
+   try{
+    const bitmap=await decode(blob);
+    try{
+      const c=document.createElement("canvas");
+      c.width=c.height=64;
+      const g=c.getContext("2d",{willReadFrequently:true})!;
+      const messages=boxes.map((b,i)=>{
+        const title="Area "+(i+1)+" · ";
+        if(b.style==="blur"||b.style==="pixelate")return title+"Details may remain. Use an opaque fill for sensitive text.";
+        g.fillStyle=b.style==="white"?"#fff":b.style==="black"?"#000":b.color||"#000";
+        g.fillRect(0,0,1,1);
+        const expected=g.getImageData(0,0,1,1).data;
+        const w=Math.max(1,Math.round(b.w)),h=Math.max(1,Math.round(b.h));
+        let checked=0,bad=0;
+        for(let y=1;y<h-1;y+=64)for(let x=1;x<w-1;x+=64){
+          g.clearRect(0,0,64,64);
+          g.drawImage(bitmap,Math.round(b.x)+x,Math.round(b.y)+y,64,64,0,0,64,64);
+          const data=g.getImageData(0,0,64,64).data;
+          for(let dy=0;dy<64&&y+dy<h-1;dy++)for(let dx=0;dx<64&&x+dx<w-1;dx++){
+            if(b.oval&&Math.hypot((x+dx+.5-w/2)/(w/2-1),(y+dy+.5-h/2)/(h/2-1))>=1)continue;
+            const k=(dy*64+dx)*4;
+            checked++;
+            if(data[k+3]!==255||data[k]!==expected[0]||data[k+1]!==expected[1]||data[k+2]!==expected[2])bad++;
+          }
+        }
+        return title+(!checked?"Too small to check.":bad?bad+" interior pixels differ. Overlaps or compression can cause this. Check a PNG export.":checked+" interior pixels match the opaque fill.");
+      });
+      set({file:blob,message:messages.join("\n")||"No covered regions."});
+    }finally{bitmap.close()}
+   }catch{set({file:blob,message:"Could not verify this image."})}
+ }
+ return <div className="text-sm">
+ <button type="button" className="btn btn-sm" onClick={inspect}>Check saved covers</button>
+ <p className="whitespace-pre-wrap" role="status">{report?.file===blob&&report.message}</p>
+ <p>Inspect the edges and surrounding text yourself. This checks the inside of each marked area.</p></div>
 }

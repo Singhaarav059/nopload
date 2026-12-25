@@ -177,14 +177,29 @@ export function fmtGeneral(n: number): string {
 }
 
 // ---------- the engine ----------
+// A RangeError so IFERROR and IFNA propagate the request to the evaluator.
+class PendingCell extends RangeError {
+  si: number;
+  c: number;
+  r: number;
+  constructor(si: number, c: number, r: number) {
+    super("Deferred formula");
+    this.si = si;
+    this.c = c;
+    this.r = r;
+  }
+  get key() { return `${this.si}!${this.c},${this.r}`; }
+}
+
 export class Engine {
   book: Book;
   memo = new Map<string, Val>();
   busy = new Set<string>();
   trees = new Map<string, Node | FErr>();
   depth = 0;
-  warming = false;
-  spilled = false;
+  // Unwind long reference chains in bounded chunks. The deferred root of
+  // each chunk stays active so a cycle spanning chunks still returns #CIRC!.
+  private deferred = new Set<string>();
   constructor(book: Book) { this.book = book; }
   reset() { this.memo.clear(); }
   sheetIndex(name?: string, from = 0) { if (name === undefined) return from; const i = this.book.sheets.findIndex((s) => s.name.toLowerCase() === name.toLowerCase()); return i; }
@@ -192,6 +207,45 @@ export class Engine {
     let t = this.trees.get(src);
     if (!t) { try { t = parse(src); } catch (e) { if (e instanceof RangeError) throw e; t = isErr(e) ? e : E.value; } this.trees.set(src, t); }
     return t;
+  }
+  // Walk the parsed formulas, including references on other sheets. Use
+  // explicit enter/exit frames to avoid recursive calls on long chains.
+  dependencies(si: number, c: number, r: number, limit = 12000) {
+    type Step = { si: number; c: number; r: number; depth: number; exit?: boolean };
+    const stack: Step[] = [{ si, c, r, depth: 0 }];
+    const active = new Set<string>(), done = new Set<string>();
+    const rows: (Step & { address: string; formula: string; cycle: boolean })[] = [];
+    let clipped = false;
+    while (stack.length && rows.length < limit) {
+      const step = stack.pop()!, sheet = this.book.sheets[step.si];
+      if (!sheet) continue;
+      const address = addr(step.c, step.r), key = step.si + "!" + address;
+      if (step.exit) { active.delete(key); done.add(key); continue; }
+      if (done.has(key)) continue;
+      const cell = sheet.cells[address], formula = cell?.v ?? "";
+      const cycle = active.has(key);
+      rows.push({ ...step, address, formula, cycle });
+      if (cycle) continue;
+      active.add(key); stack.push({ ...step, exit: true });
+      if (!formula.startsWith("=") || cell?.s?.fmt === "text") continue;
+      const tree = this.tree(formula.slice(1));
+      if (isErr(tree)) continue;
+      const nodes = [tree];
+      while (nodes.length) {
+        const n = nodes.pop()!;
+        if (n.t === "ref" || n.t === "rng") {
+          const target = this.sheetIndex(n.sh, step.si);
+          if (target < 0) continue;
+          const [x,y,x2,y2] = n.t === "ref" ? [n.c,n.r,n.c,n.r] : [n.c1,n.r1,n.c2,n.r2];
+          const push = (c:number,r:number) => stack.push({si:target,c,r,depth:step.depth+1});
+          if (stack.length > limit*2 || (x2-x+1)*(y2-y+1)>limit) {clipped=true;continue}
+          for (let row=y2;row>=y;row--) for(let col=x2;col>=x;col--) push(col,row);
+        } else if (n.t === "fn") nodes.push(...n.args);
+        else if (n.t === "op") nodes.push(n.a,n.b);
+        else if (n.t === "neg" || n.t === "pct") nodes.push(n.a);
+      }
+    }
+    return { rows, clipped: clipped || !!stack.length };
   }
   // The value of one cell.
   value(si: number, c: number, r: number): Val {
@@ -202,39 +256,45 @@ export class Engine {
     const cell = sh.cells[addr(c, r)];
     if (!cell || cell.v === "") return null;
     if (!cell.v.startsWith("=") || cell.v.length < 2 || cell.s?.fmt === "text") { const v = cell.s?.fmt === "text" ? cell.v : literal(cell.v).val; this.memo.set(key, v); return v; }
-    if (this.busy.has(key)) return E.circ;
+    if (this.busy.has(key) || this.deferred.has(key)) return E.circ;
+    if (this.depth >= 64) throw new PendingCell(si, c, r);
+    if (this.depth) return this.formula(si, c, r, key, cell.v);
+    // Resolve the next missing dependency first, then retry its caller
+    // using the memoized value. No sheet-order or single-sheet assumption.
+    const stack = [{ si, c, r, key }];
+    try {
+      while (stack.length) {
+        const next = stack[stack.length - 1];
+        const k = next.key;
+        this.deferred.delete(k);
+        try {
+          const source = this.book.sheets[next.si].cells[addr(next.c, next.r)].v;
+          const result = this.formula(next.si, next.c, next.r, k, source);
+          stack.pop();
+          if (!stack.length) return result;
+        } catch (e) {
+          if (!(e instanceof PendingCell)) throw e;
+          this.deferred.add(k);
+          stack.push(e);
+        }
+      }
+      return E.value;
+    } finally { this.deferred.clear(); }
+  }
+  private formula(si: number, c: number, r: number, key: string, src: string): Val {
     this.busy.add(key);
     this.depth++;
-    let v: Val = null;
-    let deep = false;
-    try { const t = this.tree(cell.v.slice(1)); v = isErr(t) ? t : this.scalar(this.ev(t, si, { c, r }), { c, r }); }
-    catch (e) { if (e instanceof RangeError) deep = true; else v = isErr(e) ? e : E.value; }
-    finally { this.depth--; this.busy.delete(key); }
-    // A chain longer than the stack (a running total 2,000 rows down) isn't an error in the
-    // sheet: nothing on the way is kept, and the outermost call works the sheet out from the
-    // top, one step at a time, then asks again.
-    if (deep) {
-      if (this.depth > 0) throw new RangeError("deep");
-      if (this.warming) { this.spilled = true; return E.value; }
-      this.warm(si);
-      return this.memo.get(key) ?? E.value;
-    }
+    let v: Val;
+    try {
+      const t = this.tree(src.slice(1));
+      v = isErr(t) ? t : this.scalar(this.ev(t, si, { c, r }), { c, r });
+    } catch (e) {
+      if (e instanceof PendingCell) throw e;
+      v = isErr(e) ? e : E.value;
+    } finally { this.depth--; this.busy.delete(key); }
     if (typeof v === "number" && !isFinite(v)) v = E.num;
     this.memo.set(key, v);
     return v;
-  }
-  // Every formula of a sheet, one at a time: each finds what it needs already worked out.
-  warm(si: number) {
-    const sh = this.book.sheets[si];
-    if (!sh) return;
-    this.warming = true;
-    try {
-      const at = Object.keys(sh.cells).filter((a) => sh.cells[a].v.startsWith("=")).map((a) => parseAddr(a)!).filter(Boolean).sort((p, q) => p.r - q.r || p.c - q.c);
-      // Top down; if that still runs too deep (a chain that points down the sheet), bottom up,
-      // then top down again. A pass stops at its first too-deep cell, each try being costly.
-      const pass = (list: { c: number; r: number }[]) => { this.spilled = false; for (const p of list) { this.value(si, p.c, p.r); if (this.spilled) return false; } return true; };
-      if (!pass(at)) { pass([...at].reverse()); pass(at); }
-    } finally { this.warming = false; }
   }
   grid(si: number, c1: number, r1: number, c2: number, r2: number): Grid {
     const sh = this.book.sheets[si];

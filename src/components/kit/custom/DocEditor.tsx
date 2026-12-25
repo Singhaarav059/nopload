@@ -1,4 +1,5 @@
 "use client";
+import {layoutInfo,type LayoutInfo} from "./ed/PageReview";
 
 // The Document Editor: write and format like Word, on this device. Opens Word (.docx),
 // HTML, Markdown and text; saves Word, PDF (laid out page by page from the Word file,
@@ -71,6 +72,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   // true: the draft is in this browser; false: it didn't fit (pictures fill the browser's storage).
   const [kept, setKept] = useState<boolean | null>(null);
   const [save, setSave] = useState("docx");
+  const [layout,setLayout]=useState<LayoutInfo>();
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const savedRange = useRef<Range | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -411,11 +413,13 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     try {
       const file = name.trim() || t("Document");
       if (save === "docx" || save === "pdf") {
+        const source=save==="pdf"?layoutInfo(p):undefined;
         const docx = await toDocx(p, paper, file, t("Page {n} of {total}"));
         if (save === "docx") setOut({ files: [{ name: `${file}.docx`, blob: docx, detail: t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() }) }] });
         else {
           const { officePdf } = await import("@/lib/office/topdf");
-          const pdf = await officePdf(new Uint8Array(await docx.arrayBuffer()), "docx", {}, file);
+          const pdf = await officePdf(new Uint8Array(await docx.arrayBuffer()), "docx", {}, file,{audit:source?.audit});
+          setLayout(source);
           setOut({ pdf: new Blob([pdf as BlobPart], { type: "application/pdf" }), name: `${file}.pdf` });
         }
       } else if (save === "html") {
@@ -608,7 +612,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
             <button type="button" className="btn h-8" onClick={() => { img.remove(); setImg(null); done(); }}>{t("Delete picture")}</button>
           </Pop>
         )}
-        <Saved out={out} err={err} busy={busy} tool={tool} onClose={() => { setOut(null); setErr(""); }} />
+        <Saved layout={layout} out={out} err={err} busy={busy} tool={tool} onClose={() => { setOut(null); setErr(""); }} />
       </div>
       <div className="ed-foot tabular" aria-live="polite">
         <span>{t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() })}</span>

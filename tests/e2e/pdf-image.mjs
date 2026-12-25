@@ -111,13 +111,133 @@ async function dragIn(page, [x0, y0], [x1, y1]) {
   await page.mouse.move(r.x + z[0], r.y + z[1], { steps: 8 }); await page.mouse.up();
 }
 
-await suite(async ({ browser, test }) => {
+await suite(async ({ browser, test, name }) => {
   const ctx = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
   page.on("dialog", (d) => void d.accept().catch(() => {}));
   const file = await fixture();
   const before = await PDFDocument.load(readFileSync(file));
+
+  const poster = process.env.PDF_TEST_POSTER;
+  if (poster) for (const touch of [false, true]) await test(`poster scan: one-time OCR, text-only selection and PDF export on ${touch ? "phone" : "desktop"}`, async () => {
+    const context = await browser.newContext({ acceptDownloads: true, hasTouch: touch, viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 } });
+    try {
+      const source = await PDFDocument.create();
+      const image = await source.embedPng(readFileSync(poster));
+      source.addPage([432, 616]).drawImage(image, { x: 0, y: 0, width: 432, height: 616 });
+      const editor = await context.newPage();
+      editor.setDefaultTimeout(20000);
+      await open(editor, "/en/edit-pdf");
+      await editor.locator("input[type=file]").first().setInputFiles({
+        name: "poster-scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await source.save()),
+      });
+      await editor.getByRole("button", { name: "Edit scanned text" }).click();
+      await editor.waitForFunction(() => window.__shot?.doc()?.w === 1728);
+      const tools = editor.getByRole("group", { name: "Scan editing" });
+      const typer = editor.locator(".shot-type[data-editing]");
+      const menu = tools.getByRole("combobox", { name: "Recognized text lines" });
+      await menu.locator("option").filter({ hasText: "Choose a text line" }).waitFor({ state: "attached", timeout: 120000 });
+      const snapshot = await editor.evaluate(() => JSON.stringify(window.__shot.reads()));
+      const tapAt = async (position) => {
+        const pane = await editor.locator(".shot-pane").boundingBox();
+        const [x, y] = await editor.evaluate(([x, y]) => window.__shot.stage.toScr(x, y), position);
+        if (touch) await editor.touchscreen.tap(x + pane.x, y + pane.y);
+        else await editor.mouse.click(x + pane.x, y + pane.y);
+      };
+      const editText = async (position, expected, replacement) => {
+        await tapAt(position);
+        await typer.waitFor({ state: "attached", timeout: 15000 });
+        ok(await typer.inputValue() === expected, `unexpected OCR result: "${await typer.inputValue()}"`);
+        await typer.fill(replacement);
+        await typer.press("Enter");
+      };
+      const scan = tools.getByRole("button", { name: "Edit text", exact: true });
+      await scan.click();
+      ok(await scan.getAttribute("aria-pressed") === "true", "text-only mode did not stay active");
+      await tapAt([705, 443]);
+      ok(!await editor.evaluate(() => window.__shot.sel()) && !await typer.count(), "crest artwork selected in text-only mode");
+      await tapAt([855, 247]);
+      await typer.waitFor({ state: "attached", timeout: 15000 });
+      ok(await typer.inputValue() === "DIVINE SAINIK SCHOOL", "crest text did not open separately");
+      await typer.press("Escape");
+      await editText([1050, 860], "CHEMISTRY", "PHYSICS");
+      await editText([855, 106], "DIVINE SAINIK SCHOOL", "SCIENCE CLUB");
+      const ribbon = menu.locator("option").filter({ hasText: /^असतो मा सद्गमय$/u }).first();
+      const ribbonId = await ribbon.getAttribute("value", { timeout: 5000 }).catch(async () => {
+        throw new Error(`Ribbon was absent from the page scan. Lines: ${(await menu.locator("option").allTextContents()).join(", ")}`);
+      });
+      await menu.selectOption(ribbonId);
+      await typer.waitFor({ state: "attached", timeout: 15000 });
+      ok(await typer.inputValue() === "असतो मा सद्गमय", "the scanned ribbon did not open from the line list");
+      await typer.fill("विद्या ददाति विनयम्");
+      await typer.press("Enter");
+      ok(await editor.evaluate(() => !window.__clickTimes && JSON.stringify(window.__shot.reads())) === snapshot, "selecting text started click OCR or changed the cached scan");
+      await tools.getByRole("button", { name: "Select text area" }).click();
+      await dragIn(editor, [272, 1825], [680, 1906]);
+      await tools.getByRole("button", { name: "Read text here" }).click();
+      await typer.waitFor({ state: "attached", timeout: 30000 });
+      ok(/Roll No/i.test(await typer.inputValue()), `region OCR read "${await typer.inputValue()}"`);
+      await typer.fill("Roll No. : 25");
+      await typer.press("Enter");
+      await tools.getByRole("button", { name: "Replace images" }).click();
+      await dragIn(editor, [478, 1118], [738, 1513]);
+      const replacement = await sharp({ create: { width: 450, height: 440, channels: 3, background: "#d82263" } }).png().toBuffer();
+      await tools.getByLabel("Replace selected area").setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: replacement });
+      await editor.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "image" && o.from === "file"));
+      const objects = await editor.evaluate(() => window.__shot.doc().objects);
+      ok(objects.some((o) => o.text === "PHYSICS"), "missing title edit");
+      ok(objects.some((o) => o.text === "SCIENCE CLUB" && o.arc?.R > 0), "missing banner curve");
+      ok(objects.some((o) => o.text === "विद्या ददाति विनयम्" && o.arc?.R < 0), "missing ribbon curve");
+      await editor.getByRole("button", { name: "Put back in the PDF" }).click();
+      await editor.locator(".shot").waitFor({ state: "detached", timeout: 60000 });
+      await settle(editor);
+      const result = await saveFile(editor);
+      const pdf = await PDFDocument.load(result);
+      ok(pdf.getPageCount() === 1 && pdf.getPage(0).getWidth() === 432 && pdf.getPage(0).getHeight() === 616, "PDF geometry changed");
+      const report = await qpdfReport(result, (file) => ["--check", file]);
+      ok(/No syntax or stream encoding errors/.test(report), report);
+      if (process.env.PDF_TEST_EXPORT_DIR) writeFileSync(join(process.env.PDF_TEST_EXPORT_DIR, `poster-${name}-${touch ? "phone" : "desktop"}.pdf`), result);
+    } finally {
+      await context.close();
+    }
+  });
+  if (process.env.PDF_ONLY_POSTER) { await ctx.close(); return; }
+
+  for (const touch of [false, true]) {
+    await test(`full-page scan image edit and export on ${touch ? "phone" : "desktop"}`, async () => {
+      const context = await browser.newContext({
+        acceptDownloads: true,
+        viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+        hasTouch: touch,
+      });
+      try {
+        const scan = await PDFDocument.create();
+        const png = await sharp({ create: { width: 480, height: 640, channels: 3, background: "#dddddd" } }).png().toBuffer();
+        const picture = await scan.embedPng(png);
+        scan.addPage([480, 640]).drawImage(picture, { x: 0, y: 0, width: 480, height: 640 });
+        const editor = await context.newPage();
+        await open(editor, "/en/edit-pdf");
+        await editor.locator("input[type=file]").first().setInputFiles({
+          name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scan.save()),
+        });
+        const edit = editor.locator('[data-studio="pdf"] .pe2-scan-actions').getByRole("button", { name: "Edit picture" });
+        if (touch) await edit.tap(); else await edit.click();
+        await editor.locator(".shot-canvas").waitFor();
+        await editor.keyboard.press("r");
+        await dragIn(editor, [100, 180], [350, 380]);
+        await editor.getByRole("button", { name: "Put back in the PDF" }).click();
+        await editor.locator(".shot").waitFor({ state: "detached" });
+        const result = await PDFDocument.load(await saveFile(editor));
+        ok(result.getPageCount() === 1, "scan page missing");
+        const resources = result.getPage(0).node.Resources().lookup(PDFName.of("XObject"));
+        const images = resources.values().map((ref) => result.context.lookup(ref));
+        ok(images.some((image) => image instanceof PDFRawStream && image.contents.length > 1000), "scan image did not change");
+      } finally {
+        await context.close();
+      }
+    });
+  }
 
   await test("a picture drawn once: edited and put back, the page's drawing untouched, the other page's copy kept", async () => {
     await openEditor(page, file);

@@ -44,7 +44,7 @@ const spec = {
       set: async (h) => {
         const box = h.page.locator("[data-egress]");
         if (!(await box.count())) {
-          must(!/server/i.test(await h.page.locator(".tp-badge").first().innerText()), "a server badge without its details");
+          must(!/server/i.test(await h.page.locator(".tk-badge").first().innerText()), "a server badge without its details");
           return;
         }
         await box.locator("summary").click();

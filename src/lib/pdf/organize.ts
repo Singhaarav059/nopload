@@ -6,7 +6,7 @@ import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } f
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { rangeLabel, readSignatures, smartSplit } from "./split-plan";
+import { fileNames, rangeLabel, readSignatures, smartSplit } from "./split-plan";
 import type { Family } from "./fonts";
 import type { FaceSample } from "./stamplayout";
 
@@ -771,23 +771,16 @@ export function countGroups(mode: string, total: number, o: { parts?: number; co
   return null;
 }
 
-export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
+async function prepareSplit(file: File, opts: SplitOptions, progress?: Progress) {
   const { doc: src, note } = await loadNoting(file);
   const total = src.getPageCount();
   const stem = baseName(file.name);
-  const named = (pages: number[], blob: Blob, name = `${stem}-${rangeLabel(pages)}.pdf`): Output => ({ name, blob });
-
+  const partName = (pages: number[]) => `${stem}-${rangeLabel(pages)}.pdf`;
   if (opts.splitMode === "size") {
     const unit = opts.maxSize === undefined ? 1024 * 1024 : opts.sizeUnit === "KB" ? 1024 : 1024 * 1024;
     const limit = Math.max(1024, (opts.maxSize ?? opts.maxMb ?? 5) * unit);
     const parts = await sizeParts(src, limit, progress);
-    const outputs: Output[] = [];
-    for (const part of parts) {
-      let blob = await sweep(part.blob);
-      if (blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
-      outputs.push(named(part.pages, blob));
-    }
-    return note(outputs);
+    return { src, note, limit, parts: parts.map(part => ({ ...part, name: partName(part.pages) })) };
   }
 
   let groups: number[][];
@@ -852,12 +845,27 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
   }
 
   if (opts.splitMode === "ranges" && opts.mergeRanges) {
-    return note([{ name: `${stem}-pages.pdf`, blob: await sweep(await save(await subset(src, groups.flat()))) }]);
+    groups = [groups.flat()];
+    names = [stem + "-pages.pdf"];
   }
+  return { src, note, limit: 0, parts: groups.map((pages, i) => ({ pages, name: names[i] ?? partName(pages), blob: undefined })) };
+}
+
+// Both paths use the same boundaries and filenames. Size-based splitting needs
+// trial serialization, but the preview drops the blobs and skips final compression.
+export async function previewSplit(file: File, opts: SplitOptions) {
+  const { parts } = await prepareSplit(file, opts);
+  return parts.map(({ pages, name }) => ({ pages, name }));
+}
+
+export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
+  const { src, note, limit, parts } = await prepareSplit(file, opts, progress);
   const outputs: Output[] = [];
-  for (let g = 0; g < groups.length; g++) {
-    outputs.push(named(groups[g], await sweep(await save(await subset(src, groups[g]))), names[g]));
-    progress?.(g + 1, groups.length);
+  for (const part of parts) {
+    let blob = await sweep(part.blob ?? await save(await subset(src, part.pages)));
+    if (limit && blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
+    outputs.push({ name: part.name, blob });
+    if (!limit) progress?.(outputs.length, parts.length);
   }
   return note(outputs);
 }
@@ -977,21 +985,6 @@ function bookmarkStarts(doc: PDFDocument, level: number) {
   };
   walk(doc.catalog.lookupMaybe(N("Outlines"), PDFDict)?.get(N("First")), 1);
   return [...found.values()].sort((a, b) => a.page - b.page);
-}
-
-// File names from bookmark titles: characters file systems refuse become
-// spaces, and a name that's taken gets a number ("Notes (2).pdf"). No title
-// leaves the part to its page numbers.
-function fileNames(titles: (string | undefined)[]) {
-  const taken = new Set<string>();
-  return titles.map((title) => {
-    const clean = (title ?? "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 120).trim();
-    if (!clean) return undefined;
-    let name = clean;
-    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${clean} (${k})`;
-    taken.add(name.toLowerCase());
-    return `${name}.pdf`;
-  });
 }
 
 // One entry per output page. `file` indexes the input list; `blank` inserts an empty page.

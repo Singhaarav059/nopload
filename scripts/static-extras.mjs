@@ -35,6 +35,19 @@ import { fileURLToPath } from "node:url";
 
 const out = resolve(process.argv[2] ?? "out");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+// A restored cache can include multiple generations of the bundled codecs.
+// Only prune generated, hash-named directories in the exported copy when
+// this build's own complete vendor directory is present.
+const versionFile = join(root, "src/lib/vendor.ts");
+const active = existsSync(versionFile) && readFileSync(versionFile, "utf8").match(/VENDOR_VERSION = "([a-f0-9]{12})"/)?.[1];
+const assets = join(out, "vendor");
+if (active && existsSync(join(assets, active, "pdf.worker.min.mjs")) && out === join(root, "out")) {
+  for (const entry of readdirSync(assets, { withFileTypes: true })) {
+    if (entry.isDirectory() && /^[a-f0-9]{12}$/.test(entry.name) && entry.name !== active) {
+      rmSync(join(assets, entry.name), { recursive: true });
+    }
+  }
+}
 const security = JSON.parse(readFileSync(join(root, "security-headers.json"), "utf8"));
 // Pages that may also connect to other sites (the HTTP client), and to what.
 const exceptions = JSON.parse(readFileSync(join(root, "security-exceptions.json"), "utf8"));

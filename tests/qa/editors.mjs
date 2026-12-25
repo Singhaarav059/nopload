@@ -72,8 +72,8 @@ for (const engine of engines()) {
 
   // Stripes under a blur: resizing the picture must keep the blur over all of them
   // (it was scaled twice, so half the size left a blur a quarter as big).
-  await t("image editor: a blur still hides all it covered after a resize", async (page) => {
-    await page.goto(`${base}/en/image-editor`, { waitUntil: "networkidle" });
+  for (const slug of ["image-editor", "screenshot-editor"]) await t(`${slug.replace("-", " ")}: a blur still hides all it covered after a resize`, async (page) => {
+    await page.goto(`${base}/en/${slug}`, { waitUntil: "networkidle" });
     // 800 × 400, white, with black stripes 3 px apart over 200..600 × 100..300.
     const stripes = await page.evaluate(async () => {
       const c = new OffscreenCanvas(800, 400), g = c.getContext("2d");
@@ -117,6 +117,7 @@ for (const engine of engines()) {
   await t("document editor: a new name and landscape are kept, with no typing after", async (page) => {
     await docPage(page);
     await page.getByRole("textbox", { name: "Document name" }).fill("Quarterly plan");
+    if (!await page.getByRole("button", { name: /^Page setup/ }).isVisible()) await page.locator(".ed-more").click();
     await page.getByRole("button", { name: /^Page setup/ }).click();
     await page.getByLabel("Orientation").selectOption("l");
     await page.waitForTimeout(1200);
@@ -124,6 +125,7 @@ for (const engine of engines()) {
     await page.getByRole("textbox", { name: "Document text" }).waitFor();
     await page.waitForTimeout(800);
     const name = await page.getByRole("textbox", { name: "Document name" }).inputValue();
+    if (!await page.getByRole("button", { name: /^Page setup/ }).isVisible()) await page.locator(".ed-more").click();
     await page.getByRole("button", { name: /^Page setup/ }).click();
     const land = await page.getByLabel("Orientation").inputValue();
     must(name === "Quarterly plan" && land === "l", `after a reload: "${name}", ${land === "l" ? "landscape" : "portrait"}`);

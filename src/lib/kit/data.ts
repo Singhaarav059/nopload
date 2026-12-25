@@ -639,7 +639,7 @@ const convData: KitTool = c({
       let v: unknown; try { v = JSON.parse(text); } catch (e) { return { error: jsonProblem(e, text) ?? String(e) }; }
       if (to === "toml") return { text: toToml(v), lang: "toml", name: "data.toml" };
       const list = listIn(v);
-      return { text: `${(Array.isArray(list) ? list : [list]).map((x) => JSON.stringify(x)).join("\n")}\n`, lang: "json", name: "data.jsonl" };
+      return { text: `${(Array.isArray(list) ? list : [list]).map((x) => JSON.stringify(x)).join("\n")}\n`, lang: "jsonl", name: "data.jsonl" };
     }
     const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
     if (to === "md" || to === "html") {

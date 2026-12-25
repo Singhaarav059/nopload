@@ -31,6 +31,12 @@ async function save(page, fmt) {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const dl = page.locator("section[aria-live]").last().getByRole("button", { name: /download/i }).first();
   await dl.waitFor({ timeout: 90000 });
+  if (fmt === "pdf") {
+    const section = page.locator("section[aria-live]").last();
+    await section.getByText("Check page breaks and fonts").click();
+    await section.getByRole("status").filter({hasText:/PDF pages/}).waitFor();
+    await section.getByRole("button",{name:/^Page 1 ·/}).click();
+  }
   const [d] = await Promise.all([page.waitForEvent("download"), dl.click()]);
   const chunks = [];
   for await (const c of await d.createReadStream()) chunks.push(c);

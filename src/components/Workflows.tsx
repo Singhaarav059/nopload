@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
 import { PageMark } from "./PageMark";
+import {WorkflowRoutes} from "./WorkflowRoutes";
 import { HueStack } from "./HueStack";
 import { Options } from "./workspace/Options";
 import { Dropzone, useFileIntake } from "./workspace/Dropzone";
@@ -15,6 +16,7 @@ import { defaultOptions, TOOLS, toolById, type ToolId } from "@/lib/tools";
 import type { Output } from "@/lib/pdf/common";
 import { sizeFromMb } from "@/lib/pdf/split-plan";
 import { markUnrestricted, PERMISSIONS, protectProblem } from "@/lib/pdf/password";
+import { portableSettings } from "@/lib/settings";
 import { cleanSteps, isRecipe, readRecipe, recipeHash, type Step } from "@/lib/recipe";
 import { canPickFolders, listPdfs, pickFolder, writeUnique } from "@/lib/folder";
 import { BRAND } from "@/lib/brand";
@@ -90,10 +92,18 @@ export function Workflows() {
   // After the first render, which matches the prerendered page.
   useEffect(() => void Promise.resolve().then(fromLink), []);
 
+  // Only share switches, numbers and fixed choices. A typed watermark,
+  // file path, secret or recipient name should stay on the device.
+  const [shareText,includeText]=useState(false);
+  const publicSteps = (list: Step[]) => shareText?cleanSteps(list):cleanSteps(list).map(s=>({
+    tool:s.tool,
+    options:portableSettings(toolById(s.tool).options.filter(x=>x.type!=="multi" && (x.type!=="select" || !x.custom)),s.options)
+  }));
+  const [stepLog,setStepLog]=useState<string[]>([]);
   const copyLink = async () => {
     setError(null);
     if (!steps.length) return say(t("wf.needSteps"));
-    const hash = recipeHash({ name: name.trim(), steps });
+    const hash = recipeHash({ name: name.trim(), steps:publicSteps(steps) });
     // Too long to open again as a link: the workflow stays as it is, and a file is the way to share it.
     if (!hash) return setError({ text: t("wf.linkTooLong") });
     const link = `${location.origin}${location.pathname}${hash}`;
@@ -123,7 +133,7 @@ export function Workflows() {
   };
 
   const exportAll = () => {
-    const data = { app: BRAND.name, version: 1, workflows: saved.map(({ name, steps }) => ({ name, steps })) };
+    const data = { app: BRAND.name, version: 1, workflows: saved.map(({ name, steps }) => ({ name, steps:publicSteps(steps) })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
@@ -178,6 +188,7 @@ export function Workflows() {
         say: t, locale,
       }, signal);
       // The next step takes the PDFs; a report beside them (Make PDF accessible's) stops here.
+      if(onStep) setStepLog(prev=>[...prev, t(`tool.${s.tool}.name`)+" · "+out.length+" files · "+out.reduce((n,item)=>n+item.blob.size,0).toLocaleString()+" bytes"]);
       const pdfs = out.filter((o) => /\.pdf$/i.test(o.name));
       current = (pdfs.length ? pdfs : out).map((o) => new File([o.blob], o.name, { type: "application/pdf" }));
     }
@@ -185,6 +196,7 @@ export function Workflows() {
   };
 
   const runAll = async () => {
+    setStepLog([]);
     setError(null);
     setNotice(null);
     const bad = stepsProblem();
@@ -251,7 +263,8 @@ export function Workflows() {
   if (outputs) {
     return (
       <div className="px-4 pt-12">
-        <Results tool={toolById(steps[steps.length - 1].tool)} outputs={outputs} onReset={() => { setOutputs(null); setFiles([]); }} />
+        {stepLog.length>0 && <details className="my-3 text-[14px]"><summary>Step results</summary><ol className="list-decimal ps-5">{stepLog.map((item,i)=><li key={i}>{item}</li>)}</ol></details>}
+        <Results originals={files} tool={toolById(steps[steps.length - 1].tool)} outputs={outputs} onReset={() => { setOutputs(null); setFiles([]); }} />
       </div>
     );
   }
@@ -369,6 +382,12 @@ export function Workflows() {
             <button className="btn btn-quiet" onClick={save}><Save size={17} /> {t("wf.save")}</button>
             <button className="btn btn-quiet" onClick={copyLink}><Link2 size={17} /> {t("wf.copyLink")}</button>
           </div>
+          <details className="mt-3 text-[13px] text-muted">
+            <summary className="cursor-pointer">Preview shared settings</summary>
+            <p>Links and exported workflows include names and settings. Files and password fields are omitted. Re-enter omitted text before running a shared workflow.</p>
+            <label><input type="checkbox" checked={shareText} onChange={e=>includeText(e.target.checked)}/> Include typed settings in the link and all exported workflows. Check for private details first.</label>
+            <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words">{JSON.stringify({v:1,name:name.trim().slice(0,80),steps:publicSteps(steps)},null,2)}</pre>
+          </details>
           {notice && <p role="status" className="mt-3 text-[14px] text-ink-2">{notice}</p>}
           {status && (
             <div className="mt-3 flex items-center gap-3">
@@ -379,6 +398,7 @@ export function Workflows() {
         </section>
 
       </div>
+      <WorkflowRoutes/>
       </div>
     </div>
   );

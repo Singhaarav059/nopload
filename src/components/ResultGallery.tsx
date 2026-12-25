@@ -18,6 +18,8 @@ import { DEFAULT_NAMING, makeName, unique, type Naming } from "@/lib/naming";
 
 // original: the file it was made from (for before/after and {name}); folder: groups it in the ZIP; detail: a note such as "38% smaller";
 // page and time: where in a PDF or a video it comes from, for the {page} and {time} name tokens; from: the input file's name.
+import { ImageCheck, Playback } from "./kit/Inspect";
+
 export type GalleryItem = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string; page?: number; time?: number; from?: string };
 type Item = GalleryItem & { id: number };
 
@@ -59,7 +61,7 @@ async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
   const sized = /\{[wh]\}/.test(nm.template);
   const dims = await Promise.all(items.map(async (it) => {
     if (!sized || kindOf(it) !== "image") return null;
-    try { const b = await createImageBitmap(it.blob); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
+    try { const b = await createImageBitmap(await displayBlob(it.blob, it.name)); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
   }));
   return unique(items.map((it, i) => {
     const from = it.original instanceof File ? it.original.name : it.from ?? it.name;
@@ -67,40 +69,58 @@ async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
   }));
 }
 
-// An object URL for a blob, made only once the element is near the viewport.
-function useLazyUrl(blob: Blob, ref: React.RefObject<Element | null>) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let made: string | null = null;
-    const io = new IntersectionObserver((es) => {
-      if (!es.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      made = URL.createObjectURL(blob);
-      setUrl(made);
-    }, { rootMargin: "600px" });
-    io.observe(el);
-    return () => { io.disconnect(); if (made) URL.revokeObjectURL(made); };
-  }, [blob, ref]);
-  return url;
+// Keep downloads in the requested format. Only the preview and clipboard
+// need a browser-readable bitmap for formats an HTML image cannot display.
+const previews = new WeakMap<Blob, Promise<Blob>>();
+async function displayBlob(blob: Blob, name: string): Promise<Blob> {
+  if (!/\.(icns|tga|pcx|qoi|ppm|pgm|pbm|pam|xbm|cur|tiff?|jxl|heic|heif)$/i.test(name)) return blob;
+  let preview = previews.get(blob);
+  if (!preview) {
+    preview = import("@/lib/kit/lib/img").then(async ({ decode, canvas, ctx }) => {
+      const bitmap = await decode(new File([blob], name, { type: blob.type }));
+      try {
+        const c = canvas(bitmap.width, bitmap.height);
+        ctx(c).drawImage(bitmap, 0, 0);
+        return await c.convertToBlob({ type: "image/png" });
+      } finally { bitmap.close(); }
+    });
+    previews.set(blob, preview);
+  }
+  return preview;
 }
 
-function useUrl(blob: Blob | null | undefined) {
-  const [url, setUrl] = useState<string | null>(null);
+function useUrl(blob: Blob | null | undefined, name: string, ref?: React.RefObject<Element | null>) {
+  const [view, setView] = useState<{ source: Blob; url: string } | null>(null);
   useEffect(() => {
     if (!blob) return;
-    const u = URL.createObjectURL(blob);
-    queueMicrotask(() => setUrl(u));
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  return blob ? url : null;
+    let disposed = false, url = "";
+    const show = () => {
+      void displayBlob(blob, name).then((image) => {
+        if (disposed) return;
+        url = URL.createObjectURL(image);
+        setView({ source: blob, url });
+      }).catch(() => previews.delete(blob));
+    };
+    const observer = ref?.current ? new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer?.disconnect();
+      show();
+    }, { rootMargin: "600px" }) : null;
+    if (observer && ref?.current) observer.observe(ref.current);
+    else show();
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [blob, name, ref]);
+  return view && view.source === blob ? view.url : null;
 }
 
 function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const kind = kindOf(item);
-  const url = useLazyUrl(item.blob, ref);
+  const url = useUrl(item.blob, item.name, ref);
   const icon = kind === "video" ? <Film size={big ? 28 : 22} /> : kind === "audio" ? <Music size={big ? 28 : 22} /> : <FileText size={big ? 28 : 22} />;
   return (
     <div ref={ref} className={`checker grid h-full w-full place-items-center overflow-hidden ${big ? "" : "rounded-lg"}`}>
@@ -205,11 +225,12 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   }
   async function copyImage(it: GalleryItem) {
     try {
-      let png = it.blob;
-      if (it.blob.type !== "image/png") {
-        const bmp = await createImageBitmap(it.blob);
+      let png = await displayBlob(it.blob, it.name);
+      if (png.type !== "image/png") {
+        const bmp = await createImageBitmap(png);
         const c = new OffscreenCanvas(bmp.width, bmp.height);
         c.getContext("2d")!.drawImage(bmp, 0, 0);
+        bmp.close();
         png = await c.convertToBlob({ type: "image/png" });
       }
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
@@ -294,7 +315,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         </p>
       )}
 
-      <div data-gallery-bar className="sticky bottom-2 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
+      <div data-gallery-bar className="sm:sticky has-[details[open]]:static bottom-2 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-primary btn-sm" data-gallery-zip onClick={zip} disabled={!chosen.length || tooBig || zipping !== null}>
             <FileArchive size={14} /> {zipping !== null ? t("gal.zipping", { pct: Math.round(zipping * 100) }) : t("gal.zipSelected", { n: chosen.length })}
@@ -353,8 +374,8 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
 function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, t }: { items: Item[]; index: number; onIndex: (k: number) => void; onClose: () => void; selected: boolean; onSelect: () => void; locale: string; t: T }) {
   const it = items[index];
   const kind = kindOf(it);
-  const url = useUrl(it.blob);
-  const before = useUrl(it.original);
+  const url = useUrl(it.blob, it.name);
+  const before = useUrl(it.original, it.original instanceof File ? it.original.name : "");
   const [zoom, setZoom] = useState(0); // 0 = fit
   const pdfFit = useFitWidth(900);
   const [dim, setDim] = useState<[number, number] | null>(null);
@@ -443,6 +464,8 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-2 text-[13px]">
         <span className="tabular text-white/70">{dim ? `${dim[0]} × ${dim[1]} px · ` : ""}{size(it.blob.size, locale)}{before && it.original ? ` (${t("gal.before").toLowerCase()} ${size(it.original.size, locale)})` : ""}</span>
+        {(kind==="audio"||kind==="video")&&<Playback key={it.id} blob={it.blob}/>}
+        {kind === "image" && <ImageCheck key={it.id} blob={it.blob} before={it.original}/>}
         {kind === "image" && before && it.original && (
           <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-sky-500/20 text-sky-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
             {it.blob.size <= it.original.size ? t("gal.smaller", { pct: Math.floor((1 - it.blob.size / it.original.size) * 100) }) : t("gal.larger", { pct: Math.ceil((it.blob.size / it.original.size - 1) * 100) })}

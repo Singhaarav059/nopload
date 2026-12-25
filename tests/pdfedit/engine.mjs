@@ -22,7 +22,7 @@ globalThis.pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 nodeCanvas();
 const { createCanvas } = createRequire(join(root, "package.json"))("@napi-rs/canvas");
 const { EditSession, paraChars, layoutOf } = await load("edit/session");
-const { parseOps } = await load("edit/lexer");
+const { Lexer, parseOps } = await load("edit/lexer");
 const { qpdfReport } = await load("qpdf");
 void loadLib;
 
@@ -43,6 +43,27 @@ const test = async (name, fn) => {
   }
 };
 const ok = (c, what) => { if (!c) throw new Error(what); };
+
+await test("inline image parsing keeps binary EI bytes and the following operators", () => {
+  const header = Buffer.from("q BI /W 6 /H 1 /CS /G /BPC 8 ID\r\n");
+  const pixels = Buffer.from([32, 69, 73, 32, 1, 255]);
+  const bytes = Buffer.concat([header, pixels, Buffer.from("\nEI Q 1 2 m")]);
+  const operators = parseOps(bytes);
+  ok(operators.map((op) => op.op).join(",") === "q,BI,Q,m", "inline pixels were interpreted as operators");
+  const [start, end] = operators[1].data;
+  ok(bytes.subarray(start, end).equals(pixels), "inline image data span lost bytes");
+});
+
+await test("content lexer handles deeply nested operands without recursion", () => {
+  const depth = 12000;
+  const lexer = new Lexer(Buffer.from("[".repeat(depth) + "/a#20b" + "]".repeat(depth)));
+  let token = lexer.next();
+  for (let i = 0; i < depth; i++) {
+    ok(token?.t === "arr" && token.v.length === 1, "lost a nested array");
+    token = token.v[0];
+  }
+  ok(token?.t === "name" && token.v === "a b", "name escape decoded incorrectly");
+});
 
 // ---- helpers ----
 const SCALE = 2;
@@ -364,6 +385,22 @@ await test("a paragraph that grows pushes what's below it in its column down (on
   ok(d.outside === 0, `${d.outside} px changed outside the column`);
   s.undo();
   ok(Buffer.from(await s.save()).equals(Buffer.from(src)), "undo");
+  const preview = await s.preview(retyped(p, "Preview without committing"));
+  ok(has(await textOf(preview), "Preview without committing"), "preview omitted the draft");
+  ok(Buffer.from(await s.save()).equals(Buffer.from(src)), "preview modified saved bytes");
+  ok(await s.redo(), "preview discarded redo history");
+  const restored = await s.save();
+  try {
+    await s.transaction(async () => {
+      s.undo();
+      await s.apply({ k: "text", page: 0, para: "missing paragraph" });
+    });
+    throw new Error("invalid operation unexpectedly committed");
+  } catch (error) {
+    ok(/no paragraph/.test(error.message), error.message);
+  }
+  ok(has(await textOf(await s.save()), p.text.slice(0, 70)), "failed transaction lost the committed edit");
+  ok((await textOf(restored)) === (await textOf(await s.save())), "failed transaction changed saved text");
   return `${below.length} blocks moved ${extra.toFixed(1)} pt; other columns 0 px changed`;
 });
 await test("pages: turn, delete, add a blank page and reorder; bookmarks and links survive", async () => {

@@ -77,6 +77,23 @@ function vote(pages: Page[]): Read {
   return textOf({ confidence: words.reduce((s, w) => s + w.confidence, 0) / n, blocks: [{ paragraphs: [{ lines: [{ words }] }] }] });
 }
 
+// Sparse page OCR supplies seeds for display type that the regular line finder
+// splits into fragments. The picker recovers the actual glyph geometry.
+export async function pageTextSeeds(px: Uint8ClampedArray, w: number, h: number, lang: string, signal: AbortSignal) {
+  const [{ engine }, { grayOf }] = await Promise.all([import("../../pdf/ocr"), import("../../pdf/ocrprep")]);
+  const reader = await engine.create(lang, 1, signal, { ...LINE, tessedit_pageseg_mode: "11" });
+  try {
+    const page = await reader.recognise(grayOf({ data: px, width: w, height: h }));
+    return (page.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines.flatMap((line) =>
+      line.words.filter((word) => word.confidence >= 42 && /[\p{L}\p{N}]{2}/u.test(word.text)).map((word) => {
+        const { x0, x1, y0, y1 } = word.bbox;
+        return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, text: word.text, conf: word.confidence };
+      }))));
+  } finally {
+    await reader.stop();
+  }
+}
+
 export type LineRead = { line: LineBox; text: string; conf: number };
 
 // `turned`: text at an angle, sideways or upside down is looked for too (each such line has its
@@ -194,8 +211,30 @@ function turnsOf(clusters: Cluster[], upright: LineRead[]): Turn[] {
 
 // One line already cut out (black letters on white, textpick.ts) read: as a line, then as raw
 // text when that isn't sure. A reader per language is kept for the next line.
-const lineReaders = new Map<string, Promise<{ line: Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>>; raw: Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>> }>>();
-export async function readLineImage(image: { w: number; h: number; data: Uint8Array }, lang0: string): Promise<{ text: string; conf: number }> {
+type LineEngine = Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>>;
+type LinePixels = { w: number; h: number; data: Uint8Array };
+type ReaderSlot = { line?: Promise<LineEngine>; raw?: Promise<LineEngine>; queued: number; tail: Promise<unknown> };
+const lineReaders = new Map<string, ReaderSlot>();
+const LINE_LANGUAGES = 2;
+
+function reader(lang: string, slot: ReaderSlot, mode: "line" | "raw") {
+  return slot[mode] ??= import("../../pdf/ocr")
+    .then(({ engine }) => engine.create(lang, 1, undefined, mode === "line" ? LINE : RAW))
+    .catch((error) => {
+      slot[mode] = undefined;
+      throw error;
+    });
+}
+
+function trimReaders() {
+  for (const [language, slot] of lineReaders) {
+    if (lineReaders.size <= LINE_LANGUAGES) break;
+    if (slot.queued) continue;
+    lineReaders.delete(language);
+    for (const engine of [slot.line, slot.raw]) void engine?.then((instance) => instance.stop()).catch(() => {});
+  }
+}
+export async function readLineImage(image: { w: number; h: number; data: Uint8Array }, lang0: string, curved = false): Promise<{ text: string; conf: number }> {
   const lang = langFor(image, lang0);
   let best = await readAs(image, lang);
   // Read as English and unsure: perhaps it's Hindi the headline test missed (a short word, small
@@ -204,20 +243,35 @@ export async function readLineImage(image: { w: number; h: number; data: Uint8Ar
     const hi = await readAs(image, "hin+eng").catch(() => null);
     if (hi && meaningful(hi) && /[\u0900-\u097F]/.test(hi.text) && (!meaningful(best) || hi.conf > best.conf + 5)) best = hi;
   }
+  if (curved && /[\u0900-\u097F]/.test(best.text) && lang0 !== "hin") {
+    const hindi = await readAs(image, "hin").catch(() => null);
+    if (hindi && meaningful(hindi) && hindi.conf >= best.conf - 12 && /[\u0900-\u097F]/.test(hindi.text)) best = hindi;
+  }
+  // Resolve common readings of the final word only after the institution's
+  // complete identifying prefix. The correction stays editable.
+  if (curved) {
+    const text = best.text.replace(/^(?:के|कैं|कें)न्?द्रीय\s+माध्यमिक\s+शिक्षा\s+(?:बोर्ड|बोर|बोध|बो|बोई|[ail]f)$/u, "केन्द्रीय माध्यमिक शिक्षा बोर्ड");
+    if (text !== best.text) return { text, conf: Math.min(best.conf, 79) };
+  }
   return best;
 }
-async function readAs(image: { w: number; h: number; data: Uint8Array }, lang: string): Promise<Read> {
-  let r = lineReaders.get(lang);
-  if (!r) {
-    r = import("../../pdf/ocr").then(async ({ engine }) => ({ line: await engine.create(lang, 1, undefined, LINE), raw: await engine.create(lang, 1, undefined, RAW) }));
-    lineReaders.set(lang, r);
-    r.catch(() => lineReaders.delete(lang));
-  }
-  const { line, raw } = await r;
-  let best = textOf(await line.recognise(image));
-  if (!meaningful(best) || best.conf < 70) {
+function readAs(image: LinePixels, lang: string): Promise<Read> {
+  const slot: ReaderSlot = lineReaders.get(lang) ?? { queued: 0, tail: Promise.resolve() };
+  lineReaders.delete(lang);
+  lineReaders.set(lang, slot);
+  slot.queued++;
+  trimReaders();
+  const result = slot.tail.then(async () => {
+    const line = await reader(lang, slot, "line");
+    const best = textOf(await line.recognise(image));
+    if (meaningful(best) && best.conf >= 70) return best;
+    const raw = await reader(lang, slot, "raw");
     const again = textOf(await raw.recognise(image));
-    if (meaningful(again) && (!meaningful(best) || again.conf > best.conf + 5)) best = again;
-  }
-  return best;
+    return meaningful(again) && (!meaningful(best) || again.conf > best.conf + 5) ? again : best;
+  });
+  slot.tail = result.catch(() => {});
+  return result.finally(() => {
+    slot.queued--;
+    trimReaders();
+  });
 }

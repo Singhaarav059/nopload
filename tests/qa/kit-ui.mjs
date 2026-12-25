@@ -28,16 +28,20 @@ await makeFixtures();
 const server = await ensureServer();
 const KIT = await kitForNode();
 const MAIN = new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([a-z0-9-]+)"/g)].map((m) => m[1]));
-const R = recorder("kit-ui");
+const mobile=process.argv.includes("--phone");
+const shard=arg("shard","1/1");
+const [lane,total]=shard.split("/").map(Number);
+if(!Number.isInteger(lane)||!Number.isInteger(total)||lane<1||lane>total)throw Error("Use --shard 1/2 or 2/2");
+const R = recorder((mobile?"kit-ui-phone":"kit-ui")+(total>1?"-"+lane:""));
 
 for (const engine of engines()) {
   const browser = await launch(engine);
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: mobile?{width:390,height:844}:{ width: 1280, height: 900 },isMobile:mobile,hasTouch:mobile });
   const foreign = [];
   // Only web requests count: chrome:// and chrome-extension:// are Chromium's own
   // PDF viewer drawing a PDF result, not the page reaching out.
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => { foreign.push(r.request().url()); return r.abort(); });
-  for (const t of KIT.filter((t) => !only || only.test(t.slug))) {
+  for (const t of KIT.filter((t,i) => i%total===lane-1 && (!only || only.test(t.slug)))) {
     await R.test(engine, t.slug, async () => {
       const page = await ctx.newPage();
       const errors = [], consoleErr = [];
@@ -65,17 +69,27 @@ for (const engine of engines()) {
         }
         // Wait for hydration of the workspace.
         await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 }).catch(() => {});
-        if (t.input === "file" || t.input === "files") {
+        const from = t.opts?.find((o) => o.key === t.convert?.from)?.default;
+        const fileSource = t.convert?.files?.includes(from);
+        if (fileSource || t.input === "file" || t.input === "files") {
           // Playwright's WebKit on Linux decodes through GStreamer, whose Vorbis decoder never
           // answers: a WebM with Vorbis sound never finishes there (Safari has no Vorbis decoder,
           // so the sound is dropped instead). WebKit gets the MOV instead; WebM is covered in Chromium.
-          const all = defaultFiles(t);
+          const all = defaultFiles(fileSource ? { ...t, input: "file", accept: t.convert.accept[from] } : t);
           // The MOV takes its place, so a tool that needs two videos (Video Joiner) still gets two.
           const files = engine === "webkit" && all.length > 1 ? all.map((f) => (/\.webm$/.test(f) ? "clip.mov" : f)) : all;
           if (!files.length) return { ok: "skip", detail: "needs a file another tool makes (covered in kit-custom chain)" };
           // The tray's own picker: not its folder picker, nor a field that opens a value from a file.
           await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files.map((f) => join(FX, f)));
         }
+        if(mobile && ["apply-lut","exif-editor","video-splitter"].includes(t.slug)){
+          const settings=page.locator(".tk-grab:visible").first();
+          if(await settings.count())await settings.click();
+        }
+        // Supply required fields and choose a cut shorter than the 3 s fixture.
+        if (t.slug === "apply-lut") await page.locator("#opt-cube").fill("LUT_1D_SIZE 2\n1 1 1\n0 0 0");
+        if (t.slug === "exif-editor") await page.locator("#opt-artist").fill("QA photographer");
+        if (t.slug === "video-splitter") await page.locator("#opt-every").fill("1");
         // The main button (in the settings panel since the side-panel layout), or an older top-level one.
         const btn = page.locator(`[data-kit-tool="${t.slug}"] button.kw-go, [data-kit-tool="${t.slug}"] > div > button.btn-primary`);
         if (await btn.count()) await btn.first().click();
@@ -89,6 +103,7 @@ for (const engine of engines()) {
           const kinds = [];
           for (const [sel, k] of [["textarea", "text"], ["table", "table"], ["img", "image"], ["audio", "audio"], ["video", "video"], ["iframe", "frame"], ["dl", "stats"], ["pre", "css"], ["ul", "list"]]) if (sec.querySelector(sel)) kinds.push(k);
           const imgs = [...sec.querySelectorAll("img")];
+          if ((s === "png-to-icns" || s === "png-to-tga") && !imgs.length) return null;
           if (imgs.length && !imgs.every((i) => i.complete)) return null;
           const broken = imgs.filter((i) => i.naturalWidth === 0).length;
           const txt = sec.querySelector("textarea")?.value ?? sec.innerText;

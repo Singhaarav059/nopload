@@ -7,6 +7,7 @@ const spec = {
   files: ["form.pdf"],
   prepare: async (h) => {
     await h.waitStage();
+    await h.properties();
     const field = (name) => h.page.locator("main aside label").filter({ has: h.page.locator(`span[title="${name}"]`) });
     await field("fullName").locator("input").fill("Ada Lovelace");
     await field("agree").locator("input").check();

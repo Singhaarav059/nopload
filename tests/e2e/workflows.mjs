@@ -39,7 +39,7 @@ export default async function workflows({ name, browser, base, test, fixtures, p
       await p.locator("main p[role=status]").waitFor({ timeout: 10000 });
       const steps = await p.locator("main ol > li").allInnerTexts();
       if (steps.length !== 2 || !/Compress/.test(steps[0]) || !/page numbers/i.test(steps[1])) throw new Error(`steps: ${steps.join(" | ")}`);
-      await p.locator("input[type=file]").first().setInputFiles(`${fixtures}/report.pdf`);
+      await p.locator("input[type=file]:not([accept*=json])").first().setInputFiles(`${fixtures}/report.pdf`);
       const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.getByRole("button", { name: "Run", exact: true }).click()]);
       const path = `${await dl.path()}`;
       const { pages } = await pdfInfo(path);

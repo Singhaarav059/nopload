@@ -104,7 +104,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     <div className="home h2 tk-home">
       <div data-app-only className="hero-copy">
         <p className="mb-1"><Greeting /></p>
-        <h1 data-app-title className="hero-title">{t["app.hello"]}</h1>
+        <div role="heading" aria-level={1} data-app-title className="hero-title">{t["app.hello"]}</div>
         <div className="mt-4"><OpenFab /></div>
       </div>
 

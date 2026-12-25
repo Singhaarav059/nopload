@@ -107,6 +107,7 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
         const forms = (["avif", "webp", "jxl", "jpeg"] as Fmt[]).filter((k) => !(k === "jpeg" && hasAlpha(cv)));
         const target = num(o.shootSsim, 0.98), r = await shootOut(cv, forms, target, x, (p) => step(from + (0.98 - from) * p));
         if (!r.win?.blob) throw new Error(r.entries.find((e) => e.skip)?.skip ?? km("None of the formats could be measured in this browser."));
+        if(!r.win.met) throw new Error(km("No measured format reached the requested quality. Choose a lower quality target."));
         ff = r.win.fmt; blob = r.win.blob;
         marks.set(f, { race: r.entries, win: r.win.fmt, target });
       } else if (o.looks && LOOKS.includes(ff)) {
@@ -118,6 +119,8 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
       if (o.keepExif && (ff === "jpeg" || ff === "png" || ff === "webp")) blob = new Blob([carryExif(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await blob.arrayBuffer())) as BlobPart], { type: blob.type });
       // Print tools: say the density, or the sheet prints at the viewer's default (often 72 or 96 DPI).
       if (dpi && (ff === "jpeg" || ff === "png")) blob = new Blob([writeDpi(new Uint8Array(await blob.arrayBuffer()), dpi) as BlobPart], { type: blob.type });
+      if(o.shoot && num(o.shootCap,0)>0 && blob.size>num(o.shootCap,0)*1024)
+        throw new Error(km("Smallest measured file at this quality is {size}. Increase the size limit or lower the quality target.",{size:bytes(blob.size)}));
       before += f.size;
       out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob, original: f });
       c.onFile?.(f, { state: "done", outputs: 1 });
@@ -787,6 +790,7 @@ const passportFn = (img: Src, o: Vals): Cv => {
 const SSIM_CHOICES: [string, string][] = [["0.99", "Near-perfect (SSIM 0.99)"], ["0.98", "Looks identical (SSIM 0.98)"], ["0.95", "Slight softening (SSIM 0.95)"]];
 const shootOpts: Opt[] = [
   { ...tog("shoot", "Format shoot-out: save the smallest of AVIF, WebP, JPEG XL and JPG", false), help: "Each picture is saved in every one of them at the same look, the sizes are shown side by side, and the smallest is kept. Takes the place of “Convert to”. A format this browser can't read back to measure sits out." },
+  { ...nm("shootCap","Maximum file size (0 = no limit)",0,0,1000000,1,"KiB"), when:{key:"shoot",is:[true]} },
   { ...sel("shootSsim", "Same look means", SSIM_CHOICES, "0.98"), when: { key: "shoot", is: [true] }, help: "Each format is turned down until its difference from the original (SSIM, on brightness) is just under this." },
 ];
 const looksOpts: Opt[] = [

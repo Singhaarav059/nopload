@@ -2993,6 +2993,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "Concluído",
   "pe2.replace": "Substituir",
   "pe2.editImage": "Editar imagem",
+  "pe2.editScanText": "Editar texto digitalizado",
   "pe2.imageCant": "Esta imagem não pode ser editada aqui. Use Substituir.",
   "pe2.rotate": "Girar",
   "pe2.moveHint": "Arraste para mover, ou um canto para redimensionar. As setas movem um pouco.",

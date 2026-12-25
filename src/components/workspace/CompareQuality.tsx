@@ -45,17 +45,17 @@ function Page({ file, index, onScroll, box }: { file: Blob; index: number; onScr
   );
 }
 
-export function CompareQuality({ before, after }: { before: Blob; after: Blob }) {
+export function CompareQuality({ before, after, initialPage }: { before: Blob; after: Blob; initialPage?: number }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(initialPage !== undefined);
+  const [page, setPage] = useState(initialPage ?? 0);
   const [total, setTotal] = useState(1);
   const left = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
   const syncing = useRef(false);
   useEffect(() => {
-    if (open) pageCount(after).then(setTotal).catch(() => {});
-  }, [open, after]);
+    if (open) Promise.all([pageCount(before),pageCount(after)]).then(([a,b])=>setTotal(Math.min(a,b))).catch(() => {});
+  }, [open, before, after]);
   // Scrolling either side moves the other to the same spot.
   const follow = (from: HTMLDivElement) => {
     const to = from === left.current ? right.current : left.current;

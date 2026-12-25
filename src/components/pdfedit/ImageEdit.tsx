@@ -14,18 +14,7 @@ import type { Doc } from "../kit/custom/shot/doc";
 import { KitWordsProvider } from "../kit/words";
 
 type EditorT = typeof import("../kit/custom/shot/Editor").Editor;
-type Open = { Editor: EditorT; doc: Doc; s?: KitStrings; jpeg: boolean; paint: typeof import("../kit/custom/shot/render").paint };
-
-// The picture as it will go back: the whole of it, what was cropped away made clear.
-function flat(d: Doc, paint: Open["paint"]): OffscreenCanvas {
-  const c = new OffscreenCanvas(d.w, d.h), g = c.getContext("2d")!;
-  paint(g, c, d, null);
-  if (d.crop) {
-    const { x, y, w, h } = d.crop;
-    g.save(); g.beginPath(); g.rect(0, 0, d.w, d.h); g.rect(x, y, w, h); g.clip("evenodd"); g.clearRect(0, 0, d.w, d.h); g.restore();
-  }
-  return c;
-}
+type Open = { Editor: EditorT; doc: Doc; s?: KitStrings; jpeg: boolean; output: typeof import("../kit/custom/shot/render").output };
 
 // JPEG where it was one and nothing is see-through (no bigger than it was); PNG otherwise, which
 // keeps every pixel and the transparency (a soft mask in the PDF).
@@ -38,8 +27,9 @@ async function encode(c: OffscreenCanvas, jpeg: boolean): Promise<NewImage> {
   return { kind, bytes: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height };
 }
 
-export function ImageEdit({ client, page, id, name, locale, done, close, fail }: {
+export function ImageEdit({ client, page, id, name, locale, scanMode, done, close, fail }: {
   client: EditClient; page: number; id: string; name: string; locale: string;
+  scanMode?: "text" | "pictures";
   done: (img: NewImage) => Promise<void>; close: () => void; fail: () => void;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -62,14 +52,18 @@ export function ImageEdit({ client, page, id, name, locale, done, close, fail }:
       }
       const s = locale === "en" ? undefined : await K.kitStrings(locale as Parameters<typeof K.kitStrings>[0], "opts").catch(() => undefined);
       if (!live) return;
-      setOpen({ Editor: E.Editor, doc: D.newDoc(A.keep(A.fromPixels(rgba, w, h)), w, h), s, jpeg: f.jpeg, paint: R.paint });
+      setOpen({ Editor: E.Editor, doc: D.newDoc(A.keep(A.fromPixels(rgba, w, h)), w, h), s, jpeg: f.jpeg, output: R.output });
     })().catch(() => { if (live) fail(); });
     return () => { live = false; };
   }, [client, page, id, locale, fail]);
   if (!open) return <div className="pe2-imgwait" role="status" aria-busy="true" />;
   return (
     <KitWordsProvider value={{ s: open.s, lang: locale }}>
-      <open.Editor name={name} start={open.doc} onClose={close} onOpen={() => {}} putBack={async (d) => { await done(await encode(flat(d, open.paint), open.jpeg)); close(); }} />
+      <open.Editor name={name} start={open.doc} scanMode={scanMode} onClose={close} onOpen={() => {}} putBack={async (d) => {
+        // An unchanged JPEG should keep its original bytes and consume no undo step.
+        if (d !== open.doc) await done(await encode(open.output(d, "embedded"), open.jpeg));
+        close();
+      }} />
     </KitWordsProvider>
   );
 }

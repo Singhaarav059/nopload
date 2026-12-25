@@ -30,7 +30,9 @@ const spec = {
     rectangle: {
       run: async (h) => {
         const at = await ready(h);
-        await h.page.locator(".pe2-tool[data-tool=rect]").click();
+        const rect = h.page.locator(".pe2-tool[data-tool=rect]");
+        if (!await rect.isVisible()) await h.page.locator(".pe2-more").click();
+        await rect.click();
         const [x0, y0] = at(0.2, 0.2), [x1, y1] = at(0.6, 0.35);
         await h.page.mouse.move(x0, y0);
         await h.page.mouse.down();

@@ -2993,6 +2993,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "Bitti",
   "pe2.replace": "Değiştir",
   "pe2.editImage": "Resmi düzenle",
+  "pe2.editScanText": "Taranmış metni düzenle",
   "pe2.imageCant": "Bu resim burada düzenlenemez. Bunun yerine Değiştir'i kullanın.",
   "pe2.rotate": "Döndür",
   "pe2.moveHint": "Taşımak için sürükleyin, boyutlandırmak için bir köşeyi sürükleyin. Ok tuşları az az kaydırır.",

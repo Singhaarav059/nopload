@@ -46,7 +46,8 @@ export function Pop({ title, onClose, children, wide, side, open = true }: { tit
 
 // What was saved (or why it couldn't be): a live region that's always there, shown as a
 // floating panel while it has something in it.
-export function Saved({ out, err, busy, tool, onClose }: { out: Out | null; err: string; busy?: boolean; tool: KitTool; onClose: () => void }) {
+import {PageReview,type LayoutInfo} from "./PageReview";
+export function Saved({ out, err, busy, tool, onClose, layout }: {layout?:LayoutInfo; out: Out | null; err: string; busy?: boolean; tool: KitTool; onClose: () => void }) {
   const t = useKitT();
   const on = !!(out || err);
   return (
@@ -59,6 +60,7 @@ export function Saved({ out, err, busy, tool, onClose }: { out: Out | null; err:
           </div>
           <div className="ed-pop-body min-w-0">
             {err && <Result out={{ error: err }} tool={tool} />}
+            {layout&&out&&typeof out==="object"&&"pdf" in out&&<PageReview file={out.pdf} source={layout}/>}
             {out && <Result out={out} tool={tool} />}
           </div>
         </>

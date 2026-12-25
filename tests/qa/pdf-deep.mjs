@@ -181,7 +181,13 @@ for (const engine of engines()) {
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => r.abort());
   // The OCR picker remembers the last languages; without this each run would
   // start from the previous one's choice until the list is full.
-  await ctx.addInitScript(() => { try { localStorage.removeItem("ocrLang"); } catch {} });
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.removeItem("ocrLang");
+      // A remembered mode can hide the option the next case is exercising.
+      for (const key of Object.keys(localStorage)) if (key.startsWith("allkit:settings")) localStorage.removeItem(key);
+    } catch { /* storage disabled */ }
+  });
 
   if (parts.includes("options")) for (const slug of slugs) {
     const spec = specs[slug];

@@ -2993,6 +2993,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "Imekamilika",
   "pe2.replace": "Badilisha",
   "pe2.editImage": "Hariri picha",
+  "pe2.editScanText": "Hariri maandishi yaliyochanganuliwa",
   "pe2.imageCant": "Picha hii haiwezi kuhaririwa hapa. Tumia Badilisha badala yake.",
   "pe2.rotate": "Zungusha",
   "pe2.moveHint": "Buruta ili kusogeza, au kona ili kubadilisha ukubwa. Vitufe vya mishale husogeza kidogo.",

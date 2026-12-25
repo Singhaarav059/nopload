@@ -51,7 +51,9 @@ export class EditClient {
   imageFile(page: number, id: string) { return this.call<{ bytes: Uint8Array; w: number; h: number; jpeg: boolean } | null>({ cmd: "imageFile", page, id }); }
   preview(op: Op) { return this.call<Uint8Array>({ cmd: "preview", op }); }
   close() {
-    void this.call({ cmd: "close" }).catch(() => {});
-    setTimeout(() => this.worker?.terminate(), 50);
+    this.worker?.terminate();
+    this.worker = null;
+    for (const request of this.waiting.values()) request.no(new Error("PDF editor closed"));
+    this.waiting.clear();
   }
 }

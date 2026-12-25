@@ -6,6 +6,7 @@
 // cells. Opens and saves Excel (.xlsx) and CSV, saves PDF; charts sit on the sheet and go
 // into the saved file as pictures. The workbook is kept in this browser.
 
+import { FormulaTrace } from "./FormulaTrace";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowLeft, ArrowRight, ArrowUpZA, Baseline, BetweenHorizontalStart, BetweenVerticalStart, Bold, ChartColumn, Check, ClipboardPaste, Columns3, Copy, CopyPlus,
@@ -1234,6 +1235,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); jump(nameBox ?? ""); setNameBox(null); focusKeys(); } else if (e.key === "Escape") { e.preventDefault(); setNameBox(null); focusKeys(); } }} />
         <button type="button" className="sx-fxb ed-hide-phone" aria-label={t("Cancel")} title={`${t("Cancel")} (Esc)`} disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={() => { setEdit(null); focusKeys(); }}><X size={15} /></button>
         <button type="button" className="sx-fxb ed-hide-phone" aria-label={t("Enter")} title={`${t("Enter")} (Enter)`} disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={() => finish()}><Check size={15} /></button>
+        {!edit && cur.startsWith("=") && <FormulaTrace engine={engine} si={si} c={act.c} r={act.r} jump={(index,address)=>{setSi(index);jump(address);focusKeys()}}/>}
         <span className="sx-fxi" aria-hidden="true">fx</span>
         <span className="sx-fbox"><textarea ref={bar} rows={1} aria-label={t("Formula bar")} data-formula-bar className="sx-formula" value={editText} spellCheck={false} autoComplete="off"
           onFocus={() => { if (!edit) { setEditSi(si); setEdit({ c: act.c, r: act.r, text: cur, typed: false }); } }}

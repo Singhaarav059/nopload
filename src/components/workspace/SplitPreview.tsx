@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { PdfThumb } from "../PdfThumb";
 import { useI18n } from "../I18n";
+import {mergePlan} from "@/lib/pdf/merge-plan";
 import { useSmartPlan } from "./splitHints";
 import { pageCount, thumbUrl } from "@/lib/pdf/thumbs";
-import { parseRanges } from "@/lib/pdf/common";
-import { rangeLabel, rangesGroups } from "@/lib/pdf/split-plan";
+import { baseName, parseRanges } from "@/lib/pdf/common";
+import { fileNames, rangeLabel, rangesGroups } from "@/lib/pdf/split-plan";
 import { GRID_H, GRID_W, findRepeats, linesWithout, type PageRef } from "@/lib/pdf/pagehash";
 
 // Split PDF: the pages as they will be cut, one coloured box per file the
 // split makes, its number and pages on the box. Updates as the options
-// change; shows nothing for splits only known once they run (size,
-// bookmarks, blank pages, text), whose line under the options says so.
+// change. Expensive content or size checks run only on request.
 // "Where the document changes" shows its parts once the text is read, each
 // named by what it starts with. That line also reads the files out, so the
 // drawing is hidden from screen readers. The list scrolls, so the options
@@ -21,6 +21,13 @@ const HUES = [24, 205, 145, 280, 330, 60, 175, 250];
 const MAX_FILES = 24;
 
 export function SplitPreview({ file, options }: { file: File; options: Record<string, unknown> }) {
+  return <SplitParts key={JSON.stringify(options)} file={file} options={options} />;
+}
+
+function SplitParts({ file, options }: { file: File; options: Record<string, unknown> }) {
+  const [computed, setComputed] = useState<{name:string; pages:number[]}[]>();
+  const [status, setStatus] = useState("");
+  const [limit,expand]=useState(MAX_FILES);
   const [total, setTotal] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
@@ -32,12 +39,33 @@ export function SplitPreview({ file, options }: { file: File; options: Record<st
   const smart = options.splitMode === "smart";
   const plan = useSmartPlan(file, smart, options.dropBlank === false);
   if (!total || total < 2) return null;
-  const groups = smart ? plan?.groups : rangesGroups(options, total);
+  if (!computed && ["blank","bookmarks","text","size"].includes(String(options.splitMode))) {
+    return <div className="mt-3">
+      <button type="button" data-plan-split className="btn btn-sm" disabled={status==="Reading pages…"} onClick={async()=>{
+        setStatus("Reading pages…");
+        try {
+          const [{previewSplit},{splitOptions}]=await Promise.all([import("@/lib/pdf/organize"),import("@/lib/pdf/run")]);
+          const result=await previewSplit(file,splitOptions(options));
+          if (!result.length) throw Error();
+          setComputed(result);
+        } catch {
+          setStatus("Could not find a split. Check the file and split settings.");
+        }
+      }}>Preview filenames and pages</button>
+      <p role="status">{status}</p>
+    </div>;
+  }
+  const groups = computed?.map(part=>part.pages) ?? (smart ? plan?.groups : rangesGroups(options, total));
   if (!groups?.length) return null;
-  const shown = groups.slice(0, MAX_FILES);
+  const stem = baseName(file.name);
+  const names = computed?.map(part=>part.name) ?? (smart && plan ? fileNames(plan.names) : []);
+  const shown = groups.slice(0, limit);
   return (
-    <ol data-split-preview className="mt-4 flex max-h-[min(46svh,420px)] min-h-[140px] flex-wrap content-start gap-3 overflow-y-auto overscroll-contain pe-1" aria-hidden>
+    <ol data-split-preview className="mt-4 flex max-h-[min(46svh,420px)] min-h-[140px] flex-wrap content-start gap-3 overflow-y-auto overscroll-contain pe-1">
       {shown.map((pages, i) => {
+        const filename = options.splitMode==="ranges" && options.mergeRanges ? stem+"-pages.pdf"
+          : options.splitMode==="oddeven" ? stem+(i===0?"-odd-pages.pdf":"-even-pages.pdf")
+          : names[i] ? (options.prefix ? stem+"-" : "")+names[i] : stem+"-"+rangeLabel(pages)+".pdf";
         const hue = HUES[i % HUES.length];
         // Long parts: the first two pages, a gap, the last one.
         const thumbs: (number | null)[] = pages.length > 4 ? [pages[0], pages[1], null, pages[pages.length - 1]] : pages;
@@ -48,7 +76,7 @@ export function SplitPreview({ file, options }: { file: File; options: Record<st
             <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium tabular">
               <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] text-black" style={{ background: `oklch(0.78 0.13 ${hue})` }}>{i + 1}</span>
               <span className="text-muted">{label}</span>
-              {smart && plan?.names[i] && <span className="max-w-[160px] truncate">{plan.names[i]}</span>}
+              <span className="max-w-[175px] break-all" data-part-name>{filename}</span>
             </p>
             <div className="flex items-end gap-1.5">
               {thumbs.map((p, k) => p === null
@@ -58,8 +86,8 @@ export function SplitPreview({ file, options }: { file: File; options: Record<st
           </li>
         );
       })}
-      {groups.length > MAX_FILES && (
-        <li aria-hidden className="grid place-items-center rounded-2xl border-2 border-dashed border-line px-4 text-[13px] text-muted tabular">+{groups.length - MAX_FILES}</li>
+      {groups.length > limit && (
+        <li><button type="button" className="btn btn-sm" onClick={()=>expand(n=>n+MAX_FILES)}>Show more ({groups.length-limit} remaining)</button></li>
       )}
     </ol>
   );
@@ -161,4 +189,28 @@ export function MergeRepeats({ files, options, setOptions }: { files: File[]; op
       {current && whole.length > 0 && <p className="mt-2 text-[12px] text-muted">{t("merge.dupes.whole", { list: whole.join(", ") })}</p>}
     </div>
   );
+}
+
+export function MergePlan({files,options}:{files:File[];options:Record<string,unknown>}){
+ const [open,toggle]=useState(false);
+ const [info,set]=useState<{files:File[];counts:number[]}|null>(null);
+ const [limit,show]=useState(100);
+ useEffect(()=>{
+   if(!open)return;
+   let live=true;
+   Promise.all(files.map(f=>pageCount(f))).then(counts=>{if(live)set({files,counts})},()=>{if(live)set({files,counts:[]})});
+   return ()=>{live=false};
+ },[files,open]);
+ function preview(){
+  if(info?.files!==files)return "Reading page counts…";
+  if(!info.counts.length)return "Could not open every input.";
+  try{
+    const rows=mergePlan(info.counts,options);
+    return <>{options.mergeContents===true&&<p>Numbering starts after the generated contents.</p>}
+     <ol className="max-h-60 overflow-auto">{rows.slice(0,limit).map(({file,page},i)=><li key={i}>{i+1} ← {file<0?"Blank":files[file].name+" · "+(page+1)}</li>)}</ol>
+     {limit<rows.length&&<button type="button" className="btn btn-sm" onClick={()=>show(n=>n+100)}>Show more</button>}
+    </>
+  }catch{return "Check the page ranges."}
+ }
+ return <details className="mt-3 text-sm" onToggle={e=>toggle(e.currentTarget.open)}><summary className="cursor-pointer">Preview merge order</summary>{open&&preview()}</details>
 }

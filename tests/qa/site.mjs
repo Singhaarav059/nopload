@@ -152,6 +152,7 @@ for (const engine of engines()) {
   for (const scheme of ["light", "dark"]) {
     await t(`axe WCAG 2.1 AA (${scheme}): ${axePages.length} pages`, async (page) => {
       await page.emulateMedia({ colorScheme: scheme });
+      await page.addInitScript((theme) => { if (window === window.top) localStorage.setItem("theme", theme); }, scheme);
       const found = {};
       for (const p of axePages) {
         await page.goto(base + p, { waitUntil: "load" });
@@ -183,16 +184,16 @@ for (const engine of engines()) {
     const system = await open("system");
     must(system.body < 80 && system.text > 150, `system on a dark device: body bg ${system.body}`);
     const unset = await open(null);
-    must(unset.body < 80, `nothing chosen on a dark device: body bg ${unset.body} (dark is the default, src/lib/theme.ts)`);
+    must(unset.body > 200, `nothing chosen on a dark device: body bg ${unset.body} (light is the default, src/lib/theme.ts)`);
     await page.emulateMedia({ colorScheme: "light" });
     const unsetLight = await open(null);
-    must(unsetLight.body < 80, `nothing chosen on a light device: body bg ${unsetLight.body} (dark is the default)`);
+    must(unsetLight.body > 200, `nothing chosen on a light device: body bg ${unsetLight.body} (light is the default)`);
     const light = await open("light");
     must(light.body > 200 && light.text < 100, `light chosen: body bg ${light.body}, text ${light.text}`);
     const sysLight = await open("system");
     must(sysLight.body > 200, `system on a light device: body bg ${sysLight.body}`);
     await page.evaluate(() => localStorage.removeItem("theme"));
-    return `dark ${JSON.stringify(dark)}; light when chosen; system follows the device; default dark`;
+    return `dark ${JSON.stringify(dark)}; light when chosen; system follows the device; default light`;
   });
 
   // As a keyboard user does: Tab, and Enter on each skip link met (the page's,
@@ -235,7 +236,8 @@ for (const engine of engines()) {
       await page.goto(`${base}/en/${s}`, { waitUntil: "load" });
       await page.waitForTimeout(600);
       const unnamed = await page.evaluate(() => [...document.querySelectorAll("main button, main input:not([type=hidden]), main select, main textarea, main a[href]")].filter((el) => {
-        if (el.closest("[aria-hidden=true]") || el.offsetParent === null && !el.classList.contains("sr-only")) return false;
+        // A collapsed details panel has no rendered label text until opened.
+        if (el.closest("[aria-hidden=true]") || (!el.checkVisibility() && !el.classList.contains("sr-only"))) return false;
         const name = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.innerText?.trim() || el.title || el.labels?.[0]?.innerText?.trim() || el.closest("label")?.innerText?.trim() || el.getAttribute("placeholder");
         return !name;
       }).map((el) => `${el.tagName.toLowerCase()}${el.type ? "[" + el.type + "]" : ""}`));

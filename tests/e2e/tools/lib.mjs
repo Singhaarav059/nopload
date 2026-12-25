@@ -20,7 +20,7 @@ export const helpers = (page, fx) => ({
   page,
   fx,
   pick: (files, nth = 0) => page.locator("input[type=file]").nth(nth).setInputFiles(files.map(fx)),
-  action: () => page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first(),
+  action: () => page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary:visible").first(),
   toggle: async (key) => { await unfold(page); return page.locator(`main label[for$="-${key}"]`).first().click(); },
   radio: async (key, i) => { await unfold(page); return page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [role=radio]`).nth(i).click(); },
   // A select, or the same choices as cards (where their labels are short enough, as in Japanese).
@@ -51,7 +51,13 @@ export const helpers = (page, fx) => ({
     for (let k = 1; k <= 8; k++) await page.mouse.move(box.x + box.width * (x0 + ((x1 - x0) * k) / 8), box.y + box.height * (y0 + ((y1 - y0) * k) / 8));
     await page.mouse.up();
   },
+  async properties() {
+    const open = page.locator('.pe-phonebar button[aria-expanded=false]:visible');
+    if (await open.count()) await open.click();
+  },
   async clickStage(x, y) {
+    const close = page.locator('.pe-side[data-open] .pe-sheet-head button:visible');
+    if (await close.count()) await close.click();
     const box = await this.stage().boundingBox();
     await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
   },

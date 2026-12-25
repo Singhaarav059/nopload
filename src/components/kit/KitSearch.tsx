@@ -26,6 +26,13 @@ function useStored(k: string): string[] {
   return useMemo(() => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }, [s]);
 }
 
+export function useToolHistory() {
+  const favs = useStored(FAV_KEY);
+  const recent = useStored(RECENT_KEY);
+  const toggleFav = (slug: string) => write(FAV_KEY, favs.includes(slug) ? favs.filter((s) => s !== slug) : [slug, ...favs]);
+  return { favs, recent, toggleFav };
+}
+
 // Remember a tool as recently opened (called from the tool page).
 export function rememberRecent(slug: string) {
   write(RECENT_KEY, [slug, ...read(RECENT_KEY).filter((s) => s !== slug)].slice(0, 12));
@@ -36,9 +43,7 @@ export function KitSearch({ tools, families, compact, lang, ui }: { tools: KitMe
   const w = (k: KitUiKey, v?: Record<string, string | number>) => kui(ui, k, v, lang);
   const [q, setQ] = useState("");
   const [fam, setFam] = useState<FamilyId | "all">("all");
-  const favs = useStored(FAV_KEY);
-  const recent = useStored(RECENT_KEY);
-  const toggleFav = (slug: string) => write(FAV_KEY, favs.includes(slug) ? favs.filter((s) => s !== slug) : [slug, ...favs]);
+  const { favs, recent, toggleFav } = useToolHistory();
 
   const bySlug = useMemo(() => new Map(tools.map((t) => [t.slug, t])), [tools]);
   const needle = q.trim().toLowerCase();

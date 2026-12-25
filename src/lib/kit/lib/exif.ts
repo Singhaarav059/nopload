@@ -531,3 +531,15 @@ export function setTiffDpi(src: Uint8Array, dpi: number): Uint8Array | string {
   o.setUint32(ratAt, dpi, le); o.setUint32(ratAt + 4, 1, le);
   return out;
 }
+
+// Report tag identifiers without copying personal metadata values to the UI.
+export function exifSummary(bytes: ArrayBuffer) {
+  const block = exifBlockOf(new Uint8Array(bytes));
+  if (!block) return "No supported EXIF block detected";
+  try {
+    const dirs = readDirs(block);
+    const tags = (["ifd0","exif","gps","ifd1"] as const).flatMap(dir =>
+      dirs[dir].map(({tag}) => dir + "/" + ((dir === "gps" ? GPS : TAGS)[tag] ?? "0x" + tag.toString(16))));
+    return "EXIF · " + tags.join(", ") + (dirs.thumb ? " · Embedded thumbnail ("+dirs.thumb.length+" bytes)" : " · No embedded EXIF thumbnail detected");
+  } catch { return "Unreadable EXIF block"; }
+}

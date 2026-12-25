@@ -21,7 +21,8 @@ import { makeFixtures, FX } from "./fixtures.mjs";
 const only = arg("only") ? new RegExp(arg("only")) : null;
 await makeFixtures();
 const server = await ensureServer();
-const R = recorder("kit-custom");
+const phone = process.argv.includes("--phone");
+const R = recorder(phone ? "kit-custom-phone" : "kit-custom");
 
 async function hydrated(page, slug) {
   await page.waitForSelector(`[data-kit-tool="${slug}"]`, { timeout: 20000 });
@@ -53,9 +54,9 @@ const dl = async (page, click, dir) => {
 
 for (const engine of engines()) {
   const browser = await launch(engine);
-  const dir = join(RESULTS, `custom-${engine}`);
+  const dir = join(RESULTS, `custom-${engine}${phone ? "-phone" : ""}`);
   mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: engine === "chromium" ? ["camera", "microphone", "clipboard-read", "clipboard-write"] : [] });
+  const ctx = await browser.newContext({ acceptDownloads: true, isMobile: phone, hasTouch: phone, viewport: phone ? {width:390,height:844} : { width: 1280, height: 900 }, permissions: engine === "chromium" ? ["camera", "microphone", "clipboard-read", "clipboard-write"] : [] });
   const foreign = [];
   await ctx.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol) && !/\.qa-mock\.test$/.test(u.hostname), (r) => { foreign.push(r.request().url()); return r.abort(); });
   const t = async (name, fn) => {
@@ -72,6 +73,25 @@ for (const engine of engines()) {
     });
   };
 
+  await t("stopwatch: suspended clock for ten minutes", async page=>{
+    await page.goto(base+"/en/stopwatch");
+    await hydrated(page,"stopwatch");
+    const s=scope(page,"stopwatch");
+    await s.getByRole("button",{name:"Start"}).click();
+    await page.waitForTimeout(150);
+    await page.evaluate(()=>{
+      Object.defineProperty(document,"hidden",{configurable:true,value:true});
+      document.dispatchEvent(new Event("visibilitychange"));
+      const old=Date.now;Date.now=()=>old()+600000;
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pageshow"));
+    });
+    await s.getByRole("button",{name:"Pause"}).click();
+    const face=await s.locator(".tabular").first().innerText();
+    must(/^10:0/.test(face.trim()),face);
+    return face;
+  });
   await t("stopwatch: start, lap, 65 s, pause, keyboard", async (page) => {
     await page.clock.install();
     await page.goto(base + "/en/stopwatch");
@@ -197,6 +217,12 @@ for (const engine of engines()) {
   for (const [slug, kind] of [["voice-recorder", "audio"], ["webcam-recorder", "video"], ["screen-recorder", "video"]]) {
     await t(`${slug}: record 2 s and play back`, async (page) => {
       if (engine !== "chromium") return { ok: "skip", detail: "no fake camera/microphone in headless WebKit" };
+      const interrupt=process.env.QA_INTERRUPT==="1"&&slug==="voice-recorder";
+      if(interrupt)await page.addInitScript(()=>{
+        const devices=navigator.mediaDevices;
+        const original=devices.getUserMedia.bind(devices);
+        devices.getUserMedia=async o=>window.testStream=await original(o);
+      });
       await page.goto(base + "/en/" + slug);
       await hydrated(page, slug);
       const s = scope(page, slug);
@@ -207,7 +233,10 @@ for (const engine of engines()) {
         return slug === "screen-recorder" ? { ok: "skip", detail: `screen capture not available headless: ${msg}` } : { ok: false, detail: `didn't start: ${msg}` };
       }
       await page.waitForTimeout(2200);
-      await s.getByRole("button", { name: "Stop" }).click();
+      if(interrupt){
+        await page.evaluate(()=>{const track=window.testStream.getAudioTracks()[0];track.stop();track.dispatchEvent(new Event("ended"))});
+        await s.getByText(/Recording interrupted/).first().waitFor();
+      }else await s.getByRole("button", { name: "Stop" }).click();
       const media = s.locator(`section ${kind}, .card ${kind}[src^="blob:"]`).last();
       await media.waitFor({ timeout: 15000 });
       const meta = await media.evaluate(async (m) => {
@@ -251,6 +280,7 @@ for (const engine of engines()) {
     const img = g.locator("section img").first();
     await img.waitFor();
     const png = join(dir, "qr.png");
+    await img.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
     await img.screenshot({ path: png });
     await page.goto(base + "/en/qr-scanner");
     const s = scope(page, "qr-scanner");
@@ -266,7 +296,8 @@ for (const engine of engines()) {
   });
 
   await t("qr-scanner: read an EAN-13 and a UPC-A photo of the site's own barcodes", async (page) => {
-    const { barcodeSvg } = await import("../../src/lib/kit/lib/barcode.ts");
+    const { moduleForNode } = await import("./lib/bundle.mjs");
+    const { barcodeSvg } = await moduleForNode("src/lib/kit/lib/barcode.ts", "kit-barcode");
     const support = await page.evaluate(() => "BarcodeDetector" in window);
     const got = [];
     for (const [kind, value, want] of [["ean13", "4006381333931", "4006381333931"], ["upca", "036000291452", "036000291452"]]) {
@@ -367,6 +398,8 @@ for (const engine of engines()) {
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 6 });
     await page.mouse.up();
     await s.getByRole("button", { name: "Save redacted image" }).click();
+    await s.getByRole("button",{name:"Check saved covers"}).click();
+    await s.getByText(/interior pixels match/).waitFor();
     const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
     const inside = await pixelOf(page, file, 0.5, 0.5);
     const outside = await pixelOf(page, file, 0.1, 0.9);
@@ -432,11 +465,11 @@ for (const engine of engines()) {
     const s = scope(page, "redact-image");
     const png = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 240; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 240); g.fillStyle = "#111"; g.font = "24px Arial"; g.fillText("Write to ada@example.com for the report.", 30, 80); g.fillText("Nothing secret on this line.", 30, 170); return c.toDataURL("image/png").split(",")[1]; });
     await s.locator(FILE_IN).first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
-    await s.getByText("Find text to hide").click();
+    await s.getByText("Find faces and text to hide").click();
     await s.getByRole("button", { name: "Find and cover" }).click();
-    await s.getByRole("status").filter({ hasText: /^(Covered \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
+    await s.getByRole("status").filter({ hasText: /^(Found \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
     const st = await s.getByRole("status").innerText();
-    must(/Covered 1: email/.test(st), st);
+    must(/Found 1: email/.test(st), st);
     await s.getByRole("button", { name: "Save redacted image" }).click();
     const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
     // The email sits from about x 170 to 400 on the first line; the second line stays.
@@ -564,6 +597,7 @@ for (const engine of engines()) {
   await t("encrypt-text → decrypt-text round trip", async (page) => {
     await page.goto(base + "/en/encrypt-text");
     await hydrated(page, "encrypt-text");
+    if (phone) await page.locator(".tk-grab[aria-expanded=false]:visible").first().click();
     let s = scope(page, "encrypt-text");
     await s.locator("textarea").first().fill("Ünïcødé secret 😀 مرحبا");
     // Password and "Password again" (password fields since the options audit).
@@ -576,6 +610,7 @@ for (const engine of engines()) {
     must(cipher.length > 20 && !cipher.includes("secret"), `cipher ${cipher.slice(0, 40)}`);
     await page.goto(base + "/en/decrypt-text");
     await hydrated(page, "decrypt-text");
+    if (phone) await page.locator(".tk-grab[aria-expanded=false]:visible").first().click();
     s = scope(page, "decrypt-text");
     await s.locator("textarea").first().fill(cipher);
     await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("correct horse");
@@ -584,6 +619,7 @@ for (const engine of engines()) {
     const plain = await s.locator("section").innerText().then(async (x) => x + (await s.locator("section textarea").inputValue().catch(() => "")));
     must(plain.includes("Ünïcødé secret 😀 مرحبا"), `decrypted: ${plain.slice(0, 80)}`);
     // Wrong password is refused with a message.
+    if (phone && await s.locator(".tk-grab[aria-expanded=false]").count()) await s.locator(".tk-grab").click();
     await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("wrong");
     if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
     await page.waitForTimeout(2500);
@@ -595,6 +631,7 @@ for (const engine of engines()) {
   await t("encrypt-file → decrypt-file round trip", async (page) => {
     await page.goto(base + "/en/encrypt-file");
     await hydrated(page, "encrypt-file");
+    if (phone) await page.locator(".tk-grab[aria-expanded=false]:visible").first().click();
     let s = scope(page, "encrypt-file");
     // The tool takes any file: its picker must not be limited to ZIPs (it was ".zip" alone).
     const filter = await s.locator("[data-tray] input[type=file]").first().getAttribute("accept");
@@ -603,15 +640,18 @@ for (const engine of engines()) {
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
     const go = s.getByRole("button", { name: /^(Run|Process|Encrypt)/ });
     if (await go.count()) await go.first().click();
+    if (phone && await s.locator(".tk-grab[aria-expanded=true]").count()) await s.locator(".tk-grab").click();
     const enc = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
     must(/\.(allkit|html)$/.test(enc), `saved as ${enc}`);
     await page.goto(base + "/en/decrypt-file");
     await hydrated(page, "decrypt-file");
+    if (phone) await page.locator(".tk-grab[aria-expanded=false]:visible").first().click();
     s = scope(page, "decrypt-file");
     await s.locator(FILE_IN).first().setInputFiles(enc);
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
     const back = s.getByRole("button", { name: /^(Run|Process|Decrypt)/ });
     if (await back.count()) await back.first().click();
+    if (phone && await s.locator(".tk-grab[aria-expanded=true]").count()) await s.locator(".tk-grab").click();
     const dec = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
     must(readFileSync(dec).equals(readFileSync(join(FX, "two.pdf"))), "decrypted bytes differ");
     return `${dec.split("/").pop()} identical to the original`;

@@ -56,7 +56,7 @@ const state = {}; // files one spec leaves for a later one (protect → unlock)
 for (const lang of langs) {
   let foreign = [];
   const context = async (serviceWorkers) => {
-    const c = await browser.newContext({ acceptDownloads: true, locale: lang, viewport: { width: 1440, height: 900 }, serviceWorkers });
+    const c = await browser.newContext({ acceptDownloads: true, locale: lang, ...(process.argv.includes("--phone")?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1440,height:900}}), serviceWorkers });
     await c.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol), (r) => {
       foreign.push(new URL(r.request().url()).host);
       return r.abort();
@@ -108,7 +108,9 @@ for (const lang of langs) {
         if (v.run ?? spec.run) {
           r = await (v.run ?? spec.run)(h);
         } else {
-          await page.waitForSelector("main aside.card", { timeout: 30000 });
+          await page.waitForSelector("main aside.card", { state:"attached",timeout: 30000 });
+          const panel=page.locator(".tk-grab-ws[aria-expanded=false]:visible");
+          if((v.set||spec.prepare)&&await panel.count())await panel.first().click();
           if (spec.prepare) await spec.prepare(h, variant);
           if (v.set) await v.set(h);
           await h.action().click({ timeout: 10000 });

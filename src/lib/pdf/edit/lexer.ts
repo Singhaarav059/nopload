@@ -36,68 +36,94 @@ export class Lexer {
     }
   }
 
-  // The next token, or an operator name (returned as { op }) , or null at the end.
+  // Containers are assembled iteratively so their nesting never consumes the
+  // browser's call stack. Each token still advances the original byte cursor.
   next(): Tok | { op: string } | null | "]" | ">>" {
-    this.skip();
-    const b = this.b;
-    if (this.pos >= b.length) return null;
-    const c = b[this.pos];
-    if (c === 0x28) return this.literal();
-    if (c === 0x2f) { // name
-      let s = "";
-      this.pos++;
-      while (this.pos < b.length && isReg(b[this.pos])) {
-        if (b[this.pos] === 0x23 && this.pos + 2 < b.length) {
-          const h = parseInt(String.fromCharCode(b[this.pos + 1], b[this.pos + 2]), 16);
-          if (!Number.isNaN(h)) { s += String.fromCharCode(h); this.pos += 3; continue; }
-        }
-        s += String.fromCharCode(b[this.pos++]);
+    type Frame = { token: Extract<Tok, { t: "arr" | "dict" }>; key?: string };
+    const stack: Frame[] = [];
+    const append = (token: Tok) => {
+      const frame = stack[stack.length - 1];
+      if (frame.token.t === "arr") frame.token.v.push(token);
+      else if (frame.key !== undefined) {
+        frame.token.v.set(frame.key, token);
+        frame.key = undefined;
+      } else if (token.t === "name") frame.key = token.v;
+    };
+    for (;;) {
+      const token = this.atom();
+      if (token === "[" || token === "<<") {
+        stack.push({ token: token === "[" ? { t: "arr", v: [] } : { t: "dict", v: new Map() } });
+        continue;
       }
-      return { t: "name", v: s };
+      if (!stack.length) return token;
+      if (token === null) {
+        while (stack.length > 1) append(stack.pop()!.token);
+        return stack[0].token;
+      }
+      if (token === "]" || token === ">>") {
+        const frame = stack[stack.length - 1];
+        if ((token === "]") !== (frame.token.t === "arr")) continue;
+        stack.pop();
+        if (!stack.length) return frame.token;
+        append(frame.token);
+      } else if ("t" in token) append(token);
+      else stack[stack.length - 1].key = undefined;
     }
-    if (c === 0x3c) {
-      if (b[this.pos + 1] === 0x3c) {
-        this.pos += 2;
-        const v = new Map<string, Tok>();
-        for (;;) {
-          const k = this.next();
-          if (k === ">>" || k === null) break;
-          if (typeof k === "object" && "t" in k && k.t === "name") {
-            const val = this.next();
-            if (val && typeof val === "object" && "t" in val) v.set(k.v, val);
+  }
+
+  private atom(): Tok | { op: string } | null | "[" | "]" | "<<" | ">>" {
+    const bytes = this.b;
+    while (this.pos < bytes.length) {
+      this.skip();
+      const at = this.pos;
+      const byte = bytes[at];
+      if (byte === undefined) return null;
+      if (byte === 40) return this.literal();
+      if (byte === 47) {
+        this.pos++;
+        let name = "";
+        while (this.pos < bytes.length && isReg(bytes[this.pos])) {
+          const c = bytes[this.pos++];
+          if (c === 35 && this.pos + 1 < bytes.length) {
+            const pair = String.fromCharCode(bytes[this.pos], bytes[this.pos + 1]);
+            if (/^[0-9a-f]{2}$/i.test(pair)) {
+              name += String.fromCharCode(parseInt(pair, 16));
+              this.pos += 2;
+              continue;
+            }
           }
+          name += String.fromCharCode(c);
         }
-        return { t: "dict", v };
+        return { t: "name", v: name };
       }
-      return this.hex();
-    }
-    if (c === 0x3e) {
-      this.pos += b[this.pos + 1] === 0x3e ? 2 : 1;
-      return ">>";
-    }
-    if (c === 0x5b) {
-      this.pos++;
-      const v: Tok[] = [];
-      for (;;) {
-        const k = this.next();
-        if (k === "]" || k === null) break;
-        if (typeof k === "object" && "t" in k) v.push(k);
+      if (byte === 60) {
+        if (bytes[at + 1] !== 60) return this.hex();
+        this.pos += 2;
+        return "<<";
       }
-      return { t: "arr", v };
+      if (byte === 62) {
+        this.pos += bytes[at + 1] === 62 ? 2 : 1;
+        return ">>";
+      }
+      if (byte === 91 || byte === 93) {
+        this.pos++;
+        return byte === 91 ? "[" : "]";
+      }
+      while (this.pos < bytes.length && isReg(bytes[this.pos])) this.pos++;
+      if (this.pos === at) {
+        this.pos++;
+        continue;
+      }
+      let word = "";
+      for (let i = at; i < this.pos; i++) word += String.fromCharCode(bytes[i]);
+      if (/^[+\-.\d]/.test(word) && /^[+\-.\dEe]*$/.test(word)) {
+        return { t: "num", v: parseFloat(word.replace(/^[+-]+(?=[+-])/, "")) || 0, raw: word };
+      }
+      if (word === "true" || word === "false") return { t: "bool", v: word === "true" };
+      if (word === "null") return { t: "null" };
+      return { op: word };
     }
-    if (c === 0x5d) { this.pos++; return "]"; }
-    if (c === 0x7b || c === 0x7d) { this.pos++; return this.next(); } // PostScript braces (Type 4 functions): ignored
-    // a number or an operator
-    const s0 = this.pos;
-    while (this.pos < b.length && isReg(b[this.pos])) this.pos++;
-    if (this.pos === s0) { this.pos++; return this.next(); }
-    let w = "";
-    for (let i = s0; i < this.pos; i++) w += String.fromCharCode(b[i]);
-    // Numbers, including the junk some writers make ("--1", "1.-2", ".")
-    if (/^[+\-.\d]/.test(w) && /^[+\-.\dEe]*$/.test(w)) return { t: "num", v: parseFloat(w.replace(/^[+-]+(?=[+-])/, "")) || 0, raw: w };
-    if (w === "true" || w === "false") return { t: "bool", v: w === "true" };
-    if (w === "null") return { t: "null" };
-    return { op: w };
+    return null;
   }
 
   literal(): Tok {
@@ -149,6 +175,56 @@ export class Lexer {
 }
 
 // Every operator of a content stream, in order.
+function readInlineImage(lx: Lexer, start: number): Op {
+  const bytes = lx.b;
+  const dict = new Map<string, Tok>();
+  for (;;) {
+    const key = lx.next();
+    if (key === null || (typeof key === "object" && "op" in key && key.op === "ID")) break;
+    if (typeof key !== "object" || !("t" in key) || key.t !== "name") continue;
+    const value = lx.next();
+    if (value && typeof value === "object" && "op" in value && value.op === "ID") break;
+    if (value && typeof value === "object" && "t" in value) dict.set(key.v, value);
+  }
+  const delimiter = lx.pos;
+  const first = Math.min(bytes.length, delimiter + (bytes[delimiter] === 13 && bytes[delimiter + 1] === 10 ? 2 : 1));
+  const isEnd = (at: number) =>
+    bytes[at] === 69 && bytes[at + 1] === 73 && (at === first || WS[bytes[at - 1]]) &&
+      (at + 2 >= bytes.length || WS[bytes[at + 2]] || DELIM[bytes[at + 2]]);
+
+  const field = (short: string, long: string) => dict.get(short) ?? dict.get(long);
+  const number = (token?: Tok) => token?.t === "num" ? token.v : NaN;
+  const mask = field("IM", "ImageMask");
+  const isMask = mask?.t === "bool" && mask.v;
+  const color = field("CS", "ColorSpace");
+  const colors = color?.t === "name" ? color.v : "";
+  const channels = isMask || ["G", "DeviceGray", "I", "Indexed"].includes(colors) ? 1
+    : colors === "RGB" || colors === "DeviceRGB" ? 3
+      : colors === "CMYK" || colors === "DeviceCMYK" ? 4 : 0;
+  const w = number(field("W", "Width")), h = number(field("H", "Height"));
+  const bits = isMask ? 1 : number(field("BPC", "BitsPerComponent"));
+  const size = Math.ceil(w * channels * bits / 8) * h;
+  let last = first, end = first;
+  if (!field("F", "Filter") && channels && [1, 2, 4, 8, 16].includes(bits) &&
+      Number.isSafeInteger(w) && Number.isSafeInteger(h) && w > 0 && h > 0 &&
+      Number.isSafeInteger(size) && first + size < bytes.length) {
+    last = first + size;
+    end = last;
+    while (end < bytes.length && WS[bytes[end]]) end++;
+    if (end > last && isEnd(end)) {
+      lx.pos = end + 2;
+      return { op: "BI", args: [{ t: "dict", v: dict }], start, end: lx.pos, data: [first, last] };
+    }
+  }
+  // Filtered or damaged streams may have no calculable byte length.
+  end = first;
+  while (end + 1 < bytes.length && !isEnd(end)) end++;
+  const found = isEnd(end);
+  last = found ? Math.max(first, end - 1) : bytes.length;
+  lx.pos = found ? end + 2 : bytes.length;
+  return { op: "BI", args: [{ t: "dict", v: dict }], start, end: lx.pos, data: [first, last] };
+}
+
 export function parseOps(b: Uint8Array): Op[] {
   const lx = new Lexer(b);
   const ops: Op[] = [];
@@ -162,27 +238,8 @@ export function parseOps(b: Uint8Array): Op[] {
     if (tok === "]" || tok === ">>") continue;
     if (start < 0) start = at;
     if ("op" in tok) {
-      if (tok.op === "BI") {
-        // dictionary pairs up to ID, then binary data up to EI
-        const dict = new Map<string, Tok>();
-        for (;;) {
-          const k = lx.next();
-          if (k === null) break;
-          if (typeof k === "object" && "op" in k && k.op === "ID") break;
-          if (typeof k === "object" && "t" in k && k.t === "name") {
-            const v = lx.next();
-            if (v && typeof v === "object" && "t" in v) dict.set(k.v, v);
-          }
-        }
-        const d0 = lx.pos + 1; // one white-space byte after ID
-        let e = d0;
-        // EI preceded by white space and followed by white space or the end
-        for (; e < b.length - 1; e++) {
-          if (b[e] === 0x45 && b[e + 1] === 0x49 && (e === d0 || WS[b[e - 1]]) && (e + 2 >= b.length || WS[b[e + 2]] || DELIM[b[e + 2]])) break;
-        }
-        lx.pos = Math.min(b.length, e + 2);
-        ops.push({ op: "BI", args: [{ t: "dict", v: dict }], start, end: lx.pos, data: [d0, Math.max(d0, e - 1)] });
-      } else ops.push({ op: tok.op, args, start, end: lx.pos });
+      if (tok.op === "BI") ops.push(readInlineImage(lx, start));
+      else ops.push({ op: tok.op, args, start, end: lx.pos });
       args = [];
       start = -1;
     } else args.push(tok);

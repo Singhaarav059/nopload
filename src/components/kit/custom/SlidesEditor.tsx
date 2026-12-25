@@ -1,4 +1,5 @@
 "use client";
+import {layoutInfo,type LayoutInfo} from "./ed/PageReview";
 
 // The Slides editor: a presentation like PowerPoint, on this device. Slides from layouts
 // and themes; text boxes, shapes, pictures and tables that move, resize and turn with
@@ -133,6 +134,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   const [panel, setPanel] = useState<"" | "new">("");
   const [save, setSave] = useState("pptx");
   const [kept, setKept] = useState<"" | "yes" | "full">("");
+  const [layout,setLayout]=useState<LayoutInfo>();
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [wrapSz, setWrapSz] = useState({ w: 720, h: 405 });
   const [guides, setGuides] = useState<{ x?: number; y?: number; box?: { x: number; y: number; w: number; h: number } }>({});
@@ -502,10 +504,10 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
       if (save === "pptx") setOut({ files: [{ name: `${file}.pptx`, blob: await io.toPptx(d, file), detail: t("{n|one:# slide|other:# slides}", { n: d.slides.length }) }] });
       else if (save === "pdf") {
         const { inFrame, paint } = await import("@/lib/office/topdf");
-        const pdf = await inFrame(io.deckHtml(d, { title: file }), d.w, async (doc) => paint([...doc.querySelectorAll<HTMLElement>(".slide")].map((root) => {
+        const pdf = await inFrame(io.deckHtml(d, { title: file }), d.w, async (doc) => {const source={...layoutInfo(doc.body),pages:d.slides.length};const result=await paint([...doc.querySelectorAll<HTMLElement>(".slide")].map((root) => {
           const r = root.getBoundingClientRect();
           return { root, box: { x: r.left, y: r.top, w: r.width, h: r.height }, size: { w: r.width * 0.75, h: r.height * 0.75 } };
-        }), file));
+        }), file,source.audit);setLayout(source);return result});
         setOut({ pdf: new Blob([pdf as BlobPart], { type: "application/pdf" }), name: `${file}.pdf` });
       } else setOut({ html: io.deckHtml(d, { title: file, player: true }), name: `${file}.html` });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -702,7 +704,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
               {TEMPLATES.map(([key, n, make]) => <button key={key} type="button" className="btn h-9 justify-start" onClick={() => { start(make(), key === "blank" ? t("Presentation") : named(t, TEMPLATE_NAMES, key, n)); setPanel(""); }}>{named(t, TEMPLATE_NAMES, key, n)}</button>)}
             </div>
           </Pop>
-          <Saved out={out} err={err} busy={busy} tool={tool} onClose={() => { setOut(null); setErr(""); }} />
+          <Saved layout={layout} out={out} err={err} busy={busy} tool={tool} onClose={() => { setOut(null); setErr(""); }} />
         </div>
       </div>
 

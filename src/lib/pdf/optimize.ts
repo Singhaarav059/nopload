@@ -549,8 +549,10 @@ export async function repair(file: File): Promise<Output[]> {
     /* fall through */
   }
   {
-    // Last resort: pdf.js is very forgiving. Render what it can read into a fresh PDF.
+    // Keep a record of skipped pages even if some could be rendered.
+    const skipped:NonNullable<Output["skipped"]>=[];
     const src = await openPdf(input);
+    try {
     const out = await PDFDocument.create();
     for (let i = 1; i <= src.numPages; i++) {
       try {
@@ -560,11 +562,12 @@ export async function repair(file: File): Promise<Output[]> {
         const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
         out.addPage([v.width, v.height]).drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
       } catch {
-        /* unreadable page skipped */
+        skipped.push({file:file.name,page:i,code:"unrecoverable"});
       }
     }
     if (!out.getPageCount()) throw new PdfError("unrecoverable", file.name);
-    return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(await out.save()), note: "rebuilt" }];
+    return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(await out.save()), note: "rebuilt", skipped }];
+    }finally{await closePdf(src)}
   }
 }
 

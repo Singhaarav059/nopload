@@ -125,7 +125,7 @@ for (const engine of engines()) {
   await t("Search opens the command bar and finds a tool", async (page) => {
     await page.goto(`${base}/en`, { waitUntil: "networkidle" });
     await page.locator('nav.app-tabbar:visible [data-tab="search"]').click();
-    const box = page.getByRole("combobox");
+    const box = page.locator(".cmd").getByRole("combobox");
     await box.waitFor({ timeout: 5000 });
     await box.fill("merge");
     await page.getByRole("option").first().waitFor({ timeout: 5000 });
@@ -198,7 +198,7 @@ for (const engine of engines()) {
     for (const path of ["/en", "/en/image-tools"]) {
       const res = await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
       if (res.status() >= 400) { out.push(`${path} ${res.status()}`); continue; }
-      const rows = await page.locator("a.tcard:visible").evaluateAll((els) => {
+      const rows = await page.locator("a.tcard:visible, a.tk-o:visible").evaluateAll((els) => {
         const tops = new Map();
         for (const e of els.slice(0, 40)) { const y = Math.round(e.getBoundingClientRect().top); tops.set(y, (tops.get(y) ?? 0) + 1); }
         return [...tops.values()];

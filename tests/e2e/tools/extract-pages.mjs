@@ -6,8 +6,8 @@ const spec = {
   files: ["report.pdf"],
   prepare: async (h) => {
     await h.waitPages(3);
-    await h.thumb(0).click({ force: true });
-    await h.thumb(2).click({ force: true });
+    await h.thumb(0).click();
+    await h.thumb(2).click();
   },
   variants: {
     defaults: {

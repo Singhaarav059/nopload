@@ -9,6 +9,7 @@
 import "./pdfedit.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { StudioShell } from "@/components/editor/StudioShell";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   MousePointer2, Type, ImagePlus, Pencil, Highlighter, Square, Circle, Minus, ArrowUpRight, Eraser, Link2, Signature as SignatureIcon,
@@ -116,7 +117,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const imageInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   // A picture of the page open in the image editor (ImageEdit).
-  const [editingImage, setEditingImage] = useState<{ page: number; id: string } | null>(null);
+  const [editingImage, setEditingImage] = useState<{ page: number; id: string; mode?: "text" | "pictures" } | null>(null);
   const closeImage = useCallback(() => setEditingImage(null), []);
   const failImage = useCallback(() => { setEditingImage(null); setNotes((n) => [...new Set([...n, t("pe2.imageCant")])]); }, [t]);
   const [current, setCurrent] = useState<Uint8Array | null>(null);
@@ -143,6 +144,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     (async () => {
       const raw = new Uint8Array(await file.arrayBuffer());
       const key = await fileKey(raw);
+      if (gone) return;
       keyRef.current = key;
       void tidy();
       const info = await client.open(raw.slice());
@@ -159,7 +161,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
-  useEffect(() => () => client.close(), [client]);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    clearTimeout(closeTimer.current);
+    return () => { closeTimer.current = setTimeout(() => client.close(), 0); };
+  }, [client]);
   // while open, the page knows (the header turns solid; on phones the editor owns the screen)
   useEffect(() => {
     const el = document.documentElement;
@@ -270,21 +276,34 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   });
 
   // ---- edits ----
-  const commitOp = useCallback(async (op: Op) => {
+  const invalidateScan = useCallback((op: Op, history = false) => {
+    if (op.k !== "editImage" && op.k !== "replaceImage" && !(history && op.k === "scanLine")) return;
+    setScanEdit((edit) => edit?.page === op.page ? null : edit);
+    setScan((previous) => {
+      if (!previous[op.page]) return previous;
+      const next = { ...previous };
+      delete next[op.page];
+      return next;
+    });
+  }, []);
+
+  const commitOp = useCallback(async (op: Op, reportFailure = true) => {
     setBusy(true);
     try {
       const r = await client.apply(op);
+      invalidateScan(op);
       setOps((o) => [...o, op]);
       setRedoOps([]);
       if (r.notes.length) setNotes((n) => [...new Set([...n, ...r.notes])]);
       await showBytes(r.bytes, op.k === "pages" ? "all" : r.changed);
       refresh(op.k === "pages" ? Object.keys(models).map(Number) : r.changed);
     } catch (e) {
+      if (!reportFailure) throw e;
       onError(e);
     } finally {
       setBusy(false);
     }
-  }, [client, showBytes, refresh, onError, models]);
+  }, [client, showBytes, refresh, onError, models, invalidateScan]);
 
   const undo = useCallback(async () => {
     if (!ops.length || busy) return;
@@ -292,6 +311,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     try {
       const r = await client.undo();
       const op = ops[ops.length - 1];
+      invalidateScan(op, true);
       setOps((o) => o.slice(0, -1));
       setRedoOps((o) => [...o, op]);
       if (op.k === "pages") { const prev = [...ops].slice(0, -1).reverse().find((x) => x.k === "pages"); applyStructure(prev as Extract<Op, { k: "pages" }> | undefined); }
@@ -301,13 +321,14 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     } finally {
       setBusy(false);
     }
-  }, [ops, busy, client, showBytes, refresh, models]);
+  }, [ops, busy, client, showBytes, refresh, models, invalidateScan]);
   const redo = useCallback(async () => {
     if (!redoOps.length || busy) return;
     setBusy(true);
     try {
       const r = await client.redo();
       const op = redoOps[redoOps.length - 1];
+      invalidateScan(op, true);
       setRedoOps((o) => o.slice(0, -1));
       setOps((o) => [...o, op]);
       if (op.k === "pages") applyStructure(op);
@@ -316,7 +337,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     } finally {
       setBusy(false);
     }
-  }, [redoOps, busy, client, showBytes, refresh, models]);
+  }, [redoOps, busy, client, showBytes, refresh, models, invalidateScan]);
 
   const applyStructure = (op?: Extract<Op, { k: "pages" }>) => {
     setOrder(op ? op.order : Array.from({ length: origCount.current }, (_, i) => i));
@@ -595,17 +616,15 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     if (!line || !doc) return;
     setScanEdit(null);
     setBusy(true);
-    let patch;
     try {
       const { scanPatch } = await import("./scanpatch");
-      patch = await scanPatch(doc.pdf, order.indexOf(page) + 1, line, text);
+      const patch = await scanPatch(doc.pdf, order.indexOf(page) + 1, line, text);
+      await commitOp({ k: "scanLine", page, box: line.box, patch, text, size: line.size }, false);
+      setScan((s) => s[page] ? { ...s, [page]: s[page].map((l) => (l.key === key ? { ...l, text } : l)) } : s);
     } catch (e) {
       setBusy(false);
       onError(e);
-      return;
     }
-    await commitOp({ k: "scanLine", page, box: line.box, patch, text, size: line.size });
-    setScan((s) => ({ ...s, [page]: s[page].map((l) => (l.key === key ? { ...l, text } : l)) }));
   };
 
   // ---- saving ----
@@ -703,7 +722,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const borrowedHere = [...new Set(keysHere.filter((c) => standins[editing!.styles[c.s]?.font]?.[c.g] !== undefined && metricsById.get(editing!.styles[c.s]?.font)?.widths[c.g] === undefined).map((c) => textOfKey(c.g)))];
   const cantDraw = [...new Set(keysHere.filter((c) => standins[editing!.styles[c.s]?.font]?.[c.g] === 0 && c.g.trim()).map((c) => textOfKey(c.g)))];
 
-  const labels = useMemo(() => ({ text: t("pe2.objText"), image: t("pe2.objImage"), shape: t("pe2.objShape"), page: t("pe2.page"), scan: t("pe2.scanLine"), read: t("pe2.readScan") }), [t]);
+  const labels = useMemo(() => ({ text: t("pe2.objText"), image: t("pe2.objImage"), shape: t("pe2.objShape"), page: t("pe2.page"), scan: t("pe2.scanLine"), read: t("pe2.readScan"), editImage: t("pe2.editImage"), editScanText: t("pe2.editScanText") }), [t]);
 
   // The toolbar: what editing needs (choose and edit, add text, add a picture, white-out, sign),
   // the rest under More tools (and any while it's the one in use).
@@ -888,7 +907,8 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
 
   const pageCount = order.length;
   const ui = (
-    <div ref={shell} className="ed pe2" data-phone={phone || undefined} data-busy={busy || undefined}>
+    <StudioShell mode="pdf" ref={shell} className="ed pe2" data-phone={phone || undefined} data-busy={busy || undefined}
+      header={
       <div className="pe2-bar" role="toolbar" aria-label={t("pe2.tools")}>
         {phone && <button type="button" className="pe2-btn" aria-label={t("pe2.pages")} aria-pressed={railOpen} onClick={() => setRailOpen((o) => !o)}><PanelLeft size={18} /></button>}
         <div className="pe2-tools">
@@ -917,16 +937,9 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           : <button type="button" className="btn btn-quiet btn-sm pe2-cancel" onClick={onCancel}><X size={15} aria-hidden /> <span>{t("pe2.close")}</span></button>}
         <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} aria-hidden /> {actionLabel}</button>
         {phone && <button type="button" className="pe2-btn pe2-options" aria-pressed={sheetOpen || !!editing || !!pick} onClick={() => setSheetOpen((o) => !o)}><SlidersHorizontal size={18} aria-hidden /><span>{t("pe2.options")}</span></button>}
-      </div>
-      {restore && !restore.auto && (
-        <div className="pe2-banner" role="status">
-          <span>{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
-          <button type="button" className="btn btn-sm" onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => { void forget(restore.key); setRestore(null); }}>{t("pe2.startFresh")}</button>
-        </div>
-      )}
-      <div className="pe2-body">
-        <nav className="pe2-rail" aria-label={t("pe2.pages")} data-open={railOpen || undefined}>
+      </div>}
+      pages={
+        <nav className="pe2-rail" aria-label={t("pe2.pages")} inert={phone && !railOpen} data-open={railOpen || undefined}>
           <ol>
             {order.map((id, i) => (
               <li key={id} draggable onDragStart={(ev) => ev.dataTransfer.setData("text/x-page", String(id))}
@@ -943,7 +956,8 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               </li>
             ))}
           </ol>
-        </nav>
+        </nav>}
+      viewport={
         <div ref={scroller} className="pe2-scroll" onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd}
           onPointerDown={(ev) => { if (ev.target === ev.currentTarget || (ev.target as HTMLElement).classList.contains("pe2-stage")) onPick(null, [0, 0]); }}>
           <div ref={stage} className="pe2-stage">
@@ -958,6 +972,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
                   preview={preview && preview.page === id ? preview : null} labels={labels}
                   onPick={onPick} onDraw={onDraw} onTransform={onTransform} onVisible={onVisible}
                   onReadScan={reading === null ? readScan : undefined}
+                  onEditScanImage={busy || reading !== null ? undefined : (page, id, mode) => setEditingImage({ page, id, mode })}
                   scanLines={scan[id]} onScanLine={(page, key) => setScanEdit({ page, key, text: scan[page]?.find((l) => l.key === key)?.text ?? "" })}>
                   {e && <TextBox e={e} view={v} measure={measure} onChange={setEditing} onDone={(k) => void finishEditing(k)} onOutside={(at) => {
                     const hit = models[id]?.model.paras.find((q) => q.id !== e.para?.id && insideQuad(q.quad, at));
@@ -982,15 +997,25 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               );
             })}
           </div>
-        </div>
+        </div>}
+      inspector={
         <aside className="pe2-insp" data-open={sheetOpen || !!editing || !!pick || !!linkDraft || !!noteDraft || !!areaDraft || undefined} aria-label={t("pe2.inspector")}>
           {phone && (editing || pick || linkDraft || sheetOpen) && <button type="button" className="pe2-sheet-close" aria-label={t("pe2.closePanel")} onClick={() => { setSheetOpen(false); setPick(null); void finishEditing(true); }}><X size={16} /></button>}
           {inspector}
-        </aside>
-      </div>
+        </aside>}
+      overlays={<>
+      {restore && !restore.auto && (
+        <div className="pe2-banner" role="status">
+          <span>{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
+          <button type="button" className="btn btn-sm" onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => { void forget(restore.key); setRestore(null); }}>{t("pe2.startFresh")}</button>
+        </div>
+      )}
       <input ref={imageInput} type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) await placeImage(await imageFrom(f)); }} />
-      {editingImage && <ImageEdit client={client} page={editingImage.page} id={editingImage.id} name={`${t("pe2.objImage")} · ${t("pe2.page")} ${editingImage.page + 1}`} locale={locale}
-        done={(image) => commitOp({ k: "editImage", page: editingImage.page, id: editingImage.id, image }).then(() => undefined)}
+      {editingImage && <ImageEdit client={client} page={editingImage.page} id={editingImage.id} name={`${t("pe2.objImage")} · ${t("pe2.page")} ${editingImage.page + 1}`} locale={locale} scanMode={editingImage.mode}
+        done={async (image) => {
+          await commitOp({ k: "editImage", page: editingImage.page, id: editingImage.id, image }, false);
+        }}
         close={closeImage} fail={failImage} />}
       <input ref={replaceInput} type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f && pick) await commitOp({ k: "replaceImage", page: pick.page, id: pick.id, image: await imageFrom(f) }); }} />
       {signing && <SignaturePad kind="signature" onClose={() => setSigning(false)} onDone={async (s: SignatureImage) => {
@@ -998,7 +1023,8 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         const blob = await (await fetch(s.url)).blob();
         await placeImage(await imageFrom(blob), currentPage(), 0.3);
       }} />}
-    </div>
+      </>}
+    />
   );
   // phones: the editor owns the screen (over the site's header and tab bar), drawn at the body so no
   // transformed ancestor can pin it

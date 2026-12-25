@@ -24,7 +24,7 @@ import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { PdfConvertBar, PDF_CONVERTERS } from "./PdfConvertBar";
 import { useSplitHints } from "./splitHints";
-import { MergeRepeats, SplitPreview } from "./SplitPreview";
+import { MergePlan, MergeRepeats, SplitPreview } from "./SplitPreview";
 import { ImagePicker } from "./ImagePicker";
 import type { ImageChoice } from "@/lib/pdf/optimize";
 import type { PageItem } from "./PageBoard";
@@ -587,7 +587,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "done") {
     return outputs[0]?.print
       ? <PrintResults outputs={outputs} onReset={reset} />
-      : Results ? <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} /> : null;
+      : Results ? <Results tool={tool} mergeOptions={tool.id==="merge"?options:undefined} outputs={outputs} onReset={reset} egress={runEgress} originals={files} /> : null;
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;
@@ -883,6 +883,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
           {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} />}
+          {tool.id==="merge"&&files.length>1&&<MergePlan files={files} options={options}/>}
           {tool.id === "merge" && files.length > 1 && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />
