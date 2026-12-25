@@ -524,7 +524,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
           {out != null && !busy && !stopped && (fileInput || !auto) && finished(out) && <CoffeeNudge />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? kui(s, tool.input === "files" ? "ws.emptyFiles" : "ws.emptyFile")}</p>}
         </section>
-        {!privateMode && out!=null && <div hidden={busy}><Review tool={tool} o={o} text={text} text2={text2} setText={setText} files={files} status={status} retry={(f) => retryMany(Array.isArray(f) ? f : [f], { text, text2, o })} out={out}/></div>}
+        {!privateMode && out!=null && <div data-kit-review hidden={busy}><Review tool={tool} o={o} text={text} text2={text2} setText={setText} files={files} status={status} retry={(f) => retryMany(Array.isArray(f) ? f : [f], { text, text2, o })} out={out}/></div>}
       </div>
       {panel && (
         <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-sheet={visible.length > 0 ? (sheet ? "open" : "shut") : undefined}>
