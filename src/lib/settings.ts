@@ -12,18 +12,24 @@ const read = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const write = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode: nothing kept */ } };
 
 const kept = (d: Def) => KEPT.has(d.type) && !d.secret && !/password/i.test(d.key);
-// A value this setting can hold: the right kind, and for a list one of its choices (typed values are private).
+// A value this setting can hold: the right kind, and for a list one of its choices (or a typed one where typing is allowed).
 function fits(d: Def, v: unknown) {
   if (d.type === "toggle") return typeof v === "boolean";
   if (d.type === "number" || d.type === "range") return typeof v === "number" ? Number.isFinite(v) : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v);
   if (typeof v !== "string") return false;
-  if (d.type === "select" && d.choices) return d.choices.some((c) => (Array.isArray(c) ? c[0] : c) === v);
+  if (d.type === "select" && d.choices && !d.custom) return d.choices.some((c) => (Array.isArray(c) ? c[0] : c) === v);
   return true;
 }
 
-// Reuse the same allow list for named presets and portable settings.
+// The settings worth keeping on this device: remembered ones and named presets.
+export function localSettings(defs: readonly Def[], v: Record<string, unknown>) {
+  return Object.fromEntries(defs.filter((d) => kept(d) && Object.hasOwn(v, d.key) && fits(d, v[d.key])).map((d) => [d.key, v[d.key]]));
+}
+
+// Settings that leave the device (shared links, exported workflows): fixed choices only. A value
+// someone typed stays in this browser.
 export function portableSettings(defs: readonly Def[], v: Record<string, unknown>) {
-  return Object.fromEntries(defs.filter(d => kept(d) && Object.hasOwn(v, d.key) && fits(d, v[d.key])).map(d => [d.key, v[d.key]]));
+  return Object.fromEntries(defs.filter((d) => kept(d) && Object.hasOwn(v, d.key) && fits({ ...d, custom: undefined }, v[d.key])).map((d) => [d.key, v[d.key]]));
 }
 
 // The settings remembered for this tool that still fit its options.
@@ -33,7 +39,7 @@ export function savedSettings(tool: string, defs: readonly Def[]): Record<string
   let v: Record<string, unknown>;
   try { v = JSON.parse(raw); } catch { return {}; }
   if (!v || typeof v !== "object") return {};
-  return portableSettings(defs, v);
+  return localSettings(defs, v);
 }
 
 // Keeps the settings that differ from the tool's defaults; none differing, nothing is kept.

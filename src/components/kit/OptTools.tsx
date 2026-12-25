@@ -4,7 +4,7 @@
 // and keyboard shortcuts (with a list of them on "?").
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Keyboard, Redo2, Trash2, Undo2 } from "lucide-react";
-import { portableSettings } from "@/lib/settings";
+import { localSettings } from "@/lib/settings";
 import type { Opt, Vals } from "@/lib/kit/types";
 import { useKitWords } from "./words";
 
@@ -44,13 +44,13 @@ export function Presets({ slug, o, apply, opts }: { opts: Opt[]; slug: string; o
   const [name, setName] = useState("");
   const [pick, setPick] = useState("");
   useEffect(() => { queueMicrotask(() => {
-    const safe = load(slug).filter(p => p?.o && typeof p.o === "object").map(p => ({name:p.name, o: portableSettings(opts,p.o) as Vals}));
+    const safe = load(slug).filter(p => p?.o && typeof p.o === "object").map(p => ({name:p.name, o: localSettings(opts,p.o) as Vals}));
     setList(safe);
   }); }, [slug,opts]);
   const save = () => {
     const n = name.trim();
     if (!n) return;
-    const next = [...list.filter((p) => p.name !== n), { name: n, o: portableSettings(opts,o) as Vals }];
+    const next = [...list.filter((p) => p.name !== n), { name: n, o: localSettings(opts,o) as Vals }];
     setList(next); store(slug, next); setNaming(false); setName(""); setPick(n);
   };
   const remove = () => { const next = list.filter((p) => p.name !== pick); setList(next); store(slug, next); setPick(""); };

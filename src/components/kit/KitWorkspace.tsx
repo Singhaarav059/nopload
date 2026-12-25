@@ -428,7 +428,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const button = needsButton && (
     <div className="grid gap-2 kw-go-row">
       {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>{kui(s, "ws.previewFirst")}</button>}
-      <button type="button" className="btn btn-primary kw-go" onClick={() => { setSheet(false); if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
+      <button type="button" className="btn btn-primary kw-go" onClick={() => { if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
         {/* the label swaps by blurring through (motion.css .m-swap), keyed so the new one enters */}
         <span key={busy ? "busy" : "idle"} className="m-swap inline-flex items-center gap-2">
           {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
