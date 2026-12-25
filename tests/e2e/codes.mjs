@@ -91,13 +91,20 @@ await suite(async ({ browser, test }) => {
     return `${vb[1] - 4} modules + quiet zone, PNG ${meta.width} px`;
   });
 
-  await test("Invoice: a UPI QR code with the balance due reads back from the saved PDF", async () => {
+  for (const width of [1280, 390]) await test("Invoice: saved UPI QR and balance at " + width, async () => {
+    await page.setViewportSize({width, height: 844});
     await open(page, "/en/invoice-generator");
+    const settings = page.locator(".tk-grab:visible");
+    if(width===390) await settings.click();
+    await page.locator("main aside summary").filter({ hasText: /^Items$/ }).click();
     await page.locator("#opt-items").fill("Logo design | 1 | 1000");
+    await page.locator("main aside summary").filter({ hasText: /^Money$/ }).click();
     await page.locator("#opt-tax").fill("0");
     await page.locator("#opt-paidAmt").fill("250");
+    await page.locator("main aside summary").filter({ hasText: /^Notes and payment$/ }).click();
     await page.locator("#opt-payqr").selectOption("upi");
     await page.locator("#opt-upi").fill("studio@okbank");
+    if(width===390) await settings.click();
     await page.getByText("balance due ₹750.00").waitFor({ timeout: 20000 });
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.getByRole("button", { name: "Download PDF" }).click()]);
     const dir = mkdtempSync(join(tmpdir(), "e2e-codes-"));

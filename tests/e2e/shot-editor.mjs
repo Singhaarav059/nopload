@@ -9,7 +9,7 @@
 //
 // Numbers: "mean" is the mean absolute difference per channel (0–255) over the region; "bad" the
 // share of its pixels off by more than 40 in any channel.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { open, suite } from "./kit.mjs";
 import { FIXTURES, render, diff } from "./shot/fixtures.mjs";
@@ -20,7 +20,7 @@ const RETYPE_MEAN = 1.0, RETYPE_BAD = 1.0, MOVE_MEAN = 1.0;
 async function load(page, shot) {
   await open(page, PATH);
   await page.locator("input[type=file]").first().setInputFiles(shot);
-  await page.locator("canvas.shot-canvas").waitFor();
+  await page.locator('[data-studio="image"] canvas.shot-canvas').waitFor();
   await page.waitForFunction(() => window.__shot && window.__shot.elems().length > 0, null, { timeout: 60000 });
 }
 const readDone = (page) => page.locator(".shot-read[data-reading=done]").waitFor({ state: "attached", timeout: 120000 });
@@ -71,6 +71,261 @@ await suite(async ({ name, browser, test: run }) => {
   // SHOT_ONLY=regex runs just the matching checks.
   const only = process.env.SHOT_ONLY ? new RegExp(process.env.SHOT_ONLY) : null;
   const test = (label, fn) => (only && !only.test(label) ? Promise.resolve() : run(label, fn));
+  const poster = process.env.SHOT_TEST_POSTER;
+  if (poster) await test("poster content buttons select quickly and export", async () => {
+    const timings = [];
+    for (const touch of process.env.SHOT_TEST_PHONE_ONLY ? [true] : [false, true]) {
+      const context = await browser.newContext({ viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, hasTouch: touch });
+      try {
+        const page = await context.newPage();
+        await load(page, poster);
+        const tools = page.getByRole("group", { name: "Image content editing" });
+        const field = page.locator(".shot-type[data-editing]");
+        const editMode = tools.getByRole("button", { name: "Edit text", exact: true });
+        await editMode.click();
+        const lines = tools.getByRole("combobox", { name: "Recognized text lines" });
+        await lines.locator("option").filter({ hasText: "Choose a text line" }).waitFor({ state: "attached", timeout: 120000 });
+        const point = async (x, y) => {
+          const p = await at(page, x, y);
+          if (touch) await page.touchscreen.tap(...p); else await page.mouse.click(...p);
+        };
+        await point(705, 443);
+        if (await page.evaluate(() => window.__shot.sel()) || await field.count()) throw new Error("The crest artwork was selected in text mode");
+        const openLine = async (label) => {
+          await field.waitFor({ state: "attached", timeout: 8000 }).catch(async () => {
+            throw new Error(`${touch ? "phone" : "desktop"} ${label} did not open. ${await page.locator(".shot-note").allTextContents()} Lines: ${(await lines.locator("option").allTextContents()).join(", ")}`);
+          });
+        };
+        await point(855, 247);
+        await openLine("crest");
+        if (await field.inputValue() !== "DIVINE SAINIK SCHOOL") throw new Error(`Crest read "${await field.inputValue()}"`);
+        await field.press("Escape");
+        await point(1050, 860);
+        await openLine("heading");
+        if (await field.inputValue() !== "CHEMISTRY") throw new Error(`Heading read "${await field.inputValue()}"`);
+        await field.fill("PHYSICS");
+        await field.press("Enter");
+        const [x, y] = await at(page, 855, 106);
+        const tap = () => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+        let began = performance.now();
+        await tap();
+        await openLine("banner");
+        const first = Math.round(performance.now() - began);
+        if (await field.inputValue() !== "DIVINE SAINIK SCHOOL") throw new Error("Banner OCR changed");
+        await field.press("Escape");
+        began = performance.now();
+        await tap();
+        await openLine("banner");
+        const repeat = Math.round(performance.now() - began);
+        await field.fill("SCIENCE CLUB");
+        await field.press("Enter");
+
+        await tools.getByRole("button", { name: "Select text area" }).click();
+        const region = tools.getByRole("button", { name: "Read text here", exact: true });
+        began = performance.now();
+        await drag(page, [272, 1825], [680, 1906]);
+        await region.waitFor({ timeout: 1500 });
+        const box = Math.round(performance.now() - began);
+        await region.click();
+        await field.waitFor({ state: "attached", timeout: 12000 }).catch(async () => {
+          throw new Error(`Region did not open. ${await page.locator(".shot-note").allTextContents()}`);
+        });
+        if (!/Roll No/i.test(await field.inputValue())) throw new Error(`Region read "${await field.inputValue()}"`);
+        await field.fill("Roll No. : 25");
+        await field.press("Enter");
+        await tools.getByRole("button", { name: "Replace images" }).click();
+        await drag(page, [478, 1118], [738, 1513]);
+        const png = await sharp({ create: { width: 260, height: 395, channels: 3, background: "#d82263" } }).png().toBuffer();
+        await tools.getByLabel("Replace selected area").setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: png });
+        await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "image" && o.from === "file"));
+        const { buf } = await exportAs(page);
+        const image = await sharp(buf).metadata(), edits = (await doc(page)).objects;
+        if (image.width !== 1728 || image.height !== 2464 ||
+            !edits.some((o) => o.arc && o.text === "SCIENCE CLUB") ||
+            !edits.some((o) => o.text === "Roll No. : 25") ||
+            !edits.some((o) => o.text === "PHYSICS")) throw new Error("Export lost a text edit or changed the poster size");
+        const title = edits.find((o) => o.text === "PHYSICS");
+        if (title.italic || title.weight < 600) throw new Error(`Title lost its upright bold style: ${title.font}, ${title.weight}, italic=${title.italic}`);
+        const heading = await sharp(buf).extract({ left: 90, top: 765, width: 1550, height: 205 }).removeAlpha().raw().toBuffer();
+        let left = 1550, right = 0;
+        for (let i = 0; i < heading.length; i += 3) {
+          if (heading[i] > 70 || heading[i + 1] > 95) continue;
+          const x = (i / 3) % 1550;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+        }
+        if (right <= left || Math.abs((left + right) / 2 - 775) > 30) throw new Error(`Exported title is off center: ${left}–${right}`);
+        const roll = { left: 275, top: 1828, width: 395, height: 79 };
+        const before = await sharp(poster).extract(roll).removeAlpha().raw().toBuffer();
+        const after = await sharp(buf).extract(roll).removeAlpha().raw().toBuffer();
+        if (before.equals(after)) throw new Error(`Roll number is unchanged in the PNG: ${JSON.stringify(edits.filter((o) => o.text === "Roll No. : 25"))}`);
+        const color = await sharp(buf).extract({ left: 608, top: 1316, width: 1, height: 1 }).raw().toBuffer();
+        if (color[0] !== 216 || color[1] !== 34 || color[2] !== 99) throw new Error("The replacement did not survive PNG export");
+        if (process.env.SHOT_TEST_EXPORT_DIR) writeFileSync(`${process.env.SHOT_TEST_EXPORT_DIR}/controls-${name}-${touch ? "phone" : "desktop"}.png`, buf);
+        timings.push(`${touch ? "phone" : "desktop"} first tap ${first} ms, repeat tap ${repeat} ms, drag and selection ${box} ms`);
+      } finally {
+        await context.close();
+      }
+    }
+    return timings.join("; ");
+  });
+  if (poster) await test("poster wide banner area OCR and scan feedback", async () => {
+    for (const touch of process.env.SHOT_TEST_PHONE_ONLY ? [true] : [false, true]) {
+      const context = await browser.newContext({ viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, hasTouch: touch });
+      try {
+        const page = await context.newPage();
+        await load(page, poster);
+        const tools = page.getByRole("group", { name: "Image content editing" });
+        await tools.getByRole("button", { name: "Select text area" }).click();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await drag(page, [78, 18], [1633, 386]);
+        const selected = await page.evaluate(() => window.__shot.sel());
+        await tools.getByRole("button", { name: "Read text here", exact: true }).click();
+        await page.getByRole("status").filter({ hasText: "Reading selected area…" }).waitFor({ timeout: 2000 });
+        const field = page.locator(".shot-type[data-editing]");
+        await field.waitFor({ state: "attached", timeout: 20000 }).catch(async () => { throw new Error(`Area did not open from ${JSON.stringify(selected)}. ${await page.locator(".shot-note").allTextContents()}`); });
+        if (await field.inputValue() !== "DIVINE SAINIK SCHOOL") throw new Error(`Wide area read "${await field.inputValue()}"`);
+        await field.fill("SCIENCE CLUB");
+        await field.press("Enter");
+        if (!(await doc(page)).objects.some((o) => o.text === "SCIENCE CLUB" && o.arc)) throw new Error("Area edit lost the banner curve");
+        await tools.getByRole("button", { name: "Edit text", exact: true }).click();
+        const status = page.getByRole("status").filter({ hasText: "Scanning image for text…" });
+        await status.waitFor({ timeout: 2000 });
+        if (await status.locator(".shot-scan-sweep").evaluate((el) => getComputedStyle(el).animationName) !== "shot-scan-sweep") throw new Error("Scan animation did not run");
+        await status.waitFor({ state: "detached", timeout: 120000 });
+        const list = tools.getByRole("combobox", { name: "Recognized text lines" });
+        await list.locator("option").filter({ hasText: "DIVINE SAINIK SCHOOL" }).first().waitFor({ state: "attached", timeout: 5000 });
+        const detected = await page.evaluate(() => {
+          const elems = window.__shot.elems(), reads = window.__shot.reads();
+          return {
+            unique: new Set(elems.map((e) => e.id)).size === elems.length,
+            school: elems.filter((e) => e.arc && reads[e.id] === "DIVINE SAINIK SCHOOL").map((e) => e.w),
+          };
+        });
+        if (!detected.unique || !detected.school.some((w) => w < 500) || !detected.school.some((w) => w > 1000)) {
+          throw new Error(`Expected separate banner and crest lines after simultaneous scans: ${JSON.stringify(detected)}`);
+        }
+        const { buf } = await exportAs(page);
+        if (process.env.SHOT_TEST_EXPORT_DIR) writeFileSync(`${process.env.SHOT_TEST_EXPORT_DIR}/area-${name}-${touch ? "phone" : "desktop"}.png`, buf);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+  if (poster) await test("poster curved banner and seals export in place", async () => {
+    for (const touch of [false, true]) {
+      const context = await browser.newContext({
+        viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+        hasTouch: touch,
+      });
+      try {
+        const page = await context.newPage();
+        await load(page, poster);
+        const originals = new Map();
+        let bannerId;
+        for (const [label, x, y, replacement] of [
+          ["banner", 855, 106, "SCIENCE CLUB"],
+          ["crest", 854, 247, "DIVINE SCIENCE SCHOOL"],
+          ["seal", 518, 2030, "माध्यमिक शिक्षा"],
+          ["ribbon", 518, 2337, "विद्या ददाति विनयम्"],
+        ]) {
+          const p = await at(page, x, y);
+          if (touch) await page.touchscreen.tap(...p); else await page.mouse.click(...p);
+          const field = page.locator(".shot-type[data-editing]");
+          await field.waitFor({ state: "attached", timeout: 15000 });
+          const original = await field.inputValue();
+          const before = await page.evaluate(() => window.__shot.shown().objects.at(-1));
+          if (!before.arc) throw new Error(`${label} opened as straight text: "${original}"`);
+          if (label === "seal" && !/^केन्?द्रीय माध्यमिक शिक्षा बोर्ड$/u.test(original)) throw new Error(`Hindi seal read as "${original}"`);
+          if (label === "ribbon" && original !== "असतो मा सद्गमय") throw new Error(`Ribbon read as "${original}"`);
+          if (label === "ribbon" && before.arc.R >= 0) throw new Error("Ribbon lost its upward curve");
+          originals.set(before.id, before);
+          if (label === "banner") bannerId = before.id;
+          console.log(`${touch ? "phone" : "desktop"} ${label}: ${original} (radius ${Math.round(before.arc.R)})`);
+          await field.fill(replacement);
+          await field.press("Enter");
+        }
+        const { buf } = await exportAs(page);
+        const image = await sharp(buf).metadata();
+        if (image.width !== 1728 || image.height !== 2464) throw new Error("Export changed poster dimensions");
+        const edits = (await doc(page)).objects.filter((object) => object.kind === "text");
+        if (edits.length !== 4 || edits.some((edit) => !edit.arc)) throw new Error("Export lost a curved edit");
+        if (edits.find((edit) => edit.id === bannerId)?.font !== "sys-georgia") throw new Error("The banner lost its serif face");
+        for (const edit of edits) {
+          const before = originals.get(edit.id);
+          if (!before || Math.abs(edit.arc.R - before.arc.R) > 0.01 ||
+              Math.abs(edit.arc.a - before.arc.a) > 0.001 ||
+              Math.abs(edit.x + edit.anc.w / 2 - before.x - before.anc.w / 2) > 0.1) {
+            throw new Error("A replacement moved off its original curve");
+          }
+        }
+        if (process.env.SHOT_TEST_EXPORT_DIR) {
+          writeFileSync(`${process.env.SHOT_TEST_EXPORT_DIR}/poster-${name}-${touch ? "phone" : "desktop"}.png`, buf);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  });
+  if (poster) await test("poster card edits each line independently and exports", async () => {
+    for (const touch of [false, true]) {
+      const ctx = await browser.newContext({
+        viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+        hasTouch: touch,
+      });
+      try {
+        const page = await ctx.newPage();
+        await load(page, poster);
+        for (const [x, y, original, replacement] of [
+          [439, 1585, /SUBMITTED BY/i, "PREPARED BY"],
+          [448, 1701, /^(?!SUBMITTED\b)[A-Z]{3,} [A-Z]{3,}$/, "TEST STUDENT"],
+          [420, 1782, /XII A4/i, "XII B1"],
+          [564, 1875, /Roll No.*14/i, "Roll No. : 15"],
+          [270, 1933, /Board Roll No/i, "Board Roll No. : 210"],
+        ]) {
+          const [a, b] = await at(page, x, y);
+          const start = Date.now();
+          if (touch) await page.touchscreen.tap(a, b); else await page.mouse.click(a, b);
+          const field = page.locator(".shot-type[data-editing]");
+          await field.waitFor({ state: "attached", timeout: 15000 }).catch(async (error) => {
+            const detail = await page.evaluate(([a, b]) => ({
+              hit: document.elementFromPoint(a, b)?.className,
+              selection: window.__shot.sel(),
+              note: document.querySelector(".shot-note")?.textContent,
+              timing: window.__clickTimes,
+            }), [a, b]);
+            throw new Error(`${touch ? "phone" : "desktop"} ${original}: ${JSON.stringify(detail)}\n${error.message}`);
+          });
+          const current = await field.inputValue();
+          console.log(`poster ${touch ? "phone" : "desktop"} ${current}: ${Date.now() - start} ms`);
+          if (!original.test(current)) throw new Error(`Expected ${original}, opened "${current}"`);
+          await field.fill(replacement);
+          await field.press("Enter");
+        }
+        const { buf } = await exportAs(page);
+        const { width, height } = await sharp(buf).metadata();
+        if (width !== 1728 || height !== 2464) throw new Error("Poster export changed dimensions");
+        if ((await doc(page)).objects.filter((object) => object.kind === "text").length !== 5) throw new Error("Poster lines were not kept as separate edits");
+        const baseline = await sharp(poster).removeAlpha().raw().toBuffer();
+        const exported = await sharp(buf).removeAlpha().raw().toBuffer();
+        const changed = [0, 0, 0, 0, 0];
+        let outside = 0;
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 3;
+          if (Math.abs(baseline[i] - exported[i]) < 30 &&
+              Math.abs(baseline[i + 1] - exported[i + 1]) < 30 &&
+              Math.abs(baseline[i + 2] - exported[i + 2]) < 30) continue;
+          if (x > 865 || y < 1535 || y > 1985) outside++;
+          else changed[y < 1640 ? 0 : y < 1735 ? 1 : y < 1830 ? 2 : y < 1905 ? 3 : 4]++;
+        }
+        if (outside || changed.some((count) => count < 100)) {
+          throw new Error(`PNG pixel changes by line: ${changed.join(", ")}; outside card: ${outside}`);
+        }
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
   // ---------------------------------------------------------------- retype, against the truth
   // One fixture's lines retyped and compared with the same page drawn with the new words. `ctx`:
   // options for the browser context (an init script that changes what the editor measures).
@@ -333,13 +588,16 @@ await suite(async ({ name, browser, test: run }) => {
 
   // A picture in the picture (the chat's round avatar), replaced with a picture file: the old
   // one taken out, the new one fitted into its box.
-  await test("a picture in the picture is replaced with a file, fitted into its place", async () => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  for (const touch of [false, true]) await test(`a picture in the picture is replaced and exported on ${touch ? "phone" : "desktop"}`, async () => {
+    const page = await browser.newPage({
+      viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      hasTouch: touch,
+    });
     try {
       const shot = await render(browser, "chat", {}, 1);
       await load(page, shot);
       const a = shot.boxes.avatar, p = await at(page, a.x + a.w / 2, a.y + a.h / 2);
-      await page.mouse.click(p[0], p[1]);
+      if (touch) await page.touchscreen.tap(p[0], p[1]); else await page.mouse.click(p[0], p[1]);
       await page.waitForFunction(() => window.__shot.sel()?.k === "el", null, { timeout: 15000 });
       const png = await sharp({ create: { width: 60, height: 30, channels: 4, background: { r: 20, g: 180, b: 60, alpha: 1 } } }).png().toBuffer();
       await page.locator(".shot-side label.shot-file", { hasText: "Replace with a picture" }).locator("input[type=file]").setInputFiles({ name: "new.png", mimeType: "image/png", buffer: png });
@@ -348,6 +606,9 @@ await suite(async ({ name, browser, test: run }) => {
       if (!fill) throw new Error("the old picture wasn't taken out");
       const cx = img.x + img.w / 2, cy = img.y + img.h / 2;
       if (Math.abs(cx - (a.x + a.w / 2)) > 3 || Math.abs(cy - (a.y + a.h / 2)) > 3 || img.w > a.w + 3 || Math.abs(img.w / img.h - 2) > 0.05) throw new Error(`placed at ${JSON.stringify({ x: img.x, y: img.y, w: img.w, h: img.h })} for ${JSON.stringify(a)}`);
+      const { buf } = await exportAs(page);
+      const rgb = await sharp(buf).extract({ left: Math.round(cx), top: Math.round(cy), width: 1, height: 1 }).raw().toBuffer();
+      if (rgb[0] !== 20 || rgb[1] !== 180 || rgb[2] !== 60) throw new Error("The exported image is missing its replacement");
       return `${img.w}×${img.h} at ${Math.round(img.x)},${Math.round(img.y)} in the avatar's ${Math.round(a.w)}×${Math.round(a.h)}`;
     } finally { await page.close(); }
   });
@@ -369,7 +630,7 @@ await suite(async ({ name, browser, test: run }) => {
         const el = await page.evaluate(() => { const rd = window.__shot.reads(); const e = window.__shot.elems().find((q) => q.arc); return e && { x: e.x, y: e.y, w: e.w, h: e.h, text: rd[e.id], arc: e.arc, up: e.up }; });
         if (!el || el.text !== "SUMMER BOOK FAIR") throw new Error(`curved line read as ${JSON.stringify(el?.text)}`);
         // A click on its middle letters.
-        const mid = await page.evaluate(({ arc, up }) => { const t = up.x + up.w / 2, v = up.y + up.h / 2, r = arc.R - v; return [arc.cx + r * Math.sin(t / arc.R), arc.cy - r * Math.cos(t / arc.R)]; }, el);
+        const mid = await page.evaluate(({ arc, up }) => { const a = (arc.a ?? 0) + (up.x + up.w / 2) / arc.R, r = arc.R - up.y - up.h / 2; return [arc.cx + r * Math.sin(a), arc.cy - r * Math.cos(a)]; }, el);
         const p = await at(page, mid[0], mid[1]);
         await page.mouse.click(p[0], p[1]);
         await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
@@ -380,17 +641,14 @@ await suite(async ({ name, browser, test: run }) => {
         await page.keyboard.press("Enter");
         const o = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === "WINTER BOOK FAIR");
         if (!o?.arc || Math.sign(o.arc.R) !== Math.sign(R) || Math.abs(Math.abs(o.arc.R) - r) > r * 0.15) throw new Error(`set as ${JSON.stringify(o?.arc)}`);
-        // Found but not read (as a line the reader can't make out would be): chosen as an area, and
-        // typed over on the same circle, not set level.
+        // Unread lettering can be typed over directly on its detected curve.
         await load(page, shot);
         await readDone(page);
         await page.evaluate(() => { window.__shotNoRead = true; });
         const p2 = await at(page, mid[0] + 40, mid[1]);
         await page.mouse.click(p2[0], p2[1]);
-        await page.waitForFunction(() => window.__shot.sel()?.k === "area", null, { timeout: 30000 });
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]") && document.activeElement.value === "", null, { timeout: 30000 });
         await page.evaluate(() => { window.__shotNoRead = false; });
-        await page.getByRole("button", { name: "Type over it" }).click();
-        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
         await page.keyboard.type("SPRING BOOK FAIR");
         await page.keyboard.press("Enter");
         const o2 = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === "SPRING BOOK FAIR");
@@ -455,6 +713,15 @@ await suite(async ({ name, browser, test: run }) => {
         const v = await page.evaluate(() => document.activeElement.value);
         rows.push(`${touch ? "tap" : "click"}: "${v}"`);
         if (v !== "Electric Charges") throw new Error(`${touch ? "tap" : "click"} gave "${v}"`);
+        const { buf } = await exportAs(page);
+        const expected = await page.locator(".shot-canvas").evaluate((canvas) => canvas.toDataURL().split(",")[1]);
+        const pixels = (png) => sharp(png).ensureAlpha().raw().toBuffer();
+        if (!(await pixels(buf)).equals(await pixels(Buffer.from(expected, "base64")))) {
+          throw new Error("Exported PNG differs from the edited canvas");
+        }
+        if (!(await doc(page)).objects.some((object) => object.kind === "text" && object.text === v)) {
+          throw new Error("Export did not commit the active text edit");
+        }
       } finally { await ctx.close(); }
     }
     return rows.join("; ");

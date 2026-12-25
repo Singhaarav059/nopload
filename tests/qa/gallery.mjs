@@ -240,6 +240,10 @@ async function tray(page) {
   must(await page.locator("[data-tray]").getByRole("status").filter({ hasText: /left out/i }).count() === 1, "the .txt in the ZIP wasn't reported");
   must(await page.locator("[data-tray-retry]").count() === 1, "no Retry on the failed file");
   must(/3 files .* 1 failed/.test(await page.locator("[data-tray-limits]").innerText()), "limits line");
+  const failedGroup=page.getByRole("button",{name:"Retry failed (1)"});
+  await failedGroup.click();
+  await failedGroup.waitFor();
+  must(await page.locator("[data-gallery-item]").count()===2,"retry changed successful files");
   await page.locator("[data-tray-sort]").selectOption("name");
   must((await rows()).join() === "a-small.png,b-big.png,c-broken.png", `sorted: ${(await rows()).join(", ")}`);
   await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item")?.replace(/\.[^.]+$/, "") === "a-small", null, { timeout: 30000 });
@@ -295,6 +299,8 @@ async function compare(page) {
   // First-file preview: one result, then all of them.
   await openKitSettings(page);
   await page.locator("[data-kit-first-toggle]").check();
+  const opened = page.locator(".kw-panel[data-sheet=open] .tk-grab");
+  if (await opened.isVisible()) await opened.click();
   await page.waitForSelector("[data-kit-preview-note]", { timeout: 30000 });
   must(/a\.png/.test(await page.locator("[data-kit-preview-note]").innerText()), "preview note names the wrong file");
   await page.locator("[data-kit-run]").click();

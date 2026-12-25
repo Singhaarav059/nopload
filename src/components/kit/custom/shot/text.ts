@@ -71,12 +71,12 @@ export function layout(t: TextO): Layout {
   return out;
 }
 // A text with an anchor (a retyped line that was centred or set right), placed so that point
-// stays where it was: its left edge moved for its width now. (Level text only: a turned or
-// curved line keeps its own way of being placed.)
+// stays where it was: its left edge moved for its width now. An arc uses the midpoint
+// of its baseline as the anchor.
 // `fit` (typing): words wider than the room the line has are set smaller to fit it.
 export function anchored(t: TextO, fit = false): TextO {
   const anc = t.anc;
-  if (!anc || t.arc || t.rot) return t;
+  if (!anc || t.rot) return t;
   if (fit && anc.max) {
     const s = anc.s ?? t.size, W0 = layout({ ...t, size: s }).width;
     const size = W0 > anc.max ? Math.max(6, s * (anc.max / W0)) : s;

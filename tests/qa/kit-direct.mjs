@@ -259,6 +259,7 @@ async function main() {
       if (t.custom) { runs.push({ slug: t.slug, family: t.family, variant: "-", status: "custom", detail: `custom screen "${t.custom}" (kit-custom.mjs)` }); continue; }
       const vs = variants(t).filter((v) => !caseFilter || caseFilter.test(v.name));
       for (const v of vs) {
+        if (process.env.QA_TRACE) console.log(t.slug, v.name);
         const media = /audio|video|gif|frames|sprite/.test(t.accept ?? "") || /video|audio|gif/.test(t.slug);
         const limit = v.perf ? 60000 : media ? 45000 : 15000;
         ctx.foreign = [];

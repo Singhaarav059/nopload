@@ -14,7 +14,18 @@ function clock(ms: number, cs = true) {
 }
 
 // Event handlers read the clock through this; render reads it only via useNow.
-const tnow = () => performance.now();
+// Some devices suspend the monotonic clock while locked. Account for the
+// missing interval on return, without accumulating ordinary interval drift.
+let slept = 0;
+const tnow = () => performance.now() + slept;
+let hiddenAt: [number, number] | undefined;
+function reconcile() {
+  if (document.hidden) { hiddenAt ??= [Date.now(), performance.now()]; return; }
+  if (!hiddenAt) return;
+  const gap = Date.now() - hiddenAt[0] - (performance.now() - hiddenAt[1]);
+  if (gap > 1000) slept += gap;
+  hiddenAt = undefined;
+}
 const setTitle = (t: string) => { document.title = t; };
 
 // The current time, refreshed every `ms` while `on`.
@@ -23,7 +34,11 @@ function useNow(on: boolean, ms = 33) {
   useEffect(() => {
     if (!on) return;
     const f = () => set(tnow()), first = setTimeout(f, 0), h = setInterval(f, ms);
-    return () => { clearTimeout(first); clearInterval(h); };
+    const wake=()=>{reconcile(); f()};
+    reconcile();
+    document.addEventListener("visibilitychange",wake);
+    window.addEventListener("pageshow",wake);
+    return () => { hiddenAt=undefined;clearTimeout(first); clearInterval(h); document.removeEventListener("visibilitychange",wake);window.removeEventListener("pageshow",wake); };
   }, [on, ms]);
   return t;
 }

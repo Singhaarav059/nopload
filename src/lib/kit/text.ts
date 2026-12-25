@@ -3,7 +3,7 @@ import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog,
 import { markdownToHtml, markdownToc, markdownWithToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
 import { smsResult } from "./sms-result";
-import { PDF_EXTRA_TOOLS } from "./pdf";
+import { PDF_DOCUMENT_PAIRS as docOwn } from "./pdf";
 import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
 // User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
@@ -895,9 +895,6 @@ const textConv: KitTool = t({
 // ── Documents through the same converter: PDF and Word (.docx) in; PDF, Word, Rich Text and
 // EPUB out. PDF to Text, PDF to HTML, Text to PDF and Markdown to PDF (once PDF extras of their
 // own) do that work, with their settings; their pages are this tool set to the pair.
-const DOC_PAIRS = ["pdf-to-text", "pdf-to-html", "text-to-pdf", "markdown-to-pdf"];
-const docOwn: Record<string, KitTool> = Object.fromEntries(DOC_PAIRS.map((x) => [x, PDF_EXTRA_TOOLS.find((y) => y.slug === x)!]));
-for (const x of DOC_PAIRS) PDF_EXTRA_TOOLS.splice(PDF_EXTRA_TOOLS.indexOf(docOwn[x]), 1);
 const DOC_IN: [string, string][] = [["pdf", "PDF"], ["docx", "Word (.docx)"]];
 const DOC_OUT: [string, string][] = [["pdf", "PDF"], ["docx", "Word (.docx)"], ["rtf", "Rich Text (.rtf)"], ["epub", "EPUB (e-book)"]];
 const optOf = (slug: string, key: string) => docOwn[slug].opts!.find((x) => x.key === key)!;

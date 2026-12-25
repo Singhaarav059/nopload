@@ -51,7 +51,9 @@
 /* ---------------------------------------------------------------- reusable motions */
 /* unfold: the element opens down from a crease at its top edge as it scrolls into view (once per pass;
    at rest without scroll-timeline support). The parent gives the perspective. */
-@keyframes m-unfold { from { transform: rotateX(-72deg); opacity: 0.25; } to { transform: none; opacity: 1; } }
+/* Keep partially visible instructions and links legible throughout entry. */
+@keyframes m-unfold { from { transform: rotateX(-10deg); } to { transform: none; } }
+.m-unfold:focus-within { animation: none; }
 @keyframes m-feed { from { clip-path: inset(0 0 100% 0); transform: translateY(-14px); } to { clip-path: inset(0); transform: none; } }
 @keyframes m-flip { from { transform: rotateY(-88deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
 @supports (animation-timeline: view()) {

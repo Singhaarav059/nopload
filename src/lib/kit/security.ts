@@ -437,11 +437,11 @@ export const SECURITY_TOOLS: KitTool[] = [
       { ...tx("hint", "Password hint on the page (optional)", "", "Our usual one plus the year"), when: { key: "as", is: ["page"] } },
       { ...tog("showName", "Show the file's name before it's opened"), when: { key: "as", is: ["page"] } },
     ],
-    run: async ({ files, o, progress }) => {
+    run: async ({ files, o, progress, signal }) => {
       const page = o.as !== "allkit", out = [];
       let i = 0;
       for (const f of files) {
-        const p = (x: number) => progress((i + x) / files.length);
+        signal?.throwIfAborted(); const p = (x: number) => {signal?.throwIfAborted();progress((i + x) / files.length);signal?.throwIfAborted()};
         out.push(page
           ? { name: `${f.name.replace(/\.[^.]+$/, "") || f.name} (locked).html`, blob: await selfOpeningPage(f, f.name, String(o.pass), { hint: String(o.hint ?? ""), showName: !!o.showName }, p) }
           : { name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), p) });
@@ -451,7 +451,7 @@ export const SECURITY_TOOLS: KitTool[] = [
         ? km("Send the .html file: it opens in any browser with the password. Email previews block it, so the recipient saves it first. Keep the password safe: without it the file can't be opened.")
         : km("Keep the password safe: without it the file can't be opened.") };
     } }),
-  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open an .allkit file, or a self-opening page, with its password", input: "files", accept: ".allkit,.nopload,.html,.htm", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { const p = (x: number) => progress((i + x) / files.length); out.push(/\.html?$/i.test(f.name) ? await openSelfOpening(f, String(o.pass), p) : { name: f.name.replace(/\.(allkit|nopload)$/, ""), blob: await decryptFile(f, String(o.pass), p) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
+  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open an .allkit file, or a self-opening page, with its password", input: "files", accept: ".allkit,.nopload,.html,.htm", live: false, opts: [pw("pass")], run: async ({ files, o, progress, signal }) => { const out = []; let i = 0; for (const f of files) { signal?.throwIfAborted(); const p = (x: number) => {signal?.throwIfAborted();progress((i + x) / files.length);signal?.throwIfAborted()}; out.push(/\.html?$/i.test(f.name) ? await openSelfOpening(f, String(o.pass), p) : { name: f.name.replace(/\.(allkit|nopload)$/, ""), blob: await decryptFile(f, String(o.pass), p) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text (AES-256-GCM) you can paste anywhere", input: "text", live: false, actionLabel: "Encrypt", sample: "Meet at the café at 6.", opts: [pw("pass"), pw("pass2", "Password again"), sel("as", "Output", [["b64", "Base64 (one line)"], ["url", "URL-safe (for links)"], ["block", "Block with header (for email)"]])], run: async ({ text, o }) => {
     if (!String(o.pass)) return { error: km("Choose a password.") };
     if (String(o.pass2) && o.pass2 !== o.pass) return { error: km("The two passwords don't match.") };

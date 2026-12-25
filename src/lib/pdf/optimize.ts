@@ -563,6 +563,8 @@ export async function repair(file: File): Promise<Output[]> {
       throw failure;
     });
     const out = await PDFDocument.create();
+    // The pages that couldn't be drawn are reported, not dropped without a word.
+    const skipped: NonNullable<Output["skipped"]> = [];
     try {
       // Never silently drop a protected document's permissions in the image fallback.
       if ((await src.getPermissions()) !== null) throw new PdfError("encrypted", file.name);
@@ -574,12 +576,12 @@ export async function repair(file: File): Promise<Output[]> {
           const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
           out.addPage([v.width, v.height]).drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
         } catch {
-          /* unreadable page skipped */
+          skipped.push({ file: file.name, page: i, code: "unrecoverable" });
         }
       }
     } finally { await closePdf(src); }
     if (!out.getPageCount()) throw new PdfError("unrecoverable", file.name);
-    return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(await out.save()), note: "rebuilt" }];
+    return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(await out.save()), note: "rebuilt", skipped }];
   }
 }
 

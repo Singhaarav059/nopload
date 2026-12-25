@@ -68,7 +68,7 @@ async function objects(doc: PdfDoc) {
   return { all, N, PDFRawStream, PDFDict };
 }
 
-export const PDF_EXTRA_TOOLS: KitTool[] = [
+const pdfTools: KitTool[] = [
   // No viewer here: /pdf-viewer is the main PDF Viewer (src/lib/tools.ts, id "view").
   p({ slug: "pdf-slideshow", name: "PDF Slideshow", desc: "Present a PDF full screen like slides: keys, clicks, auto-advance and a clock", keywords: "presentation present fullscreen slides deck", input: "none", custom: "slides" }),
   p({ slug: "pdf-to-text", name: "PDF to Text", desc: "All the text of a PDF, or chosen pages, as plain text or Markdown, with lines joined into paragraphs", featured: true, pdfTool: "ocr-pdf", opts: [tx("pages", "Pages (blank = all)", "", "1-3, 5"), sel("marks", "Between pages", [["line", "--- Page 3 ---"], ["md", "## Page 3 (Markdown heading)"], ["ff", "Form feed (for printers)"], ["none", "Nothing"]]), tog("unwrap", "Join broken lines into paragraphs", true), tog("dehead", "Drop lines repeated on most pages (headers, footers)")], run: async ({ files, o, progress }) => {
@@ -341,4 +341,10 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
   } }),
 ];
 // One-file tools that make files take many: each is done on its own with the same settings.
-batchSome(PDF_EXTRA_TOOLS, ["pdf-to-text", "pdf-to-html", "pdf-image-extractor", "pdf-odd-even-pages", "reverse-pdf", "duplicate-pdf-pages", "insert-blank-pages", "split-pdf-pages-in-half", "add-date-to-pdf", "pdf-margins"]);
+batchSome(pdfTools, ["pdf-to-text", "pdf-to-html", "pdf-image-extractor", "pdf-odd-even-pages", "reverse-pdf", "duplicate-pdf-pages", "insert-blank-pages", "split-pdf-pages-in-half", "add-date-to-pdf", "pdf-margins"]);
+
+// Pair pages run inside the text converter. Partition once at the source
+// so hot-reloading that converter never mutates an imported registry.
+const pairs = new Set(["pdf-to-text", "pdf-to-html", "text-to-pdf", "markdown-to-pdf"]);
+export const PDF_DOCUMENT_PAIRS = Object.fromEntries(pdfTools.filter(t => pairs.has(t.slug)).map(t => [t.slug, t]));
+export const PDF_EXTRA_TOOLS = pdfTools.filter(t => !pairs.has(t.slug));

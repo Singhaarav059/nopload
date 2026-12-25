@@ -13,6 +13,9 @@ const spec = {
     "add a file, delete a page": {
       set: async (h) => {
         await h.pick(["report-v2.pdf"]);
+        // Mobile thumbnails are loaded when their cards enter the board viewport.
+        const cards=h.page.locator("[data-page-board] li");
+        await cards.nth(5).scrollIntoViewIfNeeded();
         await h.waitPages(6);
         const first = h.page.locator("main [data-page-board] > li").first();
         await first.hover();

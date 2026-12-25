@@ -83,7 +83,7 @@ const state = {}; // files one spec leaves for a later one (protect → unlock)
 for (const lang of langs) {
   let foreign = [];
   const context = async (serviceWorkers) => {
-    const c = await browser.newContext({ acceptDownloads: true, locale: lang, viewport: { width: 1440, height: 900 }, serviceWorkers });
+    const c = await browser.newContext({ acceptDownloads: true, locale: lang, ...(process.argv.includes("--phone")?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1440,height:900}}), serviceWorkers });
     await c.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol), (r) => {
       foreign.push(new URL(r.request().url()).host);
       return r.abort();

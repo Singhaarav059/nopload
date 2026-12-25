@@ -92,7 +92,7 @@ for (const engine of engines()) {
       return `after Swap and reload: ${now}`;
     } finally { await ctx.close(); }
   });
-  await R.test(engine, "Pair page: a file only \"Any\" takes switches From to Any, not left out", async () => {
+  await R.test(engine, "Pair page: a WAV file switches From to WAV", async () => {
     const page = await browser.newPage();
     try {
       await page.goto(`${base}/en/mov-to-mp4`, { waitUntil: "networkidle" });
@@ -100,13 +100,13 @@ for (const engine of engines()) {
       must((await from.inputValue()) === "mov", `mov-to-mp4 From is ${await from.inputValue()}`);
       await page.waitForTimeout(500);
       await page.locator("[data-kit-tool] input[type=file]:not([webkitdirectory]):not([data-from-file])").first().setInputFiles(join(FX, "tone.wav"));
-      await page.waitForFunction(() => document.querySelector("[data-kit-convert] select")?.value === "any", null, { timeout: 5000 })
+      await page.waitForFunction(() => document.querySelector("[data-kit-convert] select")?.value === "wav", null, { timeout: 5000 })
         .catch(() => { throw new Error("From stayed MOV"); });
       const go = page.locator("button.kw-go").first();
       must(!(await go.isDisabled()), "the WAV wasn't added: Process stays disabled");
       const note = await page.locator("[data-kit-tool]").innerText();
-      must(!/left out/.test(note) && /From set to/.test(note), `note: ${note.match(/.*(left out|From set).*/)?.[0]}`);
-      return "tone.wav on mov-to-mp4: From → Any, file added";
+      must(!/left out/.test(note) && /WAV/i.test(await page.locator("[data-detected-format]").innerText()), "No format change announcement");
+      return "tone.wav on mov-to-mp4: From → WAV, file added";
     } finally { await page.close(); }
   });
   await browser.close();

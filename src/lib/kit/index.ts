@@ -14,17 +14,21 @@ import { SOCIAL_TOOLS } from "./social";
 import { MEDIA_TOOLS } from "./media";
 import { PDF_EXTRA_TOOLS } from "./pdf";
 
-export const KIT: KitTool[] = [
+const tools: KitTool[] = [
   ...IMAGE_TOOLS, ...PDF_EXTRA_TOOLS, ...DATA_TOOLS, ...DEV_TOOLS, ...TEXT_TOOLS, ...DESIGN_TOOLS,
   ...FILE_TOOLS, ...UTILITY_TOOLS, ...BUSINESS_TOOLS, ...SOCIAL_TOOLS, ...SECURITY_TOOLS, ...MEDIA_TOOLS,
 ];
 
-// The tools lists show: a pair's page ("JPG to PNG") is reached through its converter.
+// Keep family exports unchanged across repeated development reloads.
+export const pairsOf = (slug: string) => tools.filter((t) => t.under === slug);
+export const KIT: KitTool[] = tools.map((t) => {
+  if (t.under) return t;
+  const pairs = pairsOf(t.slug);
+  if (!pairs.length) return t;
+  const keywords = [t.keywords, ...pairs.map((x) => x.name.toLowerCase())].filter(Boolean).join(" ");
+  return { ...t, keywords };
+});
 export const KIT_LISTED = KIT.filter((t) => !t.under);
-// A converter's pair pages, for its "Popular conversions" links.
-export const pairsOf = (slug: string) => KIT.filter((t) => t.under === slug);
-// A converter is found by the names of its pairs too.
-for (const t of KIT_LISTED) { const p = pairsOf(t.slug); if (p.length) t.keywords = [t.keywords, ...p.map((x) => x.name.toLowerCase())].filter(Boolean).join(" "); }
 
 const bySlug = new Map(KIT.map((t) => [t.slug, t]));
 export const kitBySlug = (slug: string) => bySlug.get(slug);

@@ -25,7 +25,7 @@ import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { PdfConvertBar, PDF_CONVERTERS } from "./PdfConvertBar";
 import { useSplitHints } from "./splitHints";
-import { MergeRepeats, SplitPreview } from "./SplitPreview";
+import { COMPUTED_SPLITS, ComputedSplit, MergePlan, MergeRepeats, SplitPreview } from "./SplitPreview";
 import type { SmartReview } from "@/lib/pdf/split-plan";
 import { ImagePicker } from "./ImagePicker";
 import type { ImageChoice } from "@/lib/pdf/optimize";
@@ -651,7 +651,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "done") {
     return outputs[0]?.print
       ? <PrintResults outputs={outputs} onReset={reset} />
-      : Results ? <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} /> : null;
+      : Results ? <Results tool={tool} mergeOptions={tool.id==="merge"?options:undefined} outputs={outputs} onReset={reset} egress={runEgress} originals={files} /> : null;
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;
@@ -951,6 +951,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             onQrStarts={(file, starts) => setQrReview({ file, id: items[0].id, starts })} onQrReset={() => setQrReview(null)}
             onReview={(value) => qr ? setQrReview({ ...qr, review: value ?? undefined }) : setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
             namesInput={splitOutputNames} onNames={(value) => setSavedNames({ value, file: files[0], mode: splitMode })} />}
+          {tool.id === "split" && files.length === 1 && COMPUTED_SPLITS.includes(String(options.splitMode)) && <ComputedSplit key={`${items[0].id}:${JSON.stringify(options)}`} file={files[0]} options={options} />}
+          {tool.id === "merge" && files.length > 1 && <MergePlan files={files} options={options} />}
           {tool.id === "merge" && files.length > 1 && !options.mergeFirstPages && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />

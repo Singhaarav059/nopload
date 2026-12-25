@@ -4,6 +4,8 @@
 // unsure of underlined. Pick one to see it enlarged, fix it (or say it's right,
 // or take it out), and save: the corrections go into the invisible text.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {useRouter} from "next/navigation";
+import {handOff} from "@/lib/handoff";
 import { Check, ChevronLeft, ChevronRight, Download, Loader2, ZoomIn } from "lucide-react";
 import { useI18n } from "../I18n";
 import type { Proof, ProofWord } from "@/lib/pdf/common";
@@ -19,7 +21,9 @@ function corners(w: ProofWord, convert: (x: number, y: number) => number[]) {
 }
 
 export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; onFixed: (blob: Blob) => void }) {
-  const { t } = useI18n();
+  const { t,href } = useI18n();
+  const router=useRouter();
+  const [error,fail]=useState("");
   // The page images come from the result as first made: the same pixels whatever is corrected.
   const [source] = useState(file);
   const [pages, setPages] = useState<Page[]>(() => proof.pages.map((p) => ({ ...p, words: p.words.map((w) => ({ ...w })) })));
@@ -133,14 +137,20 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
     if (next && !(next.p === here.p && next.w === here.w)) go(next);
   };
 
-  const save = async () => {
+  const save = async (redact=false) => {
+    fail("");
     setBusy(true);
     try {
       const { applyProof } = await import("@/lib/pdf/ocr-proof");
       const blob = await applyProof(proof.original, pages);
+      if(redact){
+        handOff([new File([blob],"reviewed.pdf",{type:"application/pdf"})]);
+        router.push(href("/redact-pdf"));
+        return;
+      }
       onFixed(blob);
       setCommitted(pages);
-    } finally {
+    } catch {fail("Could not rebuild this PDF. Your edits are still open.")} finally {
       setBusy(false);
     }
   };
@@ -247,9 +257,11 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-primary" data-proof-save disabled={busy || !changed} onClick={save}>
+        <button type="button" className="btn btn-primary" data-proof-save disabled={busy || !changed} onClick={() => void save()}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {t("ocrp.save")}
         </button>
+        <button type="button" className="btn btn-sm" disabled={busy||!!(pick&&draft!==pages[pick.p].words[pick.w].text)} onClick={()=>void save(true)}>Continue to redaction</button>
+        {error&&<p role="alert">{error}</p>}
         {committed && !changed && <span className="text-[14px] text-ink-2" data-proof-saved>{t("ocrp.saved")}</span>}
       </div>
     </section>

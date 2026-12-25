@@ -8,6 +8,18 @@ type Opts = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 const b = (v: unknown) => Boolean(v);
 const n = (v: unknown) => Number(v);
+export function splitOptions(o: Opts, prefix = false) {
+  return {
+    splitMode: s(o.splitMode), ranges: s(o.ranges), every: n(o.every), mergeRanges: b(o.mergeRanges),
+    ...(o.maxSize === undefined ? { maxMb: n(o.maxMb) } : { maxSize: n(o.maxSize), sizeUnit: s(o.sizeUnit) }),
+    allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel), prefix,
+    parts: n(o.splitParts), counts: s(o.splitCounts), dropBlank: o.dropBlank === undefined ? true : b(o.dropBlank),
+    smartReview: prefix ? undefined : o.smartReview,
+    qrStarts: prefix ? undefined : o[QR_SPLIT_STARTS_OPTION],
+    outputNames: !prefix && typeof o.splitOutputNames === "string" ? o.splitOutputNames : undefined,
+    textPattern: s(o.splitText), textNames: o.splitTextNames === undefined ? true : b(o.splitTextNames),
+  };
+}
 // A paper option's value: a size by name, or "custom" as "<w>x<h>mm" from
 // pageWidth and pageHeight (src/lib/pdf/impose.ts paperSize).
 const paper = (o: Opts, key: string) => o[key] === "custom" ? `${n(o.pageWidth) || 210}x${n(o.pageHeight) || 297}mm` : s(o[key]);
@@ -101,16 +113,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "split": {
       const { split } = await import("./organize");
       // Each file is split the same way; a file the ranges don't fit is listed as skipped.
-      const opts = {
-        splitMode: s(o.splitMode), ranges: s(o.ranges), every: n(o.every), mergeRanges: b(o.mergeRanges),
-        ...(o.maxSize === undefined ? { maxMb: n(o.maxMb) } : { maxSize: n(o.maxSize), sizeUnit: s(o.sizeUnit) }),
-        allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel), prefix: files.length > 1,
-        parts: n(o.splitParts), counts: s(o.splitCounts), dropBlank: o.dropBlank === undefined ? true : b(o.dropBlank),
-        smartReview: files.length === 1 ? o.smartReview : undefined,
-        qrStarts: files.length === 1 ? o[QR_SPLIT_STARTS_OPTION] : undefined,
-        outputNames: files.length === 1 && typeof o.splitOutputNames === "string" ? o.splitOutputNames : undefined,
-        textPattern: s(o.splitText), textNames: o.splitTextNames === undefined ? true : b(o.splitTextNames),
-      };
+      const opts = splitOptions(o, files.length > 1);
       if (files.length === 1) return split(files[0], opts, progress);
       return each(files, progress, (f, p) => split(f, opts, p), signal);
     }

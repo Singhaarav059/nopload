@@ -98,7 +98,13 @@ const spec = {
     },
     bookmarks: {
       files: [paper],
-      set: async (h) => { await h.select("splitMode", "bookmarks"); },
+      set: async (h) => { await h.select("splitMode", "bookmarks");
+        const settings = h.page.locator(".tk-grab-ws[aria-expanded=true]:visible");
+        if(await settings.count()) await settings.click();
+        await h.page.locator("[data-plan-split]").click();
+        await h.page.locator("[data-part-name]").nth(2).waitFor();
+        const names=await h.page.locator("[data-part-name]").allTextContents();
+        must(names.join()==="Intro.pdf,Methods.pdf,Results.pdf",names.join()); },
       check: (r) => {
         const got = r.entries?.map((e) => `${e.name}:${e.pages}`).join();
         must(r.type === "zip" && got === "Intro.pdf:2,Methods.pdf:2,Results.pdf:2", `${r.type}: ${got}`);
@@ -110,8 +116,14 @@ const spec = {
         await h.select("splitMode", "size");
         await h.fill("maxSize", "30");
         await h.radio("sizeUnit", 1);
+        const settings = h.page.locator(".tk-grab-ws[aria-expanded=true]:visible");
+        if(await settings.count()) await settings.click();
+        await h.page.locator("[data-plan-split]").click();
+        await h.page.locator("[data-part-name]").nth(2).waitFor();
+        h.state.preview=await h.page.locator("[data-part-name]").allTextContents();
       },
-      check: (r) => {
+      check: (r,h) => {
+        must(r.entries?.map(e=>e.name).join()===h.state.preview.join(),"filename preview differs");
         must(r.type === "zip" && r.entries.length >= 3, `${r.type} with ${r.entries?.length} files, expected 3 or more`);
         must(r.entries.every((e) => e.bytes <= 30 * 1024), `sizes ${r.entries.map((e) => e.bytes)}`);
         must(r.entries.reduce((n, e) => n + e.pages, 0) === 6, "pages over all files");

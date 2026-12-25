@@ -62,8 +62,17 @@ const resizer = (slug: string, name: string, platform: string | null, featured =
     const out = [];
     for (let i = 0; i < files.length; i++) {
       const img = await decode(files[i]);
-      for (const [w, h, tag] of list) out.push({ name: rename(files[i].name, extOf(o.fmt as Fmt), `-${tag ? `${tag}-` : ""}${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg), String(o.focus ?? "c")), o.fmt as Fmt, Number(o.q ?? 0.9), true, encFrom(o, files[i])) });
-      progress((i + 1) / files.length);
+      try {
+        for (const [w, h, tag] of list) {
+          const frame = await fitTo(img, w, h, String(o.fit), String(o.bg), String(o.focus ?? "c"));
+          const name = rename(files[i].name, extOf(o.fmt as Fmt), `-${tag ? `${tag}-` : ""}${w}x${h}`);
+          try {
+            const blob = await encode(frame, o.fmt as Fmt, Number(o.q ?? 0.9), true, encFrom(o, files[i]));
+            out.push({ name, blob });
+          } finally { frame.width = frame.height = 1; }
+          progress(out.length / (files.length * list.length));
+        }
+      } finally { img.close(); }
     }
     return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `${list[0][0]} × ${list[0][1]} · ${bytes(out[0].blob.size)}` } : { files: out, zip: "social.zip", note: o.every ? km("{n|one:# picture|other:# pictures} in {sizes} sizes", { n: out.length, sizes: list.length }) : km("{n|one:# picture|other:# pictures}", { n: out.length }) };
   },
@@ -73,18 +82,26 @@ const resizer = (slug: string, name: string, platform: string | null, featured =
 // Like twitter-text: a bare domain on a common gTLD is a link too, and a whole
 // emoji (skin tone, ZWJ family, flag) counts 2, not 2 per code point.
 const X_URL = /https?:\/\/\S+|(?<![\w@.\/-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|edu|gov|info|biz|dev|app|xyz|online|site|blog|shop|tech)\b(?:\/\S*)?/gi;
+const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+function* segments(text: string) {
+  if (!segmenter) { yield* text; return; }
+  for (const part of segmenter.segment(text)) yield part.segment;
+}
 function xLength(s: string) {
   const urls = s.match(X_URL) ?? [];
   const t = s.replace(X_URL, "");
   let n = urls.length * 23;
-  const segs = (() => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(t)].map((x) => x.segment); } catch { return [...t]; } })();
-  for (const g of segs) {
+  for (const g of segments(t)) {
     if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g) && g.codePointAt(0)! > 0x10ff) { n += 2; continue; }
     for (const ch of g) { const k = ch.codePointAt(0)!; n += k <= 0x10ff || (k >= 0x2000 && k <= 0x200d) || (k >= 0x2010 && k <= 0x201f) || (k >= 0x2032 && k <= 0x2037) ? 1 : 2; }
   }
   return n;
 }
-const graphemes = (s: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length; } catch { return [...s].length; } };
+const graphemes = (s: string) => {
+  let length = 0;
+  for (const part of segments(s)) if (part) length++;
+  return length;
+};
 
 // Match whole user-visible emoji, not arbitrary runs of emoji code points.
 function emojiParts(text: string): { value: string; index: number }[] {
@@ -123,19 +140,38 @@ const LIMITS = (): [string, number, string, (s: string) => number][] => [
 ];
 
 function splitThread(text: string, limit: number, number: boolean, style: string) {
-  const words = text.replace(/\s+/g, " ").trim().split(" "), posts: string[] = [];
-  const reserve = number ? 7 : 0;
-  let cur = "";
-  for (const w of words) {
-    const next = cur ? `${cur} ${w}` : w;
-    if (xLength(next) > limit - reserve && cur) {
-      // Prefer ending on a sentence.
-      const m = cur.match(/^(.*[.!?…])\s+(\S[^.!?…]*)$/);
-      if (m && m[1].length > (limit - reserve) * 0.55) { posts.push(m[1]); cur = `${m[2]} ${w}`; } else { posts.push(cur); cur = w; }
-    } else cur = next;
+  if (!text.trim()) return [];
+  const count=limit===280?xLength:graphemes;
+  const words=text.trim().split(/\s+/);
+  let reserve=number ? (style==="slash"?4:style==="emoji"?4:3) : 0;
+  for(;;){
+    const room=limit-reserve;
+    if(room<1)throw new Error(km("The number alone uses this limit. Turn numbering off or increase the limit."));
+    const posts:string[]=[];
+    let cur="",length=0;
+    for(const word of words){
+      const size=count(word);
+      if(cur && length+1+size>room){posts.push(cur);cur="";length=0}
+      if(size<=room){
+        if(cur){cur+=" ";length++}
+        cur+=word;length+=size;
+      }else{
+        if(!segmenter || (limit===280 && word.match(X_URL)))throw new Error(km("A word or link cannot fit safely. Increase the limit."));
+        for(const cluster of segments(word)){
+          const units=count(cluster);
+          if(units>room)throw new Error(km("One character exceeds this limit. Increase the limit."));
+          if(length+units>room){posts.push(cur);cur="";length=0}
+          cur+=cluster;length+=units;
+        }
+      }
+    }
+    if(cur)posts.push(cur);
+    if(!number)return posts;
+    const numbered=posts.map((p,i)=>style==="slash"?`${p} ${i+1}/${posts.length}`:style==="emoji"?`${p} 🧵${i+1}`:`${i+1}. ${p}`);
+    const needed=count(numbered.at(-1)!)-count(posts.at(-1)!);
+    if(needed<=reserve)return numbered;
+    reserve=needed;
   }
-  if (cur) posts.push(cur);
-  return posts.map((p, i) => (number ? (style === "slash" ? `${p} ${i + 1}/${posts.length}` : style === "emoji" ? `${p} 🧵${i + 1}` : `${i + 1}. ${p}`) : p));
 }
 
 // A card: background (theme, own colours or a photo), big text, a second line, a handle and a logo.
@@ -219,8 +255,11 @@ export const SOCIAL_TOOLS: KitTool[] = [
   resizer("linkedin-image-resizer", "LinkedIn Banner and Post Resizer", "LinkedIn"),
   resizer("twitter-image-resizer", "X (Twitter) Header and Post Resizer", "X (Twitter)"),
   resizer("facebook-cover-resizer", "Facebook Cover and Post Resizer", "Facebook"),
-  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://allkit.site #privacy", opts: [nm("own", "Your own limit (0 = none)", 0, 0, 10000000)], run: ({ text, o }) => withFeed(text, { table: { head: [km("Where"), km("Used"), km("Limit"), km("Left"), km("Note")], rows: [...(num(o.own) > 0 ? [[km("Your limit"), Math.floor(num(o.own)), "", graphemes] as const] : []), ...LIMITS()].map(([n, lim, note, count]) => { const u = count(text); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }) }),
-  so({ slug: "thread-splitter", name: "Thread Splitter", desc: "Split long text into a numbered thread for X, Threads, Bluesky or Mastodon", featured: true, sample: "Privacy online starts with a simple question: where do my files go? Most PDF sites upload every document to their servers, process it there and promise to delete it later. That promise is hard to check. A tool that runs in your browser never sends the file anywhere, so there is nothing to delete and nothing to leak. You can even switch off your internet connection and it keeps working. That is the difference between a privacy policy and privacy by design.", opts: [own(sel("limit", "Platform", [["280", "X (280)"], ["500", "Threads / Mastodon (500)"], ["300", "Bluesky (300)"]]), { kind: "number", min: 1, max: 1000000, default: "1000" }), tog("num", "Number the posts", true), sel("style", "Numbering", [["slash", "1/5 at the end"], ["dot", "1. at the start"], ["emoji", "🧵1"]])], run: ({ text, o }) => { const posts = splitThread(text, +o.limit, !!o.num, String(o.style)); return { parts: [{ stats: [[km("Posts"), posts.length], [km("Longest"), `${Math.max(...posts.map(xLength))} / ${o.limit}`]] }, posts.join("\n\n———\n\n")] }; } }),
+  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://allkit.site #privacy", opts: [nm("own", "Your own limit (0 = none)", 0, 0, 10000000)], run: ({ text, o }) => {
+    // Most networks count the same graphemes. Segment a long paste once.
+    const lengths = new Map<(s: string) => number, number>();
+    return withFeed(text, { table: { head: [km("Where"), km("Used"), km("Limit"), km("Left"), km("Note")], rows: [...(num(o.own) > 0 ? [[km("Your limit"), Math.floor(num(o.own)), "", graphemes] as const] : []), ...LIMITS()].map(([n, lim, note, count]) => { const u = lengths.get(count) ?? count(text); lengths.set(count, u); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }); } }),
+  so({ slug: "thread-splitter", name: "Thread Splitter", desc: "Split long text into a numbered thread for X, Threads, Bluesky or Mastodon", featured: true, sample: "Privacy online starts with a simple question: where do my files go? Most PDF sites upload every document to their servers, process it there and promise to delete it later. That promise is hard to check. A tool that runs in your browser never sends the file anywhere, so there is nothing to delete and nothing to leak. You can even switch off your internet connection and it keeps working. That is the difference between a privacy policy and privacy by design.", opts: [own(sel("limit", "Platform", [["280", "X (280)"], ["500", "Threads / Mastodon (500)"], ["300", "Bluesky (300)"]]), { kind: "number", min: 1, max: 1000000, default: "1000" }), tog("num", "Number the posts", true), sel("style", "Numbering", [["slash", "1/5 at the end"], ["dot", "1. at the start"], ["emoji", "🧵1"]])], run: ({ text, o }) => { const posts = splitThread(text, +o.limit, !!o.num, String(o.style)); return { parts: [{ stats: [[km("Posts"), posts.length], [km("Longest"), `${posts.reduce((max,p)=>Math.max(max,+o.limit===280?xLength(p):graphemes(p)),0)} / ${o.limit}`]] }, posts.join("\n\n———\n\n")] }; } }),
   so({ slug: "instagram-line-break", name: "Instagram Line Break Generator", desc: "Keep blank lines and spacing in Instagram captions and bios, with hashtags tucked below", sample: "First line\n\nA new paragraph that Instagram normally squashes.\n\n#tags #go #here", opts: [sel("fill", "Blank lines become", [["⠀", "Invisible braille blank (recommended)"], ["ㅤ", "Hangul filler"], [".", "A dot"], ["·", "A middle dot"]]), tog("tags", "Move hashtags to the end, below a gap"), { ...nm("gap", "Gap lines before hashtags", 4, 1, 10), when: { key: "tags", is: [true] } }, tog("indent", "Keep spaces at the start of lines")], run: ({ text, o }) => {
     let body = text.replace(/\r/g, ""), tags: string[] = [];
     if (o.tags) { tags = [...new Set(body.match(/#[\p{L}\p{N}_]+/gu) ?? [])]; body = body.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(); }

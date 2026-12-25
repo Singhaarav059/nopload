@@ -3016,6 +3016,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "完成",
   "pe2.replace": "替换",
   "pe2.editImage": "编辑图片",
+  "pe2.editScanText": "编辑扫描文本",
   "pe2.imageCant": "此图片无法在这里编辑，请改用“替换”。",
   "pe2.rotate": "旋转",
   "pe2.moveHint": "拖动以移动，拖动角点以调整大小。方向键可微调位置。",

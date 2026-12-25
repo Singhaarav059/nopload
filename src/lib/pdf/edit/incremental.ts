@@ -26,66 +26,92 @@ function bytesOf(o: PDFObject): Uint8Array {
   return buf;
 }
 
+type XrefRow = { number: number; offset: number; generation: number };
+
+function groups(rows: XrefRow[]) {
+  const runs: XrefRow[][] = [];
+  for (const row of rows) {
+    const run = runs.at(-1);
+    if (run && run[run.length - 1].number + 1 === row.number) run.push(row);
+    else runs.push([row]);
+  }
+  return runs;
+}
+
+function binaryXref(rows: XrefRow[]) {
+  const offsetWidth = Math.max(4, Math.ceil(Math.log2(rows.at(-1)!.offset + 1) / 8));
+  const rowWidth = 1 + offsetWidth + 2;
+  const data = new Uint8Array(rowWidth * rows.length);
+  for (const [index, row] of rows.entries()) {
+    const start = index * rowWidth;
+    data[start] = 1;
+    let offset = row.offset;
+    for (let byte = offsetWidth; byte > 0; byte--) {
+      data[start + byte] = offset % 256;
+      offset = Math.floor(offset / 256);
+    }
+    data[start + offsetWidth + 1] = row.generation >>> 8;
+    data[start + offsetWidth + 2] = row.generation & 255;
+  }
+  return { data, offsetWidth };
+}
+
 export function writeIncremental(orig: Uint8Array, ctx: PDFContext, changed: PDFRef[]): Uint8Array {
+  if (!changed.length) return orig.slice();
   const prev = startXref(orig);
-  if (prev === null) throw new Error("no-xref");
+  if (prev === null || !ctx.trailerInfo.Root) throw new Error("PDF cross-reference information is unavailable");
   const chunks: Uint8Array[] = [orig];
-  let pos = orig.length;
-  const push = (b: Uint8Array) => { chunks.push(b); pos += b.length; };
-  if (orig[orig.length - 1] !== 10 && orig[orig.length - 1] !== 13) push(enc.encode("\n"));
-  const offsets = new Map<number, [number, number]>();
-  const refs = [...new Map(changed.map((r) => [r.objectNumber, r])).values()].sort((a, b) => a.objectNumber - b.objectNumber);
+  let position = orig.length;
+  function append(value: string | Uint8Array) {
+    const bytes = typeof value === "string" ? enc.encode(value) : value;
+    chunks.push(bytes);
+    position += bytes.length;
+  }
+  if (orig.at(-1) !== 10 && orig.at(-1) !== 13) append("\n");
+
+  const rows: XrefRow[] = [];
+  const refs = [...new Map(changed.map((ref) => [ref.objectNumber, ref])).values()]
+    .sort((a, b) => a.objectNumber - b.objectNumber);
+  let size = ctx.largestObjectNumber + 1;
   for (const ref of refs) {
-    const obj = ctx.lookup(ref);
-    if (!obj) continue;
-    offsets.set(ref.objectNumber, [pos, ref.generationNumber]);
-    push(enc.encode(`${ref.objectNumber} ${ref.generationNumber} obj\n`));
-    push(bytesOf(obj));
-    push(enc.encode("\nendobj\n"));
+    const object = ctx.lookup(ref);
+    if (!object) continue;
+    size = Math.max(size, ref.objectNumber + 1);
+    rows.push({ number: ref.objectNumber, offset: position, generation: ref.generationNumber });
+    append(`${ref.objectNumber} ${ref.generationNumber} obj\n`);
+    append(bytesOf(object));
+    append("\nendobj\n");
   }
-  const size = Math.max(ctx.largestObjectNumber + 1, ...[...offsets.keys()].map((n) => n + 1));
-  const t = ctx.trailerInfo;
-  const id = t.ID instanceof PDFArray ? t.ID : null;
-  const idFirst = id ? id.get(0) : PDFHexString.of(randomHex());
-  const newId = `[${(idFirst as PDFObject).toString()} <${randomHex()}>]`;
-  const rootInfo = `/Root ${t.Root!.toString()}${t.Info ? ` /Info ${t.Info.toString()}` : ""} /ID ${newId}`;
-  const xrefAt = pos;
-  const nums = [...offsets.keys()].sort((a, b) => a - b);
-  if (isXrefStream(orig, prev)) {
-    // an xref stream (the original used one): rows of [type 1, offset 4 bytes, generation 2 bytes]
-    const xnum = size;
-    const rows: number[] = [];
-    const index: number[] = [];
-    const all = [...nums, xnum];
-    for (const n of all) {
-      const [off, gen] = n === xnum ? [xrefAt, 0] : offsets.get(n)!;
-      index.push(n, 1);
-      rows.push(1, (off >>> 24) & 255, (off >>> 16) & 255, (off >>> 8) & 255, off & 255, (gen >> 8) & 255, gen & 255);
-    }
-    const head = `${xnum} 0 obj\n<< /Type /XRef /Size ${xnum + 1} /W [1 4 2] /Index [${index.join(" ")}] ${rootInfo} /Prev ${prev} /Length ${rows.length} >>\nstream\n`;
-    push(enc.encode(head));
-    push(Uint8Array.from(rows));
-    push(enc.encode(`\nendstream\nendobj\nstartxref\n${xrefAt}\n%%EOF\n`));
+  if (!rows.length) return orig.slice();
+
+  const trailer = ctx.trailerInfo;
+  const firstId = trailer.ID instanceof PDFArray && trailer.ID.size() ? trailer.ID.get(0) : PDFHexString.of(randomHex());
+  const inherited = `/Root ${trailer.Root}${trailer.Info ? ` /Info ${trailer.Info}` : ""} /ID [${firstId} <${randomHex()}>] /Prev ${prev}`;
+  const xrefAt = position;
+  if (isXrefStream(orig, prev) || xrefAt >= 10_000_000_000) {
+    rows.push({ number: size, offset: xrefAt, generation: 0 });
+    const { data, offsetWidth } = binaryXref(rows);
+    const index = groups(rows).map((run) => `${run[0].number} ${run.length}`).join(" ");
+    append(`${size} 0 obj\n<< /Type /XRef /Size ${size + 1} /W [1 ${offsetWidth} 2] /Index [${index}] ${inherited} /Length ${data.length} >>\nstream\n`);
+    append(data);
+    append("\nendstream\nendobj\n");
   } else {
-    let s = "xref\n";
-    // runs of consecutive numbers
-    for (let i = 0; i < nums.length;) {
-      let j = i;
-      while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
-      s += `${nums[i]} ${j - i + 1}\n`;
-      for (let k = i; k <= j; k++) {
-        const [off, gen] = offsets.get(nums[k])!;
-        s += `${String(off).padStart(10, "0")} ${String(gen).padStart(5, "0")} n\r\n`;
-      }
-      i = j + 1;
+    append("xref\n");
+    for (const run of groups(rows)) {
+      const entries = run.map(({ offset, generation }) =>
+        `${String(offset).padStart(10, "0")} ${String(generation).padStart(5, "0")} n\r\n`).join("");
+      append(`${run[0].number} ${run.length}\n${entries}`);
     }
-    s += `trailer\n<< /Size ${size} ${rootInfo} /Prev ${prev} >>\nstartxref\n${xrefAt}\n%%EOF\n`;
-    push(enc.encode(s));
+    append(`trailer\n<< /Size ${size} ${inherited} >>\n`);
   }
-  const out = new Uint8Array(pos);
-  let k = 0;
-  for (const c of chunks) { out.set(c, k); k += c.length; }
-  return out;
+  append(`startxref\n${xrefAt}\n%%EOF\n`);
+  const output = new Uint8Array(position);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return output;
 }
 
 function randomHex() {

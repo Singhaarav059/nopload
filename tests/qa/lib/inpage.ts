@@ -87,7 +87,16 @@ async function describeBlob(blob: Blob, name: string) {
   const ext = name.split(".").pop()!.toLowerCase();
   try {
     if (/^image\//.test(blob.type) || /^(png|jpe?g|webp|gif|bmp|ico|avif|svg)$/.test(ext)) {
-      if (ext === "ico" || blob.type === "image/x-icon" || blob.type === "image/vnd.microsoft.icon") {
+      if (ext === "icns" || ext === "tga") {
+        const { decodeTga, largestInIcns } = await import("../../../src/lib/kit/lib/rawimg");
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (ext === "icns") Object.assign(d, await decodeImage(largestInIcns(bytes)));
+        else {
+          const { w, h } = decodeTga(bytes);
+          Object.assign(d, { w, h });
+        }
+        if (!d.w || !d.h) d.problem = "empty image";
+      } else if (ext === "ico" || blob.type === "image/x-icon" || blob.type === "image/vnd.microsoft.icon") {
         const b = new Uint8Array(await blob.slice(0, 6).arrayBuffer());
         d.ico = b[0] === 0 && b[2] === 1 ? `ICO ${b[4]} image(s)` : "bad ICO header";
         if (b[2] !== 1) d.problem = "bad ICO header";
@@ -280,6 +289,10 @@ async function run(slug: string, spec: Spec) {
   }
   const ms = Math.round(performance.now() - t0);
   const d = await describe(out, flags, !!spec.full);
+  // Compare with this engine's own colour-managed decode of the original.
+  if (spec.files?.[0] === "cmyk.jpg" && slug === "exif-remover") {
+    Object.assign(d as object, { sourcePixel: (await decodeImage(files[0])).last });
+  }
   const err = (d as { kind: string; error?: string }).kind === "error" ? (d as { error: string }).error : null;
   return { status: err ? "error" : "ok", ms, out: d, flags: [...flags], error: err ?? undefined, progressCalls };
 }

@@ -4,7 +4,8 @@
 // and keyboard shortcuts (with a list of them on "?").
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Keyboard, Redo2, Trash2, Undo2 } from "lucide-react";
-import type { Vals } from "@/lib/kit/types";
+import { portableSettings } from "@/lib/settings";
+import type { Opt, Vals } from "@/lib/kit/types";
 import { useKitWords } from "./words";
 
 // Undo/redo over the settings. Every change counts, except the ones undo and redo make.
@@ -21,7 +22,11 @@ export function useHistory(o: Vals, setO: (v: Vals) => void) {
   }, [o]);
   const undo = () => { const v = past.current.pop(); if (!v) return; future.current.push(prev.current); quiet.current = true; setO(v); };
   const redo = () => { const v = future.current.pop(); if (!v) return; past.current.push(prev.current); quiet.current = true; setO(v); };
-  return { undo, redo, canUndo: can.undo, canRedo: can.redo };
+  const clear = (next: Vals) => {
+    past.current = []; future.current = []; prev.current = next; quiet.current = false;
+    setO(next); sync();
+  };
+  return { clear, undo, redo, canUndo: can.undo, canRedo: can.redo };
 }
 
 type Preset = { name: string; o: Vals };
@@ -32,20 +37,20 @@ function load(slug: string): Preset[] {
 function store(slug: string, list: Preset[]) {
   try { localStorage.setItem(KEY(slug), JSON.stringify(list)); } catch { /* private mode */ }
 }
-// Values a preset can hold (pictures and other files picked in settings are left out).
-const plain = (o: Vals) => Object.fromEntries(Object.entries(o).filter(([, v]) => ["string", "number", "boolean"].includes(typeof v))) as Vals;
-
-export function Presets({ slug, o, apply }: { slug: string; o: Vals; apply: (v: Vals) => void }) {
+export function Presets({ slug, o, apply, opts }: { opts: Opt[]; slug: string; o: Vals; apply: (v: Vals) => void }) {
   const w = useKitWords();
   const [list, setList] = useState<Preset[]>([]);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [pick, setPick] = useState("");
-  useEffect(() => { queueMicrotask(() => setList(load(slug))); }, [slug]);
+  useEffect(() => { queueMicrotask(() => {
+    const safe = load(slug).filter(p => p?.o && typeof p.o === "object").map(p => ({name:p.name, o: portableSettings(opts,p.o) as Vals}));
+    setList(safe);
+  }); }, [slug,opts]);
   const save = () => {
     const n = name.trim();
     if (!n) return;
-    const next = [...list.filter((p) => p.name !== n), { name: n, o: plain(o) }];
+    const next = [...list.filter((p) => p.name !== n), { name: n, o: portableSettings(opts,o) as Vals }];
     setList(next); store(slug, next); setNaming(false); setName(""); setPick(n);
   };
   const remove = () => { const next = list.filter((p) => p.name !== pick); setList(next); store(slug, next); setPick(""); };

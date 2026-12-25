@@ -192,6 +192,45 @@ export class Engine {
     if (!t) { try { t = parse(src); } catch (e) { if (e instanceof RangeError) throw e; t = isErr(e) ? e : E.value; } this.trees.set(src, t); }
     return t;
   }
+  // Walk the parsed formulas, including references on other sheets. Use
+  // explicit enter/exit frames to avoid recursive calls on long chains.
+  dependencies(si: number, c: number, r: number, limit = 12000) {
+    type Step = { si: number; c: number; r: number; depth: number; exit?: boolean };
+    const stack: Step[] = [{ si, c, r, depth: 0 }];
+    const active = new Set<string>(), done = new Set<string>();
+    const rows: (Step & { address: string; formula: string; cycle: boolean })[] = [];
+    let clipped = false;
+    while (stack.length && rows.length < limit) {
+      const step = stack.pop()!, sheet = this.book.sheets[step.si];
+      if (!sheet) continue;
+      const address = addr(step.c, step.r), key = step.si + "!" + address;
+      if (step.exit) { active.delete(key); done.add(key); continue; }
+      if (done.has(key)) continue;
+      const cell = sheet.cells[address], formula = cell?.v ?? "";
+      const cycle = active.has(key);
+      rows.push({ ...step, address, formula, cycle });
+      if (cycle) continue;
+      active.add(key); stack.push({ ...step, exit: true });
+      if (!formula.startsWith("=") || cell?.s?.fmt === "text") continue;
+      const tree = this.tree(formula.slice(1));
+      if (isErr(tree)) continue;
+      const nodes = [tree];
+      while (nodes.length) {
+        const n = nodes.pop()!;
+        if (n.t === "ref" || n.t === "rng") {
+          const target = this.sheetIndex(n.sh, step.si);
+          if (target < 0) continue;
+          const [x,y,x2,y2] = n.t === "ref" ? [n.c,n.r,n.c,n.r] : [n.c1,n.r1,n.c2,n.r2];
+          const push = (c:number,r:number) => stack.push({si:target,c,r,depth:step.depth+1});
+          if (stack.length > limit*2 || (x2-x+1)*(y2-y+1)>limit) {clipped=true;continue}
+          for (let row=y2;row>=y;row--) for(let col=x2;col>=x;col--) push(col,row);
+        } else if (n.t === "fn") nodes.push(...n.args);
+        else if (n.t === "op") nodes.push(n.a,n.b);
+        else if (n.t === "neg" || n.t === "pct") nodes.push(n.a);
+      }
+    }
+    return { rows, clipped: clipped || !!stack.length };
+  }
   // The value of one cell.
   value(si: number, c: number, r: number): Val {
     const sh = this.book.sheets[si];

@@ -623,11 +623,10 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
    a top bar, the tools on a slim rail, the picture on its desk, the options docked at the side.
    Only the options column scrolls. Nothing here changes size when something is chosen. On a phone
    the tools run along the bottom and the options open as a sheet above them. */
-.shot { --sh-sel: #3B82F6; position: fixed; inset: 0; z-index: 75; display: grid; grid-template-columns: var(--sh-rail, 60px) minmax(0, 1fr) 292px; grid-template-rows: 50px minmax(0, 1fr) 28px;
-  grid-template-areas: "top top top" "rail pane side" "rail status side"; background: var(--bg); color: var(--ink); font-size: 13.5px; overscroll-behavior: contain; }
+.shot { --sh-sel: #3B82F6; position: fixed; inset: 0; z-index: 75; color: var(--ink); font-size: 13.5px; overscroll-behavior: contain; }
 .shot button:focus-visible, .shot input:focus-visible, .shot select:focus-visible, .shot label:focus-within:has(> input.sr-only) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .shot button:disabled { opacity: .38; cursor: default; }
-.shot-top { grid-area: top; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.shot-top { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; }
 .shot-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 300px; padding: 0 6px; }
 .shot-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .shot-dim { flex: none; font-size: 12px; color: var(--muted); }
@@ -758,7 +757,6 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 
 /* Phone: picture first, the tools in a row along the bottom (44 px targets), options in a sheet. */
 @media (max-width: 760px) {
-  .shot { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr) calc(62px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "rail"; }
   .shot-desk, .shot-status, .shot-title .shot-dim { display: none !important; }
   .shot-phone { display: grid !important; }
   .shot-title { flex: 1; max-width: none; }
@@ -781,3 +779,44 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .shot-ib { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .shot-side { transition: none; } }
+
+.shot-scan-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; background: var(--surface); }
+.shot-scan-tools .shot-pill[aria-pressed="true"] { border-color: currentColor; color: var(--accent); }
+.shot-scan-tools .shot-file[aria-disabled="true"] { opacity: .55; cursor: default; }
+.shot-scan-tools .shot-in { flex: 1 1 140px; min-width: 0; max-width: 310px; }
+
+.shot-scan-feedback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 12px;
+  pointer-events: none;
+  overflow: hidden;
+}
+.shot-scan-feedback > :last-child {
+  position: relative;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.shot-scan-sweep {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--brand);
+  box-shadow: 0 0 16px var(--brand);
+  animation: shot-scan-sweep 2s ease-in-out infinite;
+}
+@keyframes shot-scan-sweep {
+  from { top: 0; opacity: .4; }
+  50% { opacity: 1; }
+  to { top: 100%; opacity: .4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot-scan-sweep { animation: none; }
+}

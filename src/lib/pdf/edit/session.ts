@@ -9,13 +9,15 @@ import {
 } from "pdf-lib";
 import { interpret, inv, mul, apply, quadOf, VERT_TJ, type Parsed, type Run } from "./interp";
 import { analyse, type ParaInt } from "./layout";
-import { fmtNum, fmtName, fmtStr, latin1, type Tok } from "./lexer";
+import { fmtNum, fmtName, fmtStr, type Tok } from "./lexer";
 import { arrOf, dictOf, get, look, nameOf, nums, refKey, text as textOf } from "./pdfobj";
 import type { PdfFont } from "./font";
 import { glyphKeys, layoutPara, paraChars, type LaidLine, type Measure } from "./reflow";
 import { textOfKey } from "./shape";
 import { borrowedWidths, companion, extendCff, extendTrueType, familyFor, plainFont, plainWidths, type Extension, type Family } from "./donor";
 import { reachable, writeIncremental } from "./incremental";
+import { PdfRevisions, type EditResult } from "./revisions";
+import { patchStream, type StreamPatch } from "./stream-patch";
 import type { Color, FontInfo, FontMetrics, Mat, Op, PageModel, Para, PathCmd, Pt, Quad, RichChar, TextStyle, NewImage, ParaLayout } from "./types";
 
 type PageState = {
@@ -37,7 +39,7 @@ const emptyPage = (): PageState => ({ content: null, forms: new Map(), fonts: []
 const clonePage = (p: PageState): PageState => ({ ...p, forms: new Map(p.forms), fonts: [...p.fonts], xobjects: [...p.xobjects], gstates: [...p.gstates], annots: [...p.annots] });
 
 export type OpenInfo = { pages: { id: number; w: number; h: number; rotate: number }[]; order: number[]; incremental: boolean };
-export type Applied = { changed: number[]; notes: string[] };
+export type Applied = EditResult;
 
 export class EditSession {
   doc!: PDFDocument;
@@ -46,9 +48,8 @@ export class EditSession {
   pageRefs: PDFRef[] = [];
   firstNew = 0;
   fontCache = new Map<string, import("./font").PdfFont>();
-  history: DocState[] = [];
-  ops: Op[] = [];
-  redoStack: Op[] = [];
+  private revisions!: PdfRevisions<DocState>;
+  private draft: DocState | null = null;
   private models = new Map<string, Model>();
   private stateKeys = new WeakMap<object, number>();
   private stateSeq = 0;
@@ -72,7 +73,7 @@ export class EditSession {
     this.firstNew = this.doc.context.largestObjectNumber + 1;
     const { startXref } = await import("./incremental");
     this.canIncrement = startXref(bytes) !== null;
-    this.history = [{ pages: new Map(), structure: { order: this.pages.map((_, i) => i), rotate: {} } }];
+    this.revisions = new PdfRevisions<DocState>({ pages: new Map(), structure: { order: this.pages.map((_, i) => i), rotate: {} } });
     return { pages: this.pages.map((p, id) => this.pageInfo(id, p)), order: this.state.structure.order, incremental: this.canIncrement };
   }
 
@@ -85,7 +86,8 @@ export class EditSession {
     const x0 = Math.max(m.x, c.x), y0 = Math.max(m.y, c.y), x1 = Math.min(m.x + m.width, c.x + c.width), y1 = Math.min(m.y + m.height, c.y + c.height);
     return x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : [m.x, m.y, m.x + m.width, m.y + m.height];
   }
-  get state() { return this.history[this.history.length - 1]; }
+  get state() { return this.draft ?? this.revisions?.current; }
+  get ops() { return this.revisions.operations; }
   get ctx() { return this.doc.context; }
 
   // ---------- reading a page as it now stands ----------
@@ -180,43 +182,62 @@ export class EditSession {
   }
 
   // ---------- edits ----------
-  async apply(op: Op, record = true): Promise<Applied> {
-    // a retyped paragraph that pushes what follows down: two steps kept as one edit (one undo)
-    if (op.k === "text" && op.push) {
-      const a = await this.apply({ ...op, push: undefined }, record);
-      const b = await this.apply({ k: "shift", page: op.page, ...op.push }, record);
-      const last = this.history.pop()!;
-      this.history.pop();
-      this.ops.splice(-2, 2, op);
-      this.history.push(last);
-      return { changed: [...new Set([...a.changed, ...b.changed])], notes: [...a.notes, ...b.notes] };
-    }
+  async apply(op: Op): Promise<Applied> {
+    const { next, result } = await this.prepare(op);
+    this.revisions.append(next, op, result);
+    return result;
+  }
+
+  private async prepare(op: Op) {
     const before = this.state;
     const next: DocState = { pages: new Map(before.pages), structure: before.structure };
     const notes: string[] = [];
     const changed = await this.run(op, next, notes);
-    this.history.push(next);
-    this.ops.push(op);
-    if (record) this.redoStack = [];
-    return { changed, notes };
+    // The shift must interpret the rewritten content. Keep it isolated until
+    // both steps succeed, and give that intermediate model its own cache key.
+    if (op.k === "text" && op.push) {
+      this.draft = { pages: new Map(next.pages), structure: next.structure };
+      try {
+        changed.push(...await this.run({ k: "shift", page: op.page, ...op.push }, next, notes));
+      } finally {
+        this.draft = null;
+      }
+    }
+    return { next, result: { changed: [...new Set(changed)], notes } };
+  }
+
+  async preview(op: Op): Promise<Uint8Array> {
+    const { next } = await this.prepare(op);
+    return this.write(next);
+  }
+
+  async transaction<T>(edit: () => T | Promise<T>) {
+    const restore = this.revisions.checkpoint();
+    try {
+      const result = await edit();
+      return { result, bytes: await this.save() };
+    } catch (error) {
+      restore();
+      throw error;
+    }
   }
   undo(): number[] {
-    if (this.ops.length === 0) return [];
-    const op = this.ops.pop()!;
-    this.history.pop();
-    this.redoStack.push(op);
-    return pagesOf(op, this.state.structure.order);
+    const revision = this.revisions.undo();
+    return revision ? pagesOf(revision.operation, this.state.structure.order) : [];
   }
-  async redo(): Promise<Applied | null> {
-    const op = this.redoStack.pop();
-    if (!op) return null;
-    return this.apply(op, false);
+  redo(): Applied | null {
+    return this.revisions.redo()?.result ?? null;
   }
   // Undo/redo by count, from the page (whose history is the list of ops).
   async setTo(ops: Op[]): Promise<void> {
-    this.history = [this.history[0]];
-    this.ops = [];
-    for (const op of ops) await this.apply(op, false);
+    const restore = this.revisions.checkpoint();
+    this.revisions.reset();
+    try {
+      for (const op of ops) await this.apply(op);
+    } catch (error) {
+      restore();
+      throw error;
+    }
   }
 
   private async run(op: Op, st: DocState, notes: string[]): Promise<number[]> {
@@ -851,9 +872,8 @@ export class EditSession {
   // ---------- saving ----------
   // The changed objects, written into the document's object table (under their own numbers for
   // pages and forms, new numbers for the rest).
-  private stage(): PDFRef[] {
+  private stage(st: DocState): PDFRef[] {
     const ctx = this.ctx;
-    const st = this.state;
     const roots: PDFRef[] = [];
     const inherited = (node: PDFDict, key: string): PDFObject | undefined => {
       let d: PDFDict | undefined = node;
@@ -951,9 +971,13 @@ export class EditSession {
   }
 
   async save(): Promise<Uint8Array> {
-    if (!this.ops.length) return this.orig.slice();
-    const roots = this.stage();
+    if (!this.revisions.count) return this.orig.slice();
+    return this.write(this.state);
+  }
+
+  private async write(state: DocState): Promise<Uint8Array> {
     try {
+      const roots = this.stage(state);
       if (this.canIncrement) {
         const list = reachable(this.ctx, roots, this.firstNew, new Set(roots.map((r) => r.objectNumber)));
         return writeIncremental(this.orig, this.ctx, list);
@@ -967,7 +991,7 @@ export class EditSession {
 
 // ---------- content edits on one page ----------
 class Edits {
-  private splices = new Map<number, { s: number; e: number; t: string }[]>();
+  private splices = new Map<number, StreamPatch[]>();
   private tail: string[] = [];
   constructor(private ps: PageState, private parsed: Parsed) {}
 
@@ -1053,7 +1077,7 @@ class Edits {
     this.applyDrops();
     for (const [sid, list] of this.splices) {
       const s = this.parsed.streams[sid];
-      const data = splice(s.data, list);
+      const data = patchStream(s.data, list);
       if (sid === 0) this.ps.content = data;
       else if (s.ref) this.ps.forms.set(refKey(s.ref), data);
     }
@@ -1065,19 +1089,6 @@ class Edits {
   }
 }
 
-function splice(data: Uint8Array, list: { s: number; e: number; t: string }[]): Uint8Array {
-  // inserts at one point keep their order; a replacement swallows inserts at its start
-  const sorted = list.map((x, i) => ({ ...x, i })).sort((a, b) => a.s - b.s || (a.e - a.s) - (b.e - b.s) || a.i - b.i);
-  const parts: Uint8Array[] = [];
-  let at = 0;
-  for (const x of sorted) {
-    if (x.s < at) continue; // overlapping edit: the first wins
-    parts.push(data.subarray(at, x.s), latin1(x.t));
-    at = x.e;
-  }
-  parts.push(data.subarray(at));
-  return concat(...parts);
-}
 function concat(...a: Uint8Array[]) {
   const out = new Uint8Array(a.reduce((s, x) => s + x.length, 0));
   let k = 0;

@@ -3016,6 +3016,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "Xong",
   "pe2.replace": "Thay thế",
   "pe2.editImage": "Sửa ảnh",
+  "pe2.editScanText": "Chỉnh sửa văn bản đã quét",
   "pe2.imageCant": "Không thể sửa ảnh này ở đây. Hãy dùng Thay thế.",
   "pe2.rotate": "Xoay",
   "pe2.moveHint": "Kéo để di chuyển, hoặc kéo một góc để đổi cỡ. Phím mũi tên nhích từng chút.",

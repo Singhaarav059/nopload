@@ -2,14 +2,15 @@
 // saved file (all of it, then crop and frame).
 import { asset } from "./assets";
 import type { BlurO, Doc, LensO, LineO, Obj, PenO, Pt, Rect } from "./doc";
-import { along, bounds, ctrl, frameOf, grow, meets, reads, union } from "./geom";
+import { along, ctrl, frameOf, grow } from "./geom";
+import { damage, draws, layers } from "./composite";
 import { tile } from "./text";
 
 type G = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Cv = HTMLCanvasElement | OffscreenCanvas;
 
 // Whether an object draws anything (a retype whose words are unchanged doesn't).
-export const draws = (o: Obj) => !o.hidden && !(o.kind === "text" && o.orig !== undefined && o.text === o.orig);
+export { draws };
 
 function turn(g: G, f: Rect, deg: number, flip = false) {
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
@@ -275,64 +276,39 @@ export function paint(g: G, cv: Cv, d: Doc, r: Rect | null, skip?: string) {
   g.imageSmoothingEnabled = true;
   if (r) g.drawImage(asset(d.base), r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
   else g.drawImage(asset(d.base), 0, 0);
-  const objs = d.objects.filter((o) => o.id !== skip && (!r || meets(bounds(o, d), r)));
-  // The picture's own changes first: patches, and the background under retyped lines.
-  for (const o of objs) {
-    if (o.kind === "patch") drawObj(g, cv, o, d);
-    else if (o.kind === "text" && o.under && draws(o)) g.drawImage(asset(o.under.asset), o.under.x, o.under.y);
-  }
+  const { background, foreground } = layers(d, r, skip);
+  for (const layer of background) g.drawImage(asset(layer.asset), layer.x, layer.y);
   // Protected pixels: the picture's own, back over every change made to it.
   if (d.protect) g.drawImage(asset(d.protect.asset), d.protect.x, d.protect.y);
-  for (const o of objs) if (o.kind !== "patch") drawObj(g, cv, o, d);
+  for (const o of foreground) drawObj(g, cv, o, d);
   g.restore();
 }
 
 // The area to redraw for a change between two docs: the bounds of every object that changed,
 // both where it was and where it is, grown to take in whatever reads the pixels under it.
-export function changed(a: Doc, b: Doc): Rect | null {
-  if (a.base !== b.base || a.w !== b.w || a.h !== b.h) return { x: 0, y: 0, w: b.w, h: b.h };
-  let r0: Rect | null = null;
-  if (a.protect !== b.protect) { if (a.protect) r0 = union(r0, a.protect); if (b.protect) r0 = union(r0, b.protect); }
-  const before = new Map(a.objects.map((o) => [o.id, o]));
-  let r: Rect | null = r0;
-  const seen = new Set<string>();
-  b.objects.forEach((o, i) => {
-    seen.add(o.id);
-    const p = before.get(o.id);
-    if (p === o && a.objects[i]?.id === o.id) return;
-    r = union(r, bounds(o, b));
-    if (p) r = union(r, bounds(p, a));
-  });
-  for (const o of a.objects) if (!seen.has(o.id)) r = union(r, bounds(o, a));
-  return widen(b, r);
-}
-export function widen(d: Doc, r: Rect | null): Rect | null {
-  if (!r) return null;
-  // Readers (blur, magnifier, spotlight) touching the area are redrawn whole, with their sources.
-  for (let k = 0; k < 3; k++) {
-    let grew = false;
-    for (const o of d.objects) {
-      const b = bounds(o, d), src = reads(o);
-      if ((meets(b, r!) || (src && meets(src, r!))) && (o.kind === "blur" || o.kind === "lens" || o.kind === "spot")) {
-        const nr: Rect = union(union(r, b), src)!;
-        if (nr.w !== r!.w || nr.h !== r!.h || nr.x !== r!.x || nr.y !== r!.y) { r = nr; grew = true; }
-      }
-    }
-    if (!grew) break;
-  }
-  const x = Math.max(0, Math.floor(r!.x)), y = Math.max(0, Math.floor(r!.y));
-  const w = Math.min(d.w, Math.ceil(r!.x + r!.w)) - x, h = Math.min(d.h, Math.ceil(r!.y + r!.h)) - y;
-  return w > 0 && h > 0 ? { x, y, w, h } : null;
-}
+export const changed = damage;
 
 // The saved picture: everything, then cropped, then framed (beautify).
 export const RAMPS: Record<string, [string, string]> = {
   sapphire: ["#1746A2", "#7DB2FF"], coral: ["#A52E36", "#FFB29D"], arctic: ["#104E6F", "#A9E4F7"], gold: ["#A66B2E", "#F2D7A4"],
   amethyst: ["#4B1E7A", "#D6B6F5"], steel: ["#1E2B3C", "#B4C3D6"], rose: ["#6E2D40", "#E7A9BA"], copper: ["#6A2E14", "#E8A067"],
 };
-export function output(d: Doc): OffscreenCanvas {
+export function output(d: Doc, mode: "file" | "embedded" = "file"): OffscreenCanvas {
   const full = new OffscreenCanvas(d.w, d.h);
-  paint(full.getContext("2d")!, full, d, null);
+  const context = full.getContext("2d")!;
+  paint(context, full, d, null);
+  // Embedded pictures keep their bounds in the parent document.
+  if (mode === "embedded") {
+    if (d.crop) {
+      const { x, y, w, h } = d.crop;
+      context.beginPath();
+      context.rect(0, 0, d.w, d.h);
+      context.rect(x, y, w, h);
+      context.clip("evenodd");
+      context.clearRect(0, 0, d.w, d.h);
+    }
+    return full;
+  }
   const c = d.crop ?? { x: 0, y: 0, w: d.w, h: d.h };
   const cx = Math.round(c.x), cy = Math.round(c.y), cw = Math.max(1, Math.round(c.w)), ch = Math.max(1, Math.round(c.h));
   if (!d.frame.on) {

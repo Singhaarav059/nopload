@@ -111,7 +111,16 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
   if (!o.audio?.discard) await registerOwnAac().catch(() => {});
   const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
   const output = new m.Output({ format: formatOf(m, o.format), target: new m.BufferTarget() });
-  const codec = o.codec && o.codec !== "auto" ? o.codec : undefined;
+  let codec = o.codec && o.codec !== "auto" ? o.codec : undefined;
+  // Some muxers can put VP8, PCM and Opus in MP4, but WebKit cannot
+  // play those files. Keep AVC/HEVC packets and explicit codec choices.
+  const mp4 = o.format === "mp4";
+  if (mp4 && !codec) {
+    const video = await input.getPrimaryVideoTrack();
+    const source = await video?.getCodec();
+    if (video && source !== "avc" && source !== "hevc" && await encodableCodec("mp4", "avc")) codec = "avc";
+  }
+  const audioCodec = o.audio?.codec ?? (mp4 ? "aac" : undefined);
   if (codec && !CODECS_FOR[o.format].includes(codec)) throw new Error(km("{format} can't hold {codec}. Pick another format or codec.", { format: VIDEO_FORMATS[o.format].label, codec: VCODECS[codec].label }));
   const q = o.quality ? new m.Quality(o.quality) : undefined;
   const process = o.process;
@@ -135,7 +144,7 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
       } : {}),
     },
     audio: o.audio?.discard ? { discard: true } : async (track) => {
-      const codec = o.audio?.codec as import("mediabunny").AudioCodec | undefined;
+      const codec = audioCodec as import("mediabunny").AudioCodec | undefined;
       let sampleRate = o.audio?.sampleRate;
       // Opus has five valid encoder input rates. WebKit accepts 44.1 kHz but
       // can flush an out-of-order final audio packet, which breaks WebM muxing.

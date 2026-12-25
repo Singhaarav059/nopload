@@ -8,6 +8,7 @@ import { useI18n } from "../I18n";
 import { ToolIcon } from "../ToolIcon";
 import { PdfThumb } from "../PdfThumb";
 import { ReportView } from "./ReportView";
+import { ExportCheck } from "./ExportCheck";
 import { PdfPages } from "./PdfPages";
 import { ResultGallery } from "../ResultGallery";
 import { handOff } from "@/lib/handoff";
@@ -47,12 +48,12 @@ async function zipAll(outputs: Output[]) {
 }
 
 // originals: the files the job was given (Compress compares its result with them).
-export function Results({ tool, outputs, onReset, egress, originals }: { tool: Tool; outputs: Output[]; onReset: () => void; egress?: RunEgress | null; originals?: File[] }) {
+export function Results({ tool, outputs, onReset, egress, originals,mergeOptions }: {mergeOptions?:Record<string,unknown>; tool: Tool; outputs: Output[]; onReset: () => void; egress?: RunEgress | null; originals?: File[] }) {
   const { t, href, locale } = useI18n();
   const [zipping, setZipping] = useState(false);
   // The files are too large together for one ZIP.
   const [zipTooLarge, setZipTooLarge] = useState(false);
-  const pdfs = outputs.filter((o) => o.name.toLowerCase().endsWith(".pdf"));
+  const pdfs = useMemo(()=>outputs.filter((o) => o.name.toLowerCase().endsWith(".pdf")),[outputs]);
   const first = outputs[0];
   // Summaries are read on the page; downloading is the user's choice.
   const summary = tool.id === "summarize";
@@ -76,6 +77,7 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   const [drops, setDrops] = useState(0);
   // A proofread reading, saved again with its corrections.
   const [fixed, setFixed] = useState<Blob | null>(null);
+  const checkedFiles=useMemo(()=>fixed?pdfs.map(x=>x===first?{...x,blob:fixed}:x):pdfs,[pdfs,first,fixed]);
   const saveZip = async () => {
     setZipping(true);
     setZipTooLarge(false);
@@ -353,6 +355,7 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
           <PdfThumb file={pdfs[0].blob} page={0} width={150} className="rounded-sm shadow-lift" />
         </div>
       )}
+      {pdfs.length > 0 && <ExportCheck repair={tool.id==="repair"} mergeOptions={mergeOptions} key={fixed?"corrected":"initial"} outputs={checkedFiles} originals={originals} />}
       {pdfs.length === 1 && outputs.length === 1 && !first?.proof && <PdfPages file={pdfs[0].blob} />}
       {first?.table && <TablePreview table={first.table} />}
 
@@ -402,7 +405,7 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
               <Link
                 key={n.id}
                 href={href(`/${n.slug}`)}
-                onClick={() => handOff(pdfs.map((o) => new File([o.blob], o.name, { type: "application/pdf" })))}
+                onClick={() => handOff(checkedFiles.map((o) => new File([o.blob], o.name, { type: "application/pdf" })))}
                 className="desk-opt"
               >
                 <span className="flex min-w-0 items-center gap-2.5">

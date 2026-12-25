@@ -14,6 +14,7 @@ export function defaultFiles(t) {
   };
   if (/image|\.jpe?g|\.png|\.heic|\.svg|\.gif|\.bmp|\.tif|\.webp|\.avif/.test(a)) return pickImg();
   if (/pdf/.test(a)) return /image/.test(t.slug) ? (many ? ["images.pdf", "scanned.pdf"] : ["images.pdf"]) : many ? ["two.pdf", "report.pdf"] : ["two.pdf"];
+  if (/^\.docx/.test(a)) return ["brief.docx"];
   if (/xlsx/.test(a) && !/zip/.test(a)) return ["people.xlsx"];
   if (/zip/.test(a)) return ["archive.zip"];
   if (/csv/.test(a)) return many ? ["data.csv", "data2.csv"] : ["data.csv"];

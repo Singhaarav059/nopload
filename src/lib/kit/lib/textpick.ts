@@ -20,12 +20,14 @@
 // Plain arithmetic on the pixels, deterministic, in the site's worker (worker.ts, job "shot").
 import { bendPt, fitCircle, unbendPt } from "./arc";
 
+export type ArcInk = { x: number; y: number; scale: number; image: Gray };
 export type Gray = { w: number; h: number; data: Uint8Array };
 export type Picked = {
   // The box round the line as it lies in the picture.
   x: number; y: number; w: number; h: number;
   // Its path: level; turned by `angle` degrees clockwise about the middle of `up`; or on a circle.
-  angle?: number; arc?: { cx: number; cy: number; R: number };
+  arcInk?: ArcInk;
+  angle?: number; arc?: { cx: number; cy: number; R: number; a?: number };
   // In the upright frame (the picture's own for a level line): its box, its letters' boxes, the
   // top of its capitals and its baseline.
   up: { x: number; y: number; w: number; h: number };
@@ -127,9 +129,74 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
     // (A nearer seed wins a tie: it's what was clicked.)
     if (r && (!best || r.score > best.score * 1.05)) best = r;
   }
+  // A tight seal often has word-sized gaps and near-vertical glyphs at its
+  // sides. A straight continuation through neighbours stops too early there.
+  if (!best || best.letters < 15) {
+    for (const seed of seeds.slice(0, 3)) {
+      const h = tall(seed);
+      if (h < 9 || h > 110) continue;
+      const candidates = comps.filter((c) => sane(c) && tall(c) >= h * 0.33 && tall(c) <= h * 2.8 &&
+        Math.hypot(c.cx - seed.cx, c.cy - seed.cy) <= Math.min(470, h * 17));
+      const nearby = candidates.filter((c) => c !== seed)
+        .sort((a, b) => Math.hypot(a.cx - seed.cx, a.cy - seed.cy) - Math.hypot(b.cx - seed.cx, b.cy - seed.cy)).slice(0, 30);
+      let ring: { parts: Comp[]; arc: NonNullable<Picked["arc"]>; score: number } | null = null;
+      for (let i = 0; i < nearby.length; i++) for (let j = i + 1; j < nearby.length; j++) {
+        const points = [seed, nearby[i], nearby[j]];
+        const c = fitCircle(points.map((p) => p.cx), points.map((p) => p.cy));
+        if (!c || c.r < h * 2 || c.r > Math.min(540, h * 17)) continue;
+        const lower = c.cy < seed.cy;
+        // Joined words on the lower half of a ribbon form wide components.
+        const joined = lower && points.every((p) => wide(p) >= 1.35 * tall(p));
+        if (!joined && c.r > Math.min(240, h * 9)) continue;
+        if (lower && !joined) continue;
+        const sign = lower ? -1 : 1;
+        const a = Math.atan2(sign * (seed.cx - c.cx), sign * (c.cy - seed.cy));
+        const arc = { cx: c.cx, cy: c.cy, R: sign * c.r, a };
+        const sorted = candidates.flatMap((part) => {
+          const [u, v] = unbendPt(arc, part.cx, part.cy);
+          if (Math.abs(v) > h * 0.4) return [];
+          const a = arc.a + u / arc.R;
+          const half = (Math.abs(Math.cos(a)) * wide(part) + Math.abs(Math.sin(a)) * tall(part)) / 2;
+          return [{ part, u, v, half }];
+        }).sort((a, b) => a.u - b.u);
+        const k = sorted.findIndex(({ part }) => part === seed);
+        if (k < 0) continue;
+        let lo = k, hi = k;
+        const gap = (left: number, right: number) =>
+          sorted[right].u - sorted[right].half - sorted[left].u - sorted[left].half;
+        while (lo > 0 && gap(lo - 1, lo) <= h * 0.8) lo--;
+        while (hi + 1 < sorted.length && gap(hi, hi + 1) <= h * 0.8) hi++;
+        const run = sorted.slice(lo, hi + 1);
+        const span = (sorted[hi].u - sorted[lo].u) / c.r;
+        if (joined) {
+          if (run.length < 3 || span < 0.38 || span > 1.7 ||
+              Math.abs(sorted[hi].part.cx - sorted[lo].part.cx) < 3 * h) continue;
+        } else if (run.length < 5 || span < 1.1 || span > 3.7) continue;
+        const error = run.reduce((s, p) => s + Math.abs(p.v), 0) / run.length;
+        const score = run.length * (1 - error / h);
+        if (!ring || score > ring.score) {
+          arc.a += (sorted[hi].u + sorted[lo].u) / (2 * arc.R);
+          ring = { parts: run.map(({ part }) => part), arc, score };
+        }
+      }
+      if (ring) {
+        // Level words already found stay as they are unless the ring runs through their own letters:
+        // three stray letters near a short word always lie on some circle.
+        const own = best && !best.arc && !best.angle ? best.parts : [];
+        const kept = own.filter(([x0, y0, x1, y1]) => ring!.parts.some((c) => c.cx >= x0 - 1 && c.cx <= x1 + 1 && c.cy >= y0 - 1 && c.cy <= y1 + 1)).length;
+        // And four or more letters standing on one flat baseline are a level line: on a circle the
+        // outer ones would stand off it.
+        const feet = own.map((q) => q[3]).sort((a, b) => a - b), foot = feet[feet.length >> 1];
+        const off = feet.map((v) => Math.abs(v - foot)).sort((a, b) => a - b);
+        const level = feet.length >= 4 && off[Math.floor(off.length * 0.6)] <= Math.max(1, h * 0.06);
+        const candidate = !level && kept >= own.length * 0.8 ? fromSeed(seed, ring) : null;
+        if (candidate && (!best || candidate.letters >= best.letters + 2 || (ring.arc.R < 0 && !best.arc && candidate.letters >= best.letters))) best = candidate;
+      }
+    }
+  }
   return best;
 
-  function fromSeed(seed: Comp): (Picked & { score: number }) | null {
+  function fromSeed(seed: Comp, ring?: { parts: Comp[]; arc: NonNullable<Picked["arc"]> }): (Picked & { score: number }) | null {
 
   // The line through the seed, followed both ways. `h`: the letters' height so far.
   const grow = (h: number) => {
@@ -176,18 +243,18 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
   };
   // The height from the seed, then from the letters found with it (the seed may be a small one).
   let h = tall(seed);
-  let g = grow(h);
-  for (let it = 0; it < 2; it++) {
+  let g = ring ? { chain: ring.parts, used: new Set(ring.parts.map((part) => part.id)) } : grow(h);
+  for (let it = 0; !ring && it < 2; it++) {
     const hs = g.chain.map(tall).sort((a, b) => a - b), mh = hs[Math.floor(hs.length * 0.6)];
     if (Math.abs(mh - h) < 0.15 * h) break;
     h = mh; g = grow(h);
   }
-  const main = g.chain.filter((c) => tall(c) >= 0.5 * h || c === seed);
+  const main = g.chain.filter((c) => ring || tall(c) >= 0.5 * h || c === seed);
   if (main.length < 2) return null;
   // A box's or pill's side at an end of the line (an outline's arc taller than the letters, filling
   // little of its box): not a letter, though it's the letters' colour.
   for (;;) {
-    const ends = [main[0], main[main.length - 1]].filter((c) => main.length > 2 && tall(c) > 1.25 * h && c.n < 0.3 * tall(c) * wide(c));
+    const ends = [main[0], main[main.length - 1]].filter((c) => !ring && main.length > 2 && tall(c) > 1.25 * h && c.n < 0.3 * tall(c) * wide(c));
     if (!ends.length) break;
     for (const e of ends) { main.splice(main.indexOf(e), 1); g.used.delete(e.id); }
   }
@@ -203,7 +270,7 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
   const lineErr = Math.sqrt(main.reduce((s, c) => s + (-(c.cx - mx) * Math.sin(ang) + (c.cy - my) * Math.cos(ang)) ** 2, 0) / n);
   const circ = n >= 5 ? fitCircle(xs, ys) : null;
   const sag = circ ? (() => { const L = Math.hypot(xs[n - 1] - xs[0], ys[n - 1] - ys[0]); return circ.r - Math.sqrt(Math.max(0, circ.r * circ.r - (L / 2) ** 2)); })() : 0;
-  const curved = !!circ && circ.err < 0.6 * lineErr && sag > 0.35 * h && circ.r > 1.5 * h;
+  const curved = !!ring || (!!circ && circ.err < 0.6 * lineErr && sag > 0.35 * h && circ.r > 1.5 * h);
   const deg = (ang * 180) / Math.PI;
   const level = !curved && Math.abs(deg) < 2;
 
@@ -211,7 +278,7 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
   let toUp: (X: number, Y: number) => [number, number];
   let arc: Picked["arc"];
   if (curved) {
-    arc = { cx: circ!.cx, cy: circ!.cy, R: my < circ!.cy ? circ!.r : -circ!.r };
+    arc = ring?.arc ?? { cx: circ!.cx, cy: circ!.cy, R: my < circ!.cy ? circ!.r : -circ!.r };
     toUp = (X, Y) => unbendPt(arc!, X, Y);
   } else if (level) toUp = (X, Y) => [X, Y];
   else {
@@ -332,7 +399,7 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
   return {
     letter: { x: lx0, y: ly0, w: lw, h: lh, d: ld },
     x: X0, y: Y0, w: X1 - X0, h: Y1 - Y0,
-    ...(arc ? { arc } : level ? {} : { angle: (ang * 180) / Math.PI }),
+    ...(arc ? { arc, arcInk: { x: up.x - m, y: up.y - m, scale: s, image: { w: iw, h: ih, data: img } } } : level ? {} : { angle: (ang * 180) / Math.PI }),
     up: { ...up, x: up.x + shift[0], y: up.y + shift[1] },
     parts: parts.map(([a, b, c, d]) => [a + shift[0], b + shift[1], c + shift[0], d + shift[1]] as [number, number, number, number]),
     top: top + shift[1], base: base + shift[1], dark: lum(...ink) < lum(...bg), ink,

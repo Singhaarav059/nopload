@@ -22,7 +22,7 @@
 .pe2-banner { position: absolute; z-index: var(--z-popover, 60); top: 58px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); box-shadow: var(--b-sh-3); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--b-line); border-radius: var(--b-r); background: var(--b-raised); font-size: 14px; }
 .pe2-banner span { flex: 1 1 200px; }
 
-.pe2-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: var(--pe2-rail) minmax(0, 1fr) var(--pe2-insp); gap: 8px; }
+.pe2-body { display: grid; gap: var(--studio-gap); }
 .pe2-rail, .pe2-insp { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border: 1px solid var(--b-line); border-radius: var(--b-r); background: var(--b-raised); }
 .pe2-rail ol { list-style: none; margin: 0; padding: 10px; display: flex; flex-direction: column; gap: 12px; }
 .pe2-rail li { position: relative; }
@@ -67,6 +67,8 @@
 .pe2-draft [data-kind="whiteout"] { fill: #fff; stroke: var(--b-line-2); stroke-dasharray: none; }
 .pe2-scan-chip { position: absolute; top: 12px; right: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--b-line-2); background: var(--b-glass-raised); color: var(--b-ink); font-size: 13px; font-weight: 500; box-shadow: var(--b-sh-2); cursor: pointer; }
 .pe2-reading { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--b-glass-raised); font-size: 13px; box-shadow: var(--b-sh-2); }
+.pe2-scan-actions { position: absolute; inset: 8px 8px auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
+.pe2-scan-actions .pe2-scan-chip { position: static; min-height: 44px; pointer-events: auto; }
 .pe2-scanform { position: absolute; z-index: 2; display: flex; gap: 6px; padding: 6px; border-radius: var(--b-r-ctl); background: var(--b-raised); box-shadow: var(--b-sh-3); }
 .pe2-scanform input { flex: 1; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--b-line-2); border-radius: var(--b-r-sm); background: var(--b-raised); color: var(--b-ink); font-size: 15px; }
 
@@ -148,7 +150,8 @@ html[data-pe2="phone"] .pe2 {
 @media (min-width: 768px) and (max-width: 1399px) { .pe2-tools { scroll-snap-type: x mandatory; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); } .pe2-tools .pe2-tool { scroll-snap-align: start; } }
 
 /* A picture of the page being taken out for the image editor (ImageEdit.tsx). */
-.pe2-imgwait { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--bg, #000) 45%, transparent); cursor: progress; }
+.pe2-imgwait, .shot[data-embedded] { z-index: calc(var(--z-dialog, 80) + 1); }
+.pe2-imgwait { position: fixed; inset: 0; background: color-mix(in oklab, var(--bg, #000) 45%, transparent); cursor: progress; }
 
 /* Find keeps the work area visible and doesn't steal layout width from the toolbar. */
 .pe2-find { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; padding: 4px 6px; background: var(--b-raised); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }

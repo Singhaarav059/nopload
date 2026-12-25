@@ -13,6 +13,7 @@ const spec = {
   variants: {
     "e-mail preset": {
       set: async (h) => {
+        await h.properties();
         await h.page.locator("main aside .flex-wrap > button").first().click();
         await h.page.waitForFunction(() => document.querySelectorAll("main [data-stage] [data-mark], main [data-stage] div.absolute").length > 0, null, { timeout: 10000 }).catch(() => {});
       },
@@ -25,6 +26,7 @@ const spec = {
     // Every personal-data preset at once: the e-mail and the phone number both go.
     "everything personal": {
       set: async (h) => {
+        await h.properties();
         await h.page.locator("main aside [data-redact-all]").click();
         await h.page.waitForFunction(() => document.querySelectorAll("main [data-stage] div.absolute").length > 1, null, { timeout: 10000 }).catch(() => {});
       },
@@ -51,6 +53,7 @@ const spec = {
     // their text is gone and page 2's stays.
     "whole pages": {
       set: async (h) => {
+        await h.properties();
         await h.page.locator("main aside [data-redact-page]").click();
         await h.page.locator("main aside [data-redact-page]").click();
         const marks = await h.page.evaluate(() => document.querySelectorAll("main [data-stage] div.absolute").length);
@@ -66,6 +69,7 @@ const spec = {
     "two files, one search": {
       files: ["report.pdf", "report-v2.pdf"],
       set: async (h) => {
+        await h.properties();
         await h.page.locator("main aside form input.field").fill("Revenue");
         await h.page.locator("main aside form button").click();
         await h.page.waitForTimeout(500);
@@ -80,6 +84,7 @@ const spec = {
     "scan, OCR search": {
       files: ["scanned.pdf"],
       set: async (h) => {
+        await h.properties();
         await h.page.locator("main aside form input.field").fill("4471");
         await h.page.locator("main aside form button").click();
         await h.page.waitForFunction(() => document.querySelectorAll("main [data-stage] div.absolute").length > 0, null, { timeout: 90000 });
@@ -92,6 +97,7 @@ const spec = {
     },
     "search, 300 dpi": {
       set: async (h) => {
+        await h.properties();
         await h.page.locator("main aside form input.field").fill("Revenue");
         await h.page.locator("main aside form button").click();
         await h.select("redactDpi", "300");

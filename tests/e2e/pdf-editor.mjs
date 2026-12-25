@@ -102,7 +102,9 @@ async function toolButton(page, key) {
 // waits for the edited file to be on the page (no edit or render pending)
 const settle = (page) => page.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
 
-await suite(async ({ name, browser, test }) => {
+await suite(async ({ name, browser, test: run }) => {
+  const only = process.env.PDF_EDITOR_ONLY ? new RegExp(process.env.PDF_EDITOR_ONLY) : null;
+  const test = (label, fn) => !only || only.test(label) ? run(label, fn) : Promise.resolve();
   const ctx = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
@@ -639,23 +641,29 @@ await suite(async ({ name, browser, test }) => {
     return `blocks below moved ${shift} px; one undo`;
   });
 
-  await test("a scanned page is read and a line retyped over the scan", async () => {
-    await open(page, "/en/edit-pdf");
-    await pick(page, [C.scanned]);
-    await page.locator(".pe2-page[data-ready]").first().waitFor({ timeout: 30000 });
-    await page.getByRole("button", { name: t["pe2.readScan"] }).click();
-    const line = page.locator("[data-content=scanline]").first();
-    await line.waitFor({ timeout: 60000 });
-    const before = await line.getAttribute("aria-label");
-    await line.click();
-    const input = page.getByRole("textbox", { name: t["pe2.scanLine"] });
-    await input.fill("Retyped scanned line 2026");
-    await input.press("Enter");
-    await settle(page);
-    const saved = await saveFile(page);
-    await qpdfOk(saved);
-    ok(has(await textOf(saved), "Retyped scanned line 2026"), "the retyped line isn't in the text layer");
-    return `"${before.split(": ")[1]}" retyped`;
+  for (const touch of [false, true]) await test(`a scanned page is read and a line retyped over the scan on ${touch ? "phone" : "desktop"}`, async () => {
+    const phoneContext = touch ? await browser.newContext({ acceptDownloads: true, hasTouch: true, viewport: { width: 390, height: 844 } }) : null;
+    try {
+      const scanPage = phoneContext ? await phoneContext.newPage() : page;
+      await open(scanPage, "/en/edit-pdf");
+      await pick(scanPage, [C.scanned]);
+      await scanPage.locator(".pe2-page[data-ready]").first().waitFor({ timeout: 30000 });
+      await scanPage.getByRole("button", { name: t["pe2.readScan"] }).click();
+      const line = scanPage.locator("[data-content=scanline]").first();
+      await line.waitFor({ timeout: 60000 });
+      const before = await line.getAttribute("aria-label");
+      if (touch) await line.tap(); else await line.click();
+      const input = scanPage.getByRole("textbox", { name: t["pe2.scanLine"] });
+      await input.fill("Retyped scanned line 2026");
+      await input.press("Enter");
+      await settle(scanPage);
+      const saved = await saveFile(scanPage);
+      await qpdfOk(saved);
+      ok(has(await textOf(saved), "Retyped scanned line 2026"), "the retyped line isn't in the text layer");
+      return `"${before.split(": ")[1]}" retyped`;
+    } finally {
+      await phoneContext?.close();
+    }
   });
   await test("Arabic, a Shift-JIS CMap, vertical text and a Type 1 program: retyped in their own fonts", async () => {
     const files = { cjk: join(tmp, "cjk.pdf"), vertical: join(tmp, "vertical.pdf"), type1: join(tmp, "type1prog.pdf") };

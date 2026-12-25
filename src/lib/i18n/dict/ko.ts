@@ -3016,6 +3016,7 @@ const d: { [K in DictKey]?: string } = {
   "pe2.done": "완료",
   "pe2.replace": "바꾸기",
   "pe2.editImage": "사진 편집",
+  "pe2.editScanText": "스캔한 텍스트 편집",
   "pe2.imageCant": "이 사진은 여기서 편집할 수 없습니다. 대신 바꾸기를 사용하세요.",
   "pe2.rotate": "회전",
   "pe2.moveHint": "끌어서 이동하고, 모서리를 끌어 크기를 바꿉니다. 방향키로 조금씩 옮길 수 있습니다.",

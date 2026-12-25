@@ -3,7 +3,10 @@
 import { afterSettle } from "@/lib/later";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { trackRun } from "@/lib/stats";
-import { savedSettings, saveSettings } from "@/lib/settings";
+import { CodeTest, Playback, ImageCheck, SvgEdges } from "./Inspect";
+import { InputCheck } from "./InputCheck";
+import { Review, conversionRisk } from "./Review";
+import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
 
 const noop = () => () => {};
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
@@ -99,7 +102,7 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
   if (tool.custom) {
     const C = CUSTOM[tool.custom];
     return (
-      <div data-kit-tool={tool.slug} className="mx-auto max-w-[1080px]">
+      <div data-kit-tool={tool.slug} className="mx-auto min-w-0 w-full max-w-[1080px]">
         <KitWordsProvider value={{ s: strings, lang: locale }}>
           {/* The same skeleton, at the same height, while the screen's own code comes: nothing jumps in between. */}
           <Suspense fallback={<div className="kw-wait grid" aria-busy="true">{wait ?? <Loader2 className="animate-spin text-muted" />}</div>}>
@@ -115,6 +118,11 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
 function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const { locale } = useI18n();
   const kui = (_: KitStrings | undefined, k: KitUiKey, v?: Record<string, string | number>) => kuiIn(s, k, v, locale);
+  const privateMode = tool.family === "security" || tool.opts?.some(x=>x.type==="text" && x.secret);
+  const mask = /^(password|passphrase|pin|secret|totp-secret|key-pair|ssh-key|rsa-key)-generator$/.test(tool.slug);
+  const [clearCount,clearAgain]=useState(0);
+  const cleared=useRef(false);
+  const [revealed,reveal] = useState<Out | null>(null);
   const [settings, setSettings] = useState<{ values: Vals; edited: Set<string>; loaded: boolean }>(
     () => ({ values: defaults(tool.opts), edited: new Set(), loaded: false }),
   );
@@ -137,7 +145,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   // A pair page (json-to-csv, mov-to-mp4) always opens at its own pair: its From and To aren't kept.
   const keptOpts = useMemo(() => (tool.under && tool.convert ? (tool.opts ?? []).filter((x) => x.key !== tool.convert!.from && x.key !== tool.convert!.to) : tool.opts ?? []), [tool]);
   const loadSaved = useEffectEvent(() => {
-    const v = savedSettings(`kit:${tool.slug}`, keptOpts) as Vals;
+    // Private tools (passwords, keys) start fresh: nothing typed in them is kept.
+    const v = (privateMode ? {} : savedSettings(`kit:${tool.slug}`, keptOpts)) as Vals;
     // A converter opened for a pair (?from=pdf&to=svg, as other pages link to it) starts there.
     if (tool.convert) {
       const q = new URLSearchParams(location.search);
@@ -152,7 +161,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     });
   });
   useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [tool.slug]);
-  useEffect(() => { if (settings.loaded) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o, settings.loaded]);
+  useEffect(() => { if (settings.loaded && !privateMode) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o, settings.loaded, privateMode]);
   // A converter: "From" can pick a file format (Excel) where the input is otherwise typed.
   const conv = tool.convert;
   const fromVal = conv?.from ? String(o[conv.from]) : "";
@@ -171,17 +180,22 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [text2, setText2] = useState(tool.sample2 ?? "");
   const [files, setFiles] = useState<File[]>(() => { const ok = fileInput ? (peekHandoff()?.files ?? []).filter((f) => accepts(tool.accept, f)) : []; return tool.input === "files" ? ok : ok.slice(0, 1); });
   useEffect(() => clearHandoff(), []);
-  // A converter's From follows the files in hand: their format when they share one, else Any.
-  useEffect(() => {
+  // Announce changes caused by a drop. A manual format choice remains
+  // in force until the file list changes again.
+  const [detected, setDetected] = useState("");
+  const matchFiles = useEffectEvent(() => {
     const acc = conv?.accept, key = conv?.from;
-    if (!acc || !key || !files.length) return;
+    if (!acc || !key || !files.length) { setDetected(""); return; }
     const kinds = Object.keys(acc).filter((k) => k !== "any");
     const found = new Set(files.map((f) => kinds.find((k) => accepts(acc[k], f)) ?? "any"));
     const want = found.size === 1 ? [...found][0] : "any";
     if (want === "any" && !acc.any) return;
-    const sync = setTimeout(() => setO((p) => (p[key] === want ? p : { ...p, [key]: want })), 0);
-    return () => clearTimeout(sync);
-  }, [files, conv]);
+    setDetected(want !== fromVal ? want : "");
+    setO((p) => (p[key] === want ? p : { ...p, [key]: want }));
+  });
+  useEffect(() => { const timer=setTimeout(matchFiles,0);return ()=>clearTimeout(timer); }, [files, conv]);
+  const autoFormat = detected && detected === fromVal && fromOpt?.type === "select"
+    ? fromOpt.choices.find((choice) => (typeof choice === "string" ? choice : choice[0]) === detected) : null;
   // The pictures' size in pixels, for settings whose note estimates the time (PNG squeeze).
   const wantsPixels = fileInput && (tool.opts ?? []).some((x) => x.note);
   const [dims, setDims] = useState<{ files: File[]; pixels: number } | null>(null);
@@ -193,7 +207,13 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   }, [wantsPixels, files]);
   const info = useMemo<OptInfo>(() => ({ files: files.length, pixels: dims && dims.files === files ? dims.pixels : 0 }), [files, dims]);
   const [sheet, setSheet] = useState(false);
-  const [out, setOut] = useState<Out | null>(null);
+  const [result, setOut] = useState<Out | null>(null);
+  // An invoice can still have the previous balance or payment QR while the
+  // debounced render is pending. Only expose the matching export and trace.
+  const [documentOptions, setDocumentOptions] = useState<typeof o>();
+  const waitingForDocument = tool.family === "business" && tool.live === true &&
+    result && typeof result === "object" && ("pdf" in result || "files" in result) && documentOptions !== o;
+  const out = waitingForDocument ? null : result;
   // A parser run has a potentially long cold start. Never offer its previous
   // export for different input or options while the next run is pending.
   const parserScoped = tool.slug === "js-minifier" || tool.slug === "css-minifier" || tool.slug === "css-formatter" || tool.slug === "html-minifier" || tool.slug === "html-formatter" || tool.slug === "yaml-formatter";
@@ -264,7 +284,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const firstMode = !!tool.perFile && previewFirst && files.length > 1;
   const run = useCallback(async (firstOnly = false) => {
     if (!tool.run) return;
-    if (fileInput && !files.length) { setOut(null); return; }
+    if (fileInput && !files.length) { job.current++; ctl.current?.abort(); setOut(null); setBusy(false); return; }
+    cleared.current=false;reveal(null);
     const use = firstOnly === true ? files.slice(0, 1) : files;
     setPreviewOf(firstOnly === true ? files[0] : null);
     if (tool.perFile && use.length > 1) setLastBatch({ inputs: use, o: { ...o }, text, text2 });
@@ -298,6 +319,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         // button mounted for keyboard focus and let users reopen their options.
         if (!auto && fileInput && !firstOnly && hasNativeDownload(r) && matchMedia("(max-width: 859px)").matches) setSheet(false);
         if (parserScoped && !c.signal.aborted) setParserSource({ text, key: parserKey });
+        if (tool.family === "business") setDocumentOptions(o);
         setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
       }
     } catch (e) {
@@ -321,6 +343,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     for (const f of files) {
       const bad = failed.find((x) => x.original === f);
       if (bad) { st[trayId(f)] = { state: "failed", error: bad.error }; continue; }
+      if(live[trayId(f)]?.state==="done"){st[trayId(f)]=live[trayId(f)];continue}
       if ("files" in out) { const n = out.files.filter((x) => x.original === f).length; if (n) st[trayId(f)] = { state: "done", outputs: n }; }
       else if ((files.length === 1 || f === previewOf) && !("error" in out)) st[trayId(f)] = { state: "done", outputs: 1 };
     }
@@ -382,7 +405,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const retry = (f: File) => void retryMany([f], { text, text2, o });
 
   useEffect(() => {
-    if (!auto) return;
+    if (!auto || cleared.current) return;
     const h = setTimeout(() => run(firstMode), fileInput ? 250 : 120);
     return () => clearTimeout(h);
   }, [auto, run, fileInput, firstMode]);
@@ -405,7 +428,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const button = needsButton && (
     <div className="grid gap-2 kw-go-row">
       {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>{kui(s, "ws.previewFirst")}</button>}
-      <button type="button" className="btn btn-primary kw-go" onClick={() => { if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
+      <button type="button" className="btn btn-primary kw-go" onClick={() => { setSheet(false); if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
         {/* the label swaps by blurring through (motion.css .m-swap), keyed so the new one enters */}
         <span key={busy ? "busy" : "idle"} className="m-swap inline-flex items-center gap-2">
           {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
@@ -422,15 +445,33 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   );
   const panel = visible.length > 0 || needsButton || !!firstToggle;
   const hist = useHistory(o, setO);
+  const risk = conv && conversionRisk(String(o[conv.to]),fromVal);
+  function clearPrivate(){
+    ctl.current?.abort(); job.current++;
+    clearAgain(n=>n+1);cleared.current=true;
+    hist.clear(defaults(tool.opts));
+    setBusy(false); setFiles([]); setText(""); setText2(""); setOut(null); reveal(null); setLive({});
+    forgetSettings("kit:"+tool.slug);
+    try {localStorage.removeItem("nopload:presets:"+tool.slug)} catch {}
+  }
   const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
   const sheetBodyId = useId();
 
   return (
     <KitWordsProvider value={{ s, lang: locale }}>
-    <div data-kit-tool={tool.slug} data-manual-download-ready={!auto && fileInput && !busy && hasNativeDownload(out) ? "" : undefined} data-live-settings={auto && tool.input === "none" && panel ? "" : undefined}
+    <div key={clearCount} onChangeCapture={() => { cleared.current = false; }} data-kit-tool={tool.slug} data-manual-download-ready={!auto && fileInput && !busy && hasNativeDownload(out) ? "" : undefined} data-live-settings={auto && tool.input === "none" && panel ? "" : undefined}
       data-live-text-settings={auto && panel && !fileInput && (tool.input === "text" || wide) ? "" : undefined} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
         {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} info={info} />}
+        {privateMode && <div className="flex flex-wrap items-center gap-2">
+          <button className="btn btn-sm" type="button" onClick={clearPrivate}>Clear private data</button>
+          <span className="text-[13px] text-muted">Clears this tool and its presets. Your clipboard stays unchanged.</span>
+        </div>}
+        {conv&&files.length>0&&files.some(f=>/^(audio|video|image)\//.test(f.type)||f.type==="application/pdf")&&<InputCheck key={String(o[conv.to])} files={files} to={String(o[conv.to])}/>}
+        {risk && <p className="text-[13px] text-muted">{risk}</p>}
+        {autoFormat && <p role="status" className="text-[13px] text-muted" data-detected-format>
+          {fromOpt?.label} → {typeof autoFormat === "string" ? autoFormat : autoFormat[1]}
+        </p>}
         {tool.input === "text" && !fromFile && (
           <Area label={tool.inputLabel ?? kui(s, "ws.input")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
         )}
@@ -441,6 +482,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
           </div>
         )}
         {fileInput && <Tray tool={trayTool} files={files} setFiles={changeFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
+        {tool.family==="media" && files.length>0 && /^(audio|video)\//.test(files[0].type) && <Playback input trim={/^(audio|video)-trimmer$/.test(tool.slug)?(a,b)=>setO(prev=>({...prev,from:String(a),to:String(b)})):undefined} key={"playback-"+trayId(files[0])} blob={files[0]}/>}
         {canReport && lastBatch && (
           <button type="button" className="btn btn-sm min-h-11 justify-self-start" data-kit-batch-report onClick={() => {
             const report = batchReport(tool.slug, lastBatch.inputs, priorFiles, out && typeof out === "object" && "failed" in out ? out.failed ?? [] : []);
@@ -470,14 +512,19 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
             </div>
           </div>
         )}
-        <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
+        <section aria-live="polite" aria-busy={busy || !!waitingForDocument} className="kw-out min-w-0">
+          {waitingForDocument && <p role="status">{kui(s, "ws.working")}</p>}
           {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf.name}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
           {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {visibleOut && typeof visibleOut === "object" && "files" in visibleOut ? "The files done before stopping are below." : visibleOut ? "The result below is from before." : "Nothing was finished."}</p>}
-          {visibleOut != null && <Result out={visibleOut} tool={tool} />}
+          {mask && visibleOut != null && !(typeof visibleOut === "object" && "error" in visibleOut) ? <>
+            <button type="button" className="btn btn-sm" onClick={()=>reveal(revealed === visibleOut ? null : visibleOut)}>{revealed === visibleOut?"Hide result":"Reveal result"}</button>
+            {revealed === visibleOut && <Result out={visibleOut} tool={tool}/>}
+          </> : visibleOut != null && <Result out={visibleOut} tool={tool} />}
           {/* After a run the visitor started (a file tool, or one with its own button), not under live previews. */}
           {out != null && !busy && !stopped && (fileInput || !auto) && finished(out) && <CoffeeNudge />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? kui(s, tool.input === "files" ? "ws.emptyFiles" : "ws.emptyFile")}</p>}
         </section>
+        {!privateMode && out!=null && <div hidden={busy}><Review tool={tool} o={o} text={text} text2={text2} setText={setText} files={files} status={status} retry={(f) => retryMany(Array.isArray(f) ? f : [f], { text, text2, o })} out={out}/></div>}
       </div>
       {panel && (
         <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-sheet={visible.length > 0 ? (sheet ? "open" : "shut") : undefined}>
@@ -499,7 +546,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
                 </div>
               )}
               {keysOpen && <ShortcutList />}
-              {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => editOptions((cur) => ({ ...cur, ...v }), Object.keys(v))} />}
+              {visible.length > 0 && !privateMode && <Presets opts={keptOpts} slug={tool.slug} o={o} apply={(v) => editOptions((cur) => ({ ...cur, ...v }), Object.keys(v))} />}
               {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" info={info} />}
               {firstToggle}
             </div>
@@ -947,6 +994,8 @@ export function Result({ out, tool, n }: { out: Out; tool: KitTool; n?: number }
     return (
       <div className="card grid gap-3 p-4">
         <SvgPreview blob={blob} />
+        {out.svg.includes("viewBox") && <SvgEdges key={out.svg} svg={out.svg}/>}
+        {out.payload!==undefined && <CodeTest key={out.svg} svg={out.svg} expected={out.payload}/>}
         <div className="flex flex-wrap gap-2"><DlBtn blob={blob} name={out.name ?? `${tool.slug}.svg`} label="SVG" /><PngBtn svg={out.svg} name={out.name ?? `${tool.slug}.svg`} /><CopyBtn text={out.svg} label="Copy SVG" /></div>
       </div>
     );
@@ -992,14 +1041,25 @@ function TextOut({ text, name }: { text: string; name: string }) {
 
 function CssOut({ css, preview, inner }: { css: string; preview: string; inner?: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const [surface,paint]=useState("");
+  const [clipped,flag]=useState(false);
   useEffect(() => {
     if (!box.current) return;
     box.current.setAttribute("style", preview);
     box.current.innerHTML = inner ?? "";
+    const child=box.current, frame=child.parentElement!;
+    const observer=new ResizeObserver(()=>{
+      const a=child.getBoundingClientRect(), b=frame.getBoundingClientRect();
+      flag(a.left<b.left-1 || a.right>b.right+1 || a.top<b.top-1 || a.bottom>b.bottom+1 || child.scrollWidth>child.clientWidth+1 || child.scrollHeight>child.clientHeight+1);
+    });
+    observer.observe(child);observer.observe(frame);
+    return ()=>observer.disconnect();
   }, [preview, inner]);
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-4">
-      <div className="checker grid min-h-[300px] min-w-0 grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden rounded-[16px] border border-line p-8"><div ref={box} className="max-w-full" /></div>
+      <div><div style={surface?{background:surface}:undefined} className="checker grid min-h-[300px] min-w-0 grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden rounded-[16px] border border-line p-8"><div ref={box} className="max-w-full" /></div>
+      <div className="mt-2 flex gap-2 flex-wrap">{[["","Grid"],["#fff","Light"],["#14161a","Dark"]].map(([color,label])=><button key={label} type="button" className="btn btn-sm" aria-pressed={color===surface} onClick={()=>paint(color)}>{label}</button>)}</div>
+      {clipped&&<p role="status">Part of the design extends outside the preview.</p>}</div>
       <div className="card min-w-0 p-3">
         <div className="mb-2 flex items-center justify-between text-[13px] text-muted">CSS <CopyBtn text={css} /></div>
         <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-surface-2 p-3 font-mono text-[13px]">{css}</pre>
@@ -1016,6 +1076,7 @@ function MediaOut({ kind, blob, name, note }: { kind: "image" | "audio" | "video
         // eslint-disable-next-line @next/next/no-img-element
         <div className="checker grid min-h-[200px] place-items-center overflow-hidden rounded-2xl p-3">{url && <img src={url} alt="Result" className="max-h-[min(560px,48svh)] max-w-full rounded-lg object-contain" />}</div>
       )}
+      {kind==="image"?<ImageCheck key={url} blob={blob}/>:<Playback blob={blob}/>}
       {kind === "audio" && url && <audio controls src={url} className="w-full" />}
       {kind === "video" && url && <video controls src={url} className="max-h-[520px] w-full rounded-xl bg-black" />}
       <div data-gallery-bar className="sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">

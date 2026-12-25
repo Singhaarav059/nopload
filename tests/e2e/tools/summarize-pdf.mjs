@@ -7,7 +7,9 @@ import { must } from "./lib.mjs";
 
 const summary = (length) => async (h) => {
   const { page } = h;
-  await page.waitForSelector("main aside.card", { timeout: 30000 });
+  await page.waitForSelector("main aside.card", { state: "attached", timeout: 30000 });
+  const panel = page.locator(".tk-grab-ws[aria-expanded=false]:visible");
+  if (await panel.count()) await panel.first().click();
   await h.radio("summaryLength", length);
   await h.action().click({ timeout: 10000 });
   const box = page.locator('main [data-summary][aria-busy="false"]').first();

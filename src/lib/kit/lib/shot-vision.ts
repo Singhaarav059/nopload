@@ -1,3 +1,4 @@
+import { unbendPt } from "./arc";
 // The Screenshot Editor's eyes, on plain pixels so it runs in the site's worker (worker.ts, job
 // "shot") or in Node. Built for what screenshots are: flat colours and gentle gradients, sharp
 // anti-aliased edges, text in lines, rounded boxes inside boxes.
@@ -36,7 +37,7 @@ export type Elem = Rect & {
   angle?: number; up?: Rect;
   // A line on a circle (arc.ts): its letters, top, baseline and `up` are in the strip the circle's
   // band unrolls to; x, y, w, h are the box round it as it lies.
-  arc?: { cx: number; cy: number; R: number };
+  arc?: { cx: number; cy: number; R: number; a?: number };
   // Shaped like a line of text, but nothing read there (kept as a picture part; a click offers to
   // type over it).
   suspect?: boolean;
@@ -536,10 +537,10 @@ export function recolor(px: Uint8ClampedArray, w: number, h: number, sx: number,
 
 // `parts`: the letters' boxes in the crop. Returns the background under the line (filled where
 // the letters were), each pixel's ink coverage (0–1), and the ink colour.
-export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number, number, number, number][]): { bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array; method: string } {
-  const letters = new Uint8Array(w * h);
+export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number, number, number, number][], guide?: Uint8Array): { bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array; method: string } {
+  const letters = guide ?? new Uint8Array(w * h);
   // (Whole pixels: a box drawn by hand has fractional edges, and a fractional index marks nothing.)
-  for (const [a, b, c, d] of parts) for (let y = Math.max(0, Math.floor(b)); y <= Math.min(h - 1, Math.ceil(d)); y++) for (let x = Math.max(0, Math.floor(a)); x <= Math.min(w - 1, Math.ceil(c)); x++) letters[y * w + x] = 1;
+  if (!guide) for (const [a, b, c, d] of parts) for (let y = Math.max(0, Math.floor(b)); y <= Math.min(h - 1, Math.ceil(d)); y++) for (let x = Math.max(0, Math.floor(a)); x <= Math.min(w - 1, Math.ceil(c)); x++) letters[y * w + x] = 1;
   // Grown by a pixel, more for big lettering: a heading's soft edges and shading reach well past
   // the marks its letters were found by.
   const hs = parts.map(([, b, , d]) => d - b + 1).sort((a, b) => a - b), mid = hs[hs.length >> 1] ?? 0;
@@ -548,7 +549,7 @@ export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number
   // past their boxes: what still stands out from the background in a thin band round them, and
   // touches them, is cleared too, or the old words' outline would show round the new ones.
   // (The band is narrow, so a box's border or the next line beside them is left alone.)
-  {
+  if (!guide) {
     const R = Math.max(2, Math.round(mid * 0.2)), band = grow(hole, w, h, R), est = new Uint8ClampedArray(px);
     fillHole(est, w, h, band);
     const seen = new Uint8Array(w * h), halo = new Uint8Array(w * h), st: number[] = [];
@@ -613,15 +614,29 @@ export type ShotJob =
   | { op: "detect"; px: Uint8ClampedArray; w: number; h: number }
   | { op: "lift"; px: Uint8ClampedArray; w: number; h: number; shape: Uint8Array; hard?: boolean }
   | { op: "recolor"; px: Uint8ClampedArray; w: number; h: number; sx: number; sy: number; to: [number, number, number]; tol: number; all: boolean }
-  | { op: "line"; px: Uint8ClampedArray; w: number; h: number; parts: [number, number, number, number][] }
+  | { op: "line"; px: Uint8ClampedArray; w: number; h: number; guide?: Uint8Array; parts: [number, number, number, number][] }
+  | { op: "pickBatch"; px: Uint8ClampedArray; w: number; h: number; seeds: { x: number; y: number; curve?: boolean }[] }
   | { op: "pick"; px: Uint8ClampedArray; w: number; h: number; x: number; y: number };
 
 export function run(job: ShotJob): { out: unknown; transfer: ArrayBuffer[] } {
   if (job.op === "detect") return { out: detect(job.px, job.w, job.h), transfer: [] };
   if (job.op === "lift") { const r = lift(job.px, job.w, job.h, job.shape, job.hard); return { out: r, transfer: [r.cut.buffer as ArrayBuffer, r.fill.buffer as ArrayBuffer] }; }
+  if (job.op === "pickBatch") {
+    const out: NonNullable<ReturnType<typeof pickLine>>[] = [];
+    for (const seed of job.seeds) {
+      if (out.some((line) => {
+        if (seed.curve && !line.arc) return false;
+        const [u, v] = line.arc ? unbendPt(line.arc, seed.x, seed.y) : [seed.x, seed.y];
+        return u >= line.up.x && u <= line.up.x + line.up.w && v >= line.top && v <= line.base;
+      })) continue;
+      const line = pickLine(job.px, job.w, job.h, seed.x, seed.y);
+      if (line && (!seed.curve || line.arc) && line.letters >= 3 && line.up.h <= 2.6 * (line.base - line.top)) out.push(line);
+    }
+    return { out, transfer: out.map((line) => line.image.data.buffer as ArrayBuffer) };
+  }
   if (job.op === "pick") { const r = pickLine(job.px, job.w, job.h, job.x, job.y); return { out: r, transfer: r ? [r.image.data.buffer as ArrayBuffer] : [] }; }
   if (job.op === "recolor") { const r = recolor(job.px, job.w, job.h, job.sx, job.sy, job.to, job.tol, job.all); return { out: r, transfer: [r.buffer as ArrayBuffer] }; }
-  const r = line(job.px, job.w, job.h, job.parts);
+  const r = line(job.px, job.w, job.h, job.parts, job.guide);
   return { out: r, transfer: [r.bg.buffer as ArrayBuffer, r.cover.buffer as ArrayBuffer] };
 }
 

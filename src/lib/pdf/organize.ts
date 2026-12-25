@@ -836,24 +836,16 @@ export function countGroups(mode: string, total: number, o: { parts?: number; co
   return null;
 }
 
-export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
+// Where a split falls and what its parts are called: the preview and the split itself both use it.
+async function prepareSplit(file: File, opts: SplitOptions, progress?: Progress) {
   const { doc: src, note } = await loadNoting(file);
   const total = src.getPageCount();
   const stem = baseName(file.name);
-  const named = (pages: number[], blob: Blob, name = `${stem}-${rangeLabel(pages)}.pdf`): Output => ({ name, blob });
-
   if (opts.splitMode === "size") {
     const unit = opts.maxSize === undefined ? 1024 * 1024 : opts.sizeUnit === "KB" ? 1024 : 1024 * 1024;
     const limit = Math.max(1024, (opts.maxSize ?? opts.maxMb ?? 5) * unit);
     const parts = await sizeParts(src, limit, progress);
-    const outputs: Output[] = [];
-    for (const part of parts) {
-      let blob = await sweep(part.blob);
-      if (blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
-      // Keep the selected limit with the final output, after sweep and optional squeeze.
-      outputs.push({ ...named(part.pages, blob), splitLimit: limit });
-    }
-    return note(outputs);
+    return { src, note, limit, parts: parts.map((part) => ({ ...part, name: `${stem}-${rangeLabel(part.pages)}.pdf` })) };
   }
 
   let groups: number[][];
@@ -927,10 +919,25 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
   const proposedNames = uniquePartNames(defaults.map((name, i) => names[i] ?? name));
   const reviewedNames = reviewPartNames(proposedNames, namedSplitMode(opts.splitMode) && !opts.prefix ? opts.outputNames ?? "" : "");
   if (reviewedNames.error) throw new PdfError("bad_split_names", file.name);
+  return { src, note, limit: 0, parts: groups.map((pages, g) => ({ pages, name: reviewedNames.names[g], blob: undefined })) };
+}
+
+// The parts a split would make, without making them. Splitting by size has to weigh trial parts,
+// but the preview drops them and skips the final compression.
+export async function previewSplit(file: File, opts: SplitOptions) {
+  const { parts } = await prepareSplit(file, opts);
+  return parts.map(({ pages, name }) => ({ pages, name }));
+}
+
+export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
+  const { src, note, limit, parts } = await prepareSplit(file, opts, progress);
   const outputs: Output[] = [];
-  for (let g = 0; g < groups.length; g++) {
-    outputs.push(named(groups[g], await sweep(await save(await subset(src, groups[g]))), reviewedNames.names[g]));
-    progress?.(g + 1, groups.length);
+  for (const { pages, name, blob: weighed } of parts) {
+    let blob = await sweep(weighed ?? await save(await subset(src, pages)));
+    if (limit && blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
+    // Keep the selected limit with the final output, after sweep and optional squeeze.
+    outputs.push(limit ? { name, blob, splitLimit: limit } : { name, blob });
+    if (!limit) progress?.(outputs.length, parts.length);
   }
   return note(outputs);
 }

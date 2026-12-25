@@ -182,7 +182,10 @@ async function encodeOnly(c: Cv, fmt: Fmt, quality: number, mozjpeg: boolean, x:
     return c.convertToBlob({ type: "image/png" });
   }
   // WebP: the browser's own encoder where it has one; libwebp for lossless and where it hasn't (Safari).
-  if (!x.lossless) { const b = await c.convertToBlob({ type: "image/webp", quality }); if (b.type === "image/webp") return b; }
+  if (!x.lossless) {
+    const native = await c.convertToBlob({ type: "image/webp", quality }).catch(() => null);
+    if (native?.type === "image/webp") return native;
+  }
   return (await E()).encodeWebp(c, quality, x);
 }
 

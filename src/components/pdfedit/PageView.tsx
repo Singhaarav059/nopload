@@ -23,12 +23,13 @@ type Props = {
   id: number; pos: number; view: View; doc: PDFDocumentProxy | null; version: number; changedAt: number;
   model?: PageModel; tool: Tool; pick: Pick | null; editingPara: string | null;
   preview: { doc: PDFDocumentProxy; seq: number; top: number; bottom: number } | null;
-  labels: { text: string; image: string; shape: string; page: string; scan: string; read: string };
+  labels: { text: string; image: string; shape: string; page: string; scan: string; read: string; editImage: string; editScanText: string };
   onPick: (p: Pick | null, at: Pt, detail: number) => void;
   onDraw: (page: number, d: Drawn) => void;
   onTransform: (page: number, id: string, m: Mat) => void;
   onVisible: (id: number, on: boolean) => void;
   onReadScan?: (page: number) => void;
+  onEditScanImage?: (page: number, id: string, mode: "text" | "pictures") => void;
   children?: React.ReactNode;
   scanLines?: { key: string; box: [number, number, number, number]; text: string }[];
   onScanLine?: (page: number, key: string) => void;
@@ -279,6 +280,12 @@ export const PageView = memo(function PageView(p: Props) {
   };
 
   const m = p.model;
+  const scanImage = m?.scan ? m.images.filter((image) => image.kind === "image" && !image.inline)
+    .reduce<(typeof m.images)[number] | undefined>((largest, image) => {
+      const { w, h } = rectOf(view, image.quad);
+      const previous = largest && rectOf(view, largest.quad);
+      return !previous || w * h > previous.w * previous.h ? image : largest;
+    }, undefined) : undefined;
   const sel = p.pick && p.pick.page === p.id ? p.pick : null;
   const pickables = p.tool === "edit" && m;
   const shapeList = m ? m.paths.filter((s) => { const r = rectOf(view, s.quad); return r.w * r.h > 36 && r.w * r.h < size.w * size.h * 0.9; }).slice(0, 600) : [];
@@ -335,8 +342,14 @@ export const PageView = memo(function PageView(p: Props) {
         </div>
       )}
       {draft && <Draft draft={draft} />}
-      {m?.scan && p.tool === "edit" && !p.scanLines && p.onReadScan && (
-        <button type="button" className="pe2-scan-chip" onPointerDown={(e) => e.stopPropagation()} onClick={() => p.onReadScan!(p.id)}>{p.labels.read}</button>
+      {m?.scan && p.tool === "edit" && (
+        <div className="pe2-scan-actions" onPointerDown={(e) => e.stopPropagation()}>
+          {scanImage && p.onEditScanImage && <>
+            <button type="button" className="pe2-scan-chip" onClick={() => p.onEditScanImage?.(p.id, scanImage.id, "text")}>{p.labels.editScanText}</button>
+            <button type="button" className="pe2-scan-chip" onClick={() => p.onEditScanImage?.(p.id, scanImage.id, "pictures")}>{p.labels.editImage}</button>
+          </>}
+          {!p.scanLines && p.onReadScan && <button type="button" className="pe2-scan-chip" onClick={() => p.onReadScan?.(p.id)}>{p.labels.read}</button>}
+        </div>
       )}
       {p.scanLines?.map((l) => {
         const a = toScreen(view, [l.box[0], l.box[3]]), b = toScreen(view, [l.box[2], l.box[1]]);

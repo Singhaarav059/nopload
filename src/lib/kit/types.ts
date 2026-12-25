@@ -58,7 +58,7 @@ export type Out =
   | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean; note?: string }
   | { html: string; name?: string } // shown in a sandboxed frame, scripts off
   | { css: string; preview: string; inner?: string } // a live preview element styled by `preview`
-  | { svg: string; name?: string }
+  | { svg: string; name?: string; payload?: string }
   | { swatches: string[] }
   | { image: Blob; name: string; note?: string }
   | { audio: Blob; name: string; note?: string }

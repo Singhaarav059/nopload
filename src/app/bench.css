@@ -153,6 +153,7 @@ p { text-wrap: pretty; }
 .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 .icon-btn[aria-pressed="true"] { background: var(--b-fill-2); color: var(--b-ink); }
 .field { height: 40px; border-radius: var(--b-r-ctl); border: 1px solid var(--b-line); background: var(--b-raised); color: var(--b-ink); font-size: 15px; transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
+textarea.field { height: auto; }  /* as many lines as its rows: 40px is for one-line fields */
 .field:hover { border-color: var(--b-line-2); }
 .field:focus { border-color: var(--b-tan); box-shadow: 0 0 0 3px rgb(247 148 29 / 0.2); }
 .card { background: var(--b-raised); border: 1px solid var(--b-line); border-radius: var(--b-r); box-shadow: none; }

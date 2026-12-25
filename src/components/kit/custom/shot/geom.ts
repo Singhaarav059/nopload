@@ -1,7 +1,7 @@
 // Where objects are: bounds (what a redraw must cover), hit testing, handles and the curve of a
 // bent line, all in the picture's pixels.
-import type { Doc, LineO, Obj, Pt, Rect } from "./doc";
-import { layout, textBox } from "./text";
+import type { Doc, LineO, Obj, Pt, Rect, TextO } from "./doc";
+import { layout, textBox, unbend } from "./text";
 
 export const union = (a: Rect | null, b: Rect | null): Rect | null => {
   if (!a) return b;
@@ -115,11 +115,17 @@ export function hit(o: Obj, x: number, y: number, tol: number): boolean {
     }
     case "text": {
       if (o.orig !== undefined && o.text === o.orig) return false;
-      const [u, v] = local(o, x, y);
-      return inRect(textBox(o), u, v, tol);
+      return textHit(o, x, y, tol);
     }
     default: { const [u, v] = local(o, x, y); return inRect(frameOf(o)!, u, v, tol); }
   }
+}
+
+export function textHit(o: TextO, x: number, y: number, tolerance: number): boolean {
+  if (!o.arc) return inRect(textBox(o), ...local(o, x, y), tolerance);
+  const L = layout(o);
+  const [u, v] = unbend(o, x, y, L);
+  return inRect({ ...L.box, x: L.box.x + o.x, y: L.box.y + o.y }, u, v, Math.min(tolerance, o.size / 4));
 }
 
 // The handles of a selected object, in picture pixels: name → point.

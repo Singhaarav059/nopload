@@ -1,5 +1,6 @@
 "use client";
 
+import { mergePlan } from "@/lib/pdf/merge-plan";
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Download, FileUp } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
@@ -321,4 +322,63 @@ export function MergeRepeats({ files, options, setOptions }: { files: File[]; op
       {current && whole.length > 0 && <p className="mt-2 text-[12px] text-muted">{t("merge.dupes.whole", { list: whole.join(", ") })}</p>}
     </div>
   );
+}
+
+// Splits only known once they run (size, bookmarks, blank pages, text): the same work on request,
+// before any file is made.
+export const COMPUTED_SPLITS = ["blank", "bookmarks", "text", "size"];
+export function ComputedSplit({ file, options }: { file: File; options: Record<string, unknown> }) {
+  const [parts, setParts] = useState<{ name: string; pages: number[] }[] | null>(null);
+  const [status, setStatus] = useState<"" | "busy" | "failed">("");
+  const [limit, setLimit] = useState(MAX_FILES);
+  async function preview() {
+    setStatus("busy");
+    try {
+      const [{ previewSplit }, { splitOptions }] = await Promise.all([import("@/lib/pdf/organize"), import("@/lib/pdf/run")]);
+      const found = await previewSplit(file, splitOptions(options));
+      if (!found.length) throw new Error("no parts");
+      setParts(found);
+      setStatus("");
+    } catch { setStatus("failed"); }
+  }
+  if (!parts) return (
+    <div className="mt-3">
+      <button type="button" data-plan-split className="btn btn-sm" disabled={status === "busy"} onClick={() => void preview()}>Preview filenames and pages</button>
+      <p role="status" className="text-[13px] text-muted">{status === "busy" ? "Reading pages…" : status === "failed" ? "Could not find a split. Check the file and split settings." : ""}</p>
+    </div>
+  );
+  return (
+    <ol data-split-preview className="mt-4 grid max-h-[min(46svh,420px)] gap-1.5 overflow-y-auto overscroll-contain text-[13px]">
+      {parts.slice(0, limit).map(({ name, pages }, i) => (
+        <li key={i} data-split-part={i + 1} className="flex justify-between gap-3 rounded-lg border border-line px-3 py-2">
+          <span className="min-w-0 break-all" data-part-name>{name}</span><span className="shrink-0 text-muted tabular">{rangeLabel(pages)}</span>
+        </li>
+      ))}
+      {parts.length > limit && <li><button type="button" className="btn btn-sm" onClick={() => setLimit((n) => n + MAX_FILES)}>Show more ({parts.length - limit} remaining)</button></li>}
+    </ol>
+  );
+}
+
+export function MergePlan({files,options}:{files:File[];options:Record<string,unknown>}){
+ const [open,toggle]=useState(false);
+ const [info,set]=useState<{files:File[];counts:number[]}|null>(null);
+ const [limit,show]=useState(100);
+ useEffect(()=>{
+   if(!open)return;
+   let live=true;
+   Promise.all(files.map(f=>pageCount(f))).then(counts=>{if(live)set({files,counts})},()=>{if(live)set({files,counts:[]})});
+   return ()=>{live=false};
+ },[files,open]);
+ function preview(){
+  if(info?.files!==files)return "Reading page counts…";
+  if(!info.counts.length)return "Could not open every input.";
+  try{
+    const rows=mergePlan(info.counts,options);
+    return <>{options.mergeContents===true&&<p>Numbering starts after the generated contents.</p>}
+     <ol className="max-h-60 overflow-auto">{rows.slice(0,limit).map(({file,page},i)=><li key={i}>{i+1} ← {file<0?"Blank":files[file].name+" · "+(page+1)}</li>)}</ol>
+     {limit<rows.length&&<button type="button" className="btn btn-sm" onClick={()=>show(n=>n+100)}>Show more</button>}
+    </>
+  }catch{return "Check the page ranges."}
+ }
+ return <details className="mt-3 text-sm" onToggle={e=>toggle(e.currentTarget.open)}><summary className="cursor-pointer">Preview merge order</summary>{open&&preview()}</details>
 }

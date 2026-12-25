@@ -77,7 +77,8 @@ class Fonts {
 // ── What the browser laid out, in CSS px relative to the viewport.
 type Box = { x: number; y: number; w: number; h: number };
 type Color = { r: number; g: number; b: number; a: number };
-type TextStyle = { family: Family; bold: boolean; italic: boolean; size: number; color: Color; underline: boolean; strike: boolean };
+export type PageAudit = {fonts:Record<string,string[]>; skipped:string[]; wider:number; clipped:number};
+type TextStyle = { requested:string; family: Family; bold: boolean; italic: boolean; size: number; color: Color; underline: boolean; strike: boolean };
 type Item =
   | { kind: "fill"; box: Box; color: Color }
   | { kind: "image"; box: Box; el: HTMLImageElement | SVGSVGElement | HTMLCanvasElement }
@@ -119,6 +120,7 @@ function collect(root: Element): Item[] {
     const data = node.data;
     if (!/\S/.test(data)) return;
     const style: TextStyle = {
+      requested: cs.fontFamily.split(",")[0].replace(/["']/g,"").trim(),
       family: familyOf(cs.fontFamily),
       bold: (parseInt(cs.fontWeight, 10) || 400) >= 600,
       italic: cs.fontStyle !== "normal",
@@ -261,7 +263,7 @@ async function imageOf(doc: PDFDocument, el: HTMLImageElement | SVGSVGElement | 
 // `scale` (1 = as laid out).
 export type Sheet = { root: Element; box: Box; size: { w: number; h: number }; at?: { x: number; y: number }; scale?: number };
 
-export async function paint(sheets: Sheet[], title?: string): Promise<Uint8Array> {
+export async function paint(sheets: Sheet[], title?: string, audit?:PageAudit[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   if (title) doc.setTitle(title);
   doc.setCreator("AllKit");
@@ -271,6 +273,8 @@ export async function paint(sheets: Sheet[], title?: string): Promise<Uint8Array
   const laidOut = new Map<Element, Item[]>();
 
   for (const sheet of sheets) {
+    const log:PageAudit|undefined=audit ? {fonts:Object.create(null),skipped:[],wider:0,clipped:0} : undefined;
+    if(log)audit!.push(log);
     let items = laidOut.get(sheet.root);
     if (!items) laidOut.set(sheet.root, (items = collect(sheet.root)));
     const page = doc.addPage([sheet.size.w, sheet.size.h]);
@@ -288,6 +292,9 @@ export async function paint(sheets: Sheet[], title?: string): Promise<Uint8Array
         const mid = b.y + b.h / 2;
         if (mid < box.y || mid >= box.y + box.h) continue;
       } else if (b.y + b.h <= box.y || b.y >= box.y + box.h) continue;
+      if (log && (item.kind === "image" || item.kind === "text") &&
+          (b.x < box.x - 1 || b.x + b.w > box.x + box.w + 1 ||
+           b.y < box.y - 1 || b.y + b.h > box.y + box.h + 1)) log.clipped++;
       if (b.x + b.w <= box.x || b.x >= box.x + box.w) continue;
       if (item.kind === "link") {
         // The part of the link on this page, in page space.
@@ -301,10 +308,11 @@ export async function paint(sheets: Sheet[], title?: string): Promise<Uint8Array
         continue;
       }
       try {
-        await draw(page, item, X, Y, k, doc, fonts, images);
+        await draw(page, item, X, Y, k, doc, fonts, images, log);
       } catch (e) {
         // One thing that can't be drawn doesn't cost the whole document; a missing font would cost all its text.
         if (e instanceof FontUnavailable) throw e;
+        log?.skipped.push(item.kind);
       }
     }
     page.pushOperators(popGraphicsState());
@@ -312,7 +320,7 @@ export async function paint(sheets: Sheet[], title?: string): Promise<Uint8Array
   return doc.save();
 }
 
-async function draw(page: PDFPage, item: Exclude<Item, { kind: "link" }>, X: (x: number) => number, Y: (y: number) => number, k: number, doc: PDFDocument, fonts: Fonts, images: Map<string, Promise<PDFImage | null>>) {
+async function draw(page: PDFPage, item: Exclude<Item, { kind: "link" }>, X: (x: number) => number, Y: (y: number) => number, k: number, doc: PDFDocument, fonts: Fonts, images: Map<string, Promise<PDFImage | null>>, log?:PageAudit) {
   const b = item.box;
   if (item.kind === "fill") {
     page.drawRectangle({ x: X(b.x), y: Y(b.y + b.h), width: b.w * k, height: b.h * k, color: rgb(item.color.r, item.color.g, item.color.b), opacity: item.color.a });
@@ -320,24 +328,34 @@ async function draw(page: PDFPage, item: Exclude<Item, { kind: "link" }>, X: (x:
   }
   if (item.kind === "image") {
     const img = await imageOf(doc, item.el, images);
+    if(!img)log?.skipped.push("image");
     if (img) page.drawImage(img, { x: X(b.x), y: Y(b.y + b.h), width: b.w * k, height: b.h * k });
     return;
   }
   const s = item.style;
   const face = await fonts.get(s.family, s.bold, s.italic);
   const pieces = await inFace(item.text, s, fonts);
+  function record(font:PDFFont){
+    if(!log)return;
+    const actual=font.name.replace(/^[A-Z]{6}\+/,"");
+    const names=log.fonts[s.requested]??=[];
+    if(!names.includes(actual)) names.push(actual);
+  }
   const size = s.size * k;
   // The line box of an inline run is the font's ascent + descent; the baseline sits between them.
   const baseline = Y(b.y + (b.h * face.ascent) / (face.ascent + face.descent));
   const x = X(b.x);
   const color = rgb(s.color.r, s.color.g, s.color.b);
   const text = item.text;
+  let advance = 0;
   if (pieces) {
     let at = x;
     for (const p of pieces) {
       page.drawText(p.text, { x: at, y: baseline, size, font: p.face.font, color, opacity: s.color.a });
+      record(p.face.font);
       at += p.face.font.widthOfTextAtSize(p.text, size);
     }
+    advance = at - x;
   } else {
     // Without the Noto slices (offline before they were cached), or with a
     // character none of them has, the word would silently drop out of the
@@ -346,9 +364,13 @@ async function draw(page: PDFPage, item: Exclude<Item, { kind: "link" }>, X: (x:
       throw new FontUnavailable(`Fonts for "${text}" unavailable: ${e instanceof Error ? e.message : e}`);
     });
     if (!laid) throw new FontUnavailable(`No bundled font has every character of "${text}"`);
+    advance = laid.width;
+    for (const run of laid.runs) record(run.font);
     for (const run of laid.runs) page.drawText(run.text, { x: x + run.x, y: baseline, size, font: run.font, color, opacity: s.color.a });
   }
   const width = b.w * k; // the measured box never includes the trailing space
+  // A wider replacement may overlap the next run. Ignore small metric differences.
+  if (log && !/\s$/.test(text) && advance > width + Math.max(1, width * 0.05)) log.wider++;
   if (s.underline) page.drawRectangle({ x, y: baseline - size * 0.12, width, height: Math.max(0.5, size * 0.06), color });
   if (s.strike) page.drawRectangle({ x, y: baseline + size * 0.28, width, height: Math.max(0.5, size * 0.06), color });
 }
@@ -502,8 +524,8 @@ const MAX_PAGES = 5000;
 const MARGIN = 28; // pt, as html.ts sheets print
 
 // `info.truncated` is set when a sheet ran past MAX_PAGES and was cut off.
-export async function officePdf(data: Uint8Array, ext: string, o: { orientation?: string }, title: string, info: { truncated?: boolean } = {}): Promise<Uint8Array> {
-  if (ext === "docx") return docxPdf(data, title);
+export async function officePdf(data: Uint8Array, ext: string, o: { orientation?: string }, title: string, info: { truncated?: boolean; audit?:PageAudit[] } = {}): Promise<Uint8Array> {
+  if (ext === "docx") return docxPdf(data, title,info);
   const office = await import("./html");
   if (ext === "pptx") {
     const html = await office.pptxHtml(data);
@@ -513,7 +535,7 @@ export async function officePdf(data: Uint8Array, ext: string, o: { orientation?
         const box = toBox(root.getBoundingClientRect());
         return { root, box, size: { w: box.w * PT, h: box.h * PT } };
       });
-      return paint(slides, title);
+      return paint(slides, title,info.audit);
     });
   }
   if (ext === "xlsx" || ext === "csv") {
@@ -532,7 +554,7 @@ export async function officePdf(data: Uint8Array, ext: string, o: { orientation?
         if (part.length >= MAX_PAGES) info.truncated = true;
         sheets.push(...part);
       }
-      return paint(sheets, title);
+      return paint(sheets, title,info.audit);
     });
   }
   throw new Error(`.${ext} can't be drawn as a PDF here.`);
@@ -558,7 +580,7 @@ function slice(section: HTMLElement, size: { w: number; h: number }, scale: numb
 // Word: docx-preview's pages (docx.ts), one section.docx per page.
 const px = (v: string) => (v.endsWith("pt") ? parseFloat(v) / PT : v.endsWith("mm") ? (parseFloat(v) * 96) / 25.4 : v.endsWith("in") ? parseFloat(v) * 96 : parseFloat(v));
 
-async function docxPdf(input: Uint8Array, title: string): Promise<Uint8Array> {
+async function docxPdf(input: Uint8Array, title: string,info:{audit?:PageAudit[]}={}): Promise<Uint8Array> {
   const { renderDocx } = await import("./docx");
   return renderDocx(input, async (body, sections) => {
     materializeMarkers(body);
@@ -570,6 +592,6 @@ async function docxPdf(input: Uint8Array, title: string): Promise<Uint8Array> {
       const pages = Math.max(1, Math.ceil((r.height - 1) / h));
       return Array.from({ length: pages }, (_, i) => ({ root, box: { x: r.left, y: r.top + i * h, w, h }, size: { w: w * PT, h: h * PT } }));
     });
-    return paint(sheets, title);
+    return paint(sheets, title,info.audit);
   }, fontFaces(fontBase()));
 }

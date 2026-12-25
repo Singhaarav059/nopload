@@ -42,17 +42,25 @@ async function run(sid: string, req: Req): Promise<unknown> {
     }
     case "standin": return s.standin(req.font, req.chars);
     case "place": return (await s.fontFor(req.font))?.place(req.keys, req.rtl) ?? null;
-    case "apply": { const r = await s.apply(req.op); return { ...r, bytes: await s.save() }; }
-    case "undo": { const changed = s.undo(); return { changed, bytes: await s.save() }; }
-    case "redo": { const r = await s.redo(); return { changed: r?.changed ?? [], notes: r?.notes ?? [], bytes: await s.save() }; }
-    case "replay": { await s.setTo(req.ops); return { bytes: await s.save() }; }
+    case "apply": {
+      const { result, bytes } = await s.transaction(() => s.apply(req.op));
+      return { ...result, bytes };
+    }
+    case "undo": {
+      const { result: changed, bytes } = await s.transaction(() => s.undo());
+      return { changed, bytes };
+    }
+    case "redo": {
+      const { result, bytes } = await s.transaction(() => s.redo());
+      return { changed: result?.changed ?? [], notes: result?.notes ?? [], bytes };
+    }
+    case "replay": {
+      const { bytes } = await s.transaction(() => s.setTo(req.ops));
+      return { bytes };
+    }
     case "save": return s.save();
     case "imageFile": return s.imageFile(req.page, req.id);
-    case "preview": {
-      // the file as it would be with this edit, without keeping the edit
-      await s.apply(req.op);
-      try { return await s.save(); } finally { s.undo(); s.redoStack.pop(); }
-    }
+    case "preview": return s.preview(req.op);
     case "close": sessions.delete(sid); return null;
   }
 }

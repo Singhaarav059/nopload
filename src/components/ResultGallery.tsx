@@ -21,6 +21,8 @@ import { DEFAULT_NAMING, makeName, unique, type Naming } from "@/lib/naming";
 
 // original: the file it was made from (for before/after and {name}); folder: groups it in the ZIP; detail: a note such as "38% smaller";
 // page and time: where in a PDF or a video it comes from, for the {page} and {time} name tokens; from: the input file's name.
+import { ImageCheck, Playback } from "./kit/Inspect";
+
 export type GalleryItem = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string; page?: number; time?: number; from?: string };
 type Item = GalleryItem & { id: number };
 
@@ -271,7 +273,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         </p>
       )}
 
-      <div data-gallery-bar className="sticky bottom-2 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
+      <div data-gallery-bar className="sm:sticky has-[details[open]]:static bottom-2 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-primary btn-sm" data-gallery-zip onClick={zip} disabled={!chosen.length || tooBig || zipping !== null}>
             <FileArchive size={14} /> {zipping !== null ? t("gal.zipping", { pct: Math.round(zipping * 100) }) : t("gal.zipSelected", { n: chosen.length })}
@@ -422,6 +424,8 @@ function Lightbox({ trigger, items, index, onIndex, onClose, selected, onSelect,
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-2 text-[13px]">
         <span className="tabular text-white/70">{dim ? `${dim[0]} × ${dim[1]} px · ` : ""}{size(it.blob.size, locale)}{before && it.original ? ` (${t("gal.before").toLowerCase()} ${size(it.original.size, locale)})` : ""}</span>
+        {(kind==="audio"||kind==="video")&&<Playback key={it.id} blob={it.blob}/>}
+        {kind === "image" && <ImageCheck key={it.id} blob={it.blob} before={it.original}/>}
         {kind === "image" && url && before && it.original && (
           <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-sky-500/20 text-sky-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
             {it.blob.size <= it.original.size ? t("gal.smaller", { pct: Math.floor((1 - it.blob.size / it.original.size) * 100) }) : t("gal.larger", { pct: Math.ceil((it.blob.size / it.original.size - 1) * 100) })}
