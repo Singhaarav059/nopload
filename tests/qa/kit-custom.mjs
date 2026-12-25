@@ -432,7 +432,7 @@ for (const engine of engines()) {
     await page.mouse.up();
     await s.getByRole("button", { name: "Save redacted image" }).click();
     await s.getByRole("button",{name:"Check saved covers"}).click();
-    await s.getByText(/interior pixels match/).waitFor();
+    await s.getByText(/Interior pixels that match/).waitFor();
     const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
     const inside = await pixelOf(page, file, 0.5, 0.5);
     const outside = await pixelOf(page, file, 0.1, 0.9);
