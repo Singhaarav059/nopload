@@ -300,17 +300,21 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-h1 { font-family: var(--b-sans); font-weight: 600; font-size: clamp(36px, 4.6vw, 56px); line-height: 1.04; letter-spacing: -0.035em; color: var(--b-ink); text-wrap: balance; }
 .b-lede { margin-top: 16px; max-width: 52ch; font-size: 17px; line-height: 1.5; color: var(--b-ink-2); }
 .tk-hs-wrap { position: relative; margin-top: 32px; }
-.tk-home .hs { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding: 0 8px 0 16px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-raised); box-shadow: var(--b-sh-2); transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
+.tk-home .hs { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding-inline: 16px 8px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-raised); box-shadow: var(--b-sh-2); transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
 .tk-home .hs:focus-within { border-color: var(--b-tan); box-shadow: 0 0 0 3px rgb(247 148 29 / 0.2), var(--b-sh-2); }
 .tk-home .hs input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--b-ink); }
 .tk-home .hs input::placeholder { color: var(--b-ink-3); }
 .tk-home .hs-icon { width: 18px; height: 18px; fill: none; stroke: var(--b-ink-3); stroke-width: 1.8; stroke-linecap: round; }
 .tk-home .hs-choose { height: 40px !important; padding: 0 16px !important; border-radius: var(--b-r-ctl) !important; font-size: 14px; }
 .tk-home .hs-list { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: var(--z-popover); padding: 6px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3) !important; }
-.tk-home .hs-list li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--b-r-sm); cursor: pointer; }
-.tk-home .hs-list li[aria-selected="true"] { background: var(--b-fill-2); }
-.tk-home .hs-list b { font-size: 14px; font-weight: 500; color: var(--b-ink); }
-.tk-home .hs-list span { font-size: 13px; color: var(--b-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-home .hs-list { max-height: min(420px, 48dvh); overflow-y: auto; overscroll-behavior: contain; }
+.tk-home .hs-list ul { margin: 0; padding: 0; list-style: none; }
+.tk-home .hs-list li { display: block; padding: 0; }
+.tk-home .hs-list a { display: grid; gap: 2px; align-content: center; min-height: 44px; padding: 8px 12px; border-radius: var(--b-r-sm); }
+.tk-home .hs-list a[aria-selected="true"] { background: var(--b-fill-2); }
+.tk-home .hs-list b { font-size: 14px; font-weight: 600; color: var(--b-ink); }
+.tk-home .hs-list a span { font-size: 13px; color: var(--b-ink-3); overflow-wrap: anywhere; }
+.tk-home .hs-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; color: var(--b-ink-2); font-size: 13px; }
 .tk-acts { display: block !important; margin: 16px 0 0 !important; padding: 0 !important; max-width: none !important; background: none !important; }
 .tk-home .tk-acts .home-goals-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .tk-home .tk-acts .home-goal { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: var(--b-r-sm); background: transparent !important; border: 1px solid var(--b-line); color: var(--b-ink-2); font-size: 13.5px; font-weight: 500; box-shadow: none; transition: background-color var(--b-fast) var(--b-ease), border-color var(--b-fast) var(--b-ease), color var(--b-fast) var(--b-ease); }
@@ -327,8 +331,8 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .b-bench .desk-file { display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 16px; border: 1px dashed var(--b-line-2) !important; border-radius: 12px !important; background: var(--b-sunk) !important; box-shadow: none !important; transition: border-color var(--b-fast) var(--b-ease), background-color var(--b-fast) var(--b-ease); }
 .b-bench .desk[data-over] .desk-file { border-style: solid !important; border-color: var(--b-tan) !important; background: var(--b-raised) !important; }
 .b-bench .desk-file-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--b-r-ctl); background: var(--b-raised) !important; border: 1px solid var(--b-line); color: var(--b-ink) !important; box-shadow: var(--b-sh-1) !important; }
-.b-bench .desk-file label.btn { background: var(--b-raised) !important; color: var(--b-ink) !important; border: 1px solid var(--b-line-2); }
-.b-bench .desk-file label.btn:hover { border-color: var(--b-ink-3); }
+.b-bench .desk-file .desk-open { background: var(--b-raised) !important; color: var(--b-ink) !important; border: 1px solid var(--b-line-2); }
+.b-bench .desk-file .desk-open:hover { border-color: var(--b-ink-3); }
 .b-bench .desk-file-name { font-size: 15px; font-weight: 600; color: var(--b-ink); }
 .b-bench .desk-file-meta { margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--b-ink-2); }
 .b-bench .desk-formats { display: none !important; }
@@ -514,6 +518,10 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-desk-chips button:hover { background: var(--b-fill); color: var(--b-ink); }
 .tk-desk-chips button[aria-pressed="true"] { background: var(--b-ink); color: var(--b-bg); }
 .tk-desk-chips small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.tk-desk-view { display: flex; gap: 2px; border: 1px solid var(--b-line); border-radius: var(--b-r-ctl); padding: 2px; background: var(--b-raised); }
+.tk-desk-view button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--b-r-sm); }
+.tk-desk-view button[aria-pressed=true] { background: var(--b-ink); color: var(--b-bg); }
+.tk-desk-view button:hover:not([aria-pressed=true]) { background: var(--b-fill); }
 .tk-desk-n { margin-inline-start: auto; font-size: 13px; color: var(--b-ink-3); font-variant-numeric: tabular-nums; }
 .tk-desk-none { margin: 40px 0; text-align: center; color: var(--b-ink-2); }
 .tk-pile { position: relative; margin-top: 40px; }
@@ -523,18 +531,17 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-objs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .tk-o { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 2px; height: 100%; padding: 12px; border: 1px solid var(--b-line); border-radius: var(--b-r); background: var(--b-raised); color: var(--b-ink); text-align: start; box-shadow: var(--b-sh-1); transition: border-color var(--b-fast) var(--b-ease), box-shadow var(--b-fast) var(--b-ease); }
 .tk-o:hover, .tk-o:focus-visible { border-color: var(--b-line-2); box-shadow: var(--b-sh-2); }
-.tk-desk .tk-o { padding-inline-end: 34px; }
-.tk-desk .tk-pin { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; width: 34px; height: 34px; color: var(--b-ink-3); }
-.tk-desk .tk-pin[aria-pressed=true] svg { fill: currentColor; color: var(--b-ink); }
+.tk-o.tk-o-pinnable { padding-inline-end: 50px; overflow-wrap: anywhere; }
 .tk-o-art { grid-row: 1 / span 2; display: block; }
 .tk-o-name { align-self: end; font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; }
 .tk-o-desc { align-self: start; font-size: 13px; line-height: 1.4; color: var(--b-ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 640px) {
   .tk-desk-bar { gap: 8px; }
-  .tk-desk-q { width: 100%; }
-  .tk-desk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--b-gut)); padding: 0 var(--b-gut); width: calc(100% + 2 * var(--b-gut)); }
-  .tk-desk-chips button { flex: none; }
-  .tk-desk-n { display: none; }
+  .tk-desk-q { width: auto; flex: 1; }
+  .tk-desk-view button { width: 42px; height: 42px; }
+  .tk-desk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--b-gut)); padding: 0 var(--b-gut); width: calc(100% + 2 * var(--b-gut)); order: 1; }
+  .tk-desk-chips button { flex: none; min-height: 38px; }
+  .tk-desk-n { order: 2; margin-inline-start: 0; }
   .tk-objs { grid-template-columns: 1fr; gap: 8px; }
   .tk-desk .tk-objs.fill { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tk-desk .tk-o { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 10px; overflow-wrap: anywhere; }
@@ -674,10 +681,44 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   .tk-grab-chev { width: 7px; height: 7px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; rotate: 45deg; translate: 0 2px; transition: rotate var(--b-mid) var(--b-ease); }
   .tk-grab[aria-expanded="true"] .tk-grab-chev { rotate: 225deg; translate: 0 -2px; }
   .kw-panel[data-sheet] { position: sticky; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom)); z-index: 30; margin: 0 -8px -8px; padding: 0 16px 12px !important; border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); border: 1px solid var(--b-line) !important; box-shadow: 0 -12px 32px -18px rgb(16 24 40 / 0.35) !important; }
+  /* Once files are ready, settings stay open in the page rather than sitting
+     on top of the gallery and intercepting its download controls. */
+  .kw:has(.kw-out [data-result-gallery]) .kw-panel[data-sheet],
+  .kw[data-manual-download-ready] .kw-panel[data-sheet="shut"] { position: relative; bottom: auto; z-index: auto; }
+  /* Live calculators have no input area above the controls. Restore the
+     settings-before-result order that the home workspace flex rule overrides.
+     A result arriving mid-tap must not push the Settings handle down. */
+  .kw[data-live-settings] > .kw-main { display: contents !important; }
+  .kw[data-live-settings] > .kw-main > * { order: 3; }
+  /* Keep live text inputs and format controls first, but never let the
+     preview or transient status insert itself above a pressed handle. */
+  .kw[data-live-text-settings] > .kw-main { display: contents !important; }
+  .kw[data-live-text-settings] > .kw-main > :is(.kw-out, [data-kit-progress], [data-machine-slot]) { order: 3; }
   .kw-panel[data-sheet="shut"] > :not(.tk-grab, .kw-go-row) { display: none !important; }
-  .kw-panel[data-sheet="open"] { max-height: 72dvh; overflow-y: auto; }
+  .kw-panel[data-sheet="open"] { display: flex; flex-direction: column; max-height: 72dvh; overflow: clip; }
+  /* Manual tools need an actionable footer while editing long settings. Anchor
+     the open panel to the viewport, not a workbench ancestor that can scroll
+     under the app tabs. Completed galleries retain their in-page panel. */
+  .kw:not(:has(.kw-out [data-result-gallery])) .kw-panel[data-sheet="open"]:has([data-kit-run]) {
+    --kit-sheet-bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom));
+    position: fixed; inset-inline: 8px; bottom: var(--kit-sheet-bottom); margin: 0;
+    max-height: min(72dvh, calc(100dvh - var(--kit-sheet-bottom) - max(12px, env(safe-area-inset-top))));
+  }
+  .kw-panel[data-sheet="open"] > .kw-panel-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .kw-panel[data-sheet] > :is(.tk-grab, .kw-go-row) { flex-shrink: 0; }
   .ws-opts[data-sheet="shut"] { display: none; }
-  .ws-opts[data-sheet="open"] { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 118px); z-index: var(--z-sheet); max-height: 60dvh; overflow-y: auto; border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 -16px 40px -20px rgb(16 24 40 / 0.45) !important; }
+  .ws-opts[data-sheet="open"] {
+    --ws-sheet-bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 118px);
+    --ws-sheet-top: max(12px, env(safe-area-inset-top));
+    position: fixed; left: 0; right: 0; bottom: var(--ws-sheet-bottom); z-index: var(--z-sheet);
+    /* In phone landscape the tab bar and action row leave less than 60dvh.
+       Put the whole scrolling panel above them instead of clipping the first controls. */
+    max-height: min(60dvh, calc(100dvh - var(--ws-sheet-bottom) - var(--ws-sheet-top)));
+    overflow-y: auto; overscroll-behavior-y: contain;
+    border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+    box-shadow: 0 -16px 40px -20px rgb(16 24 40 / 0.45) !important;
+  }
   .tk-grab-ws { padding-top: 0; min-height: 36px; margin-bottom: 8px; }
   .tk-grab-ws .tk-grab-bar { display: none; }
 }
@@ -914,3 +955,14 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-piles .tk-sticky { flex-wrap: wrap; text-wrap: balance; }
 /* whole rows at two columns too (lib/fill.ts, `whole`) */
 @container (width >= 452px) and (width < 684px) { .fill > [data-w~="2"] { grid-column: span 2; } }
+
+/* The compact desk still uses the same links and favorites, just in readable rows. */
+.tk-desk[data-compact] .tk-piles { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.tk-desk[data-compact] .tk-piles > .tk-pile { grid-column: 1 / -1; }
+.tk-desk[data-compact] .tk-objs { display: block; }
+.tk-desk[data-compact] .tk-objs > :not([hidden]) ~ :not([hidden]) .tk-o { border-block-start: 0; }
+.tk-desk[data-compact] .tk-o { min-height: 56px; align-content: center; align-items: center; padding-block: 8px; border-radius: 0; box-shadow: none; }
+.tk-desk[data-compact] .tk-o:hover, .tk-desk[data-compact] .tk-o:focus-visible { background: var(--b-fill); }
+.tk-desk[data-compact] .tk-o-art { align-self: center; }
+.tk-desk[data-compact] .tk-o-desc { display: block; }
+.tk-desk[data-compact] .tk-objs .icon-btn { top: 50%; transform: translateY(-50%); }

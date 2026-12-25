@@ -19,7 +19,8 @@ import { AutofillPanel } from "./AutofillPanel";
 import type { PresetName } from "@/lib/pdf/security";
 import type { PageText } from "@/lib/pdf/text";
 import { moveLayer } from "@/lib/pdf/layers";
-import { parseRanges, type Output, type Progress } from "@/lib/pdf/common";
+import { abortable, closePdf, openPdf, parseRanges, renderPage, yieldToPage, type Output, type Progress } from "@/lib/pdf/common";
+import { cropInkBounds, enclosingCrop } from "@/lib/pdf/crop-ink";
 import { forFile, PdfError } from "@/lib/pdf/errors";
 import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
 import type { MergeTable } from "@/lib/pdf/forms";
@@ -146,6 +147,17 @@ export function Editor({
     return () => setEditorSource(null);
   }, [items.value, marks.value, page]);
   const [crops, setCrops] = useState<Map<number, FracRect>>(new Map());
+  const [autoCropping, setAutoCropping] = useState(false);
+  const [autoCropProgress, setAutoCropProgress] = useState<{ n: number; total: number } | null>(null);
+  const cropScan = useRef<AbortController | null>(null);
+  useEffect(() => () => cropScan.current?.abort(), [file]);
+  const stopCropScan = () => {
+    if (!cropScan.current) return;
+    cropScan.current.abort();
+    cropScan.current = null;
+    setAutoCropping(false);
+    setAutoCropProgress(null);
+  };
   const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -364,6 +376,7 @@ export function Editor({
       return;
     }
     if (tool === "crop") {
+      stopCropScan();
       drag.current = { kind: "new", x0: p.x, y0: p.y };
       setCrops((m) => new Map(m).set(options.cropScope === "current" ? page : -1, { x: p.x, y: p.y, w: 0, h: 0 }));
       return;
@@ -713,36 +726,61 @@ export function Editor({
     setSuggestions((s) => s.filter((x) => !list.includes(x)));
   };
 
-  // ── Crop: trim to the inked area of the current page.
+  // Trim only whitespace shared by all pages in the scope. A crop based on
+  // the open page alone can hide content placed elsewhere on later pages.
   const autoCrop = async () => {
-    const doc = await docFor(file);
-    const pg = await doc.getPage(page + 1);
-    const v = pg.getViewport({ scale: 600 / pg.getViewport({ scale: 1 }).width });
-    const c = document.createElement("canvas");
-    c.width = Math.ceil(v.width);
-    c.height = Math.ceil(v.height);
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, c.width, c.height);
-    await pg.render({ canvas: c, canvasContext: ctx, viewport: v, intent: "print" }).promise;
-    const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
-    for (let y = 0; y < c.height; y++)
-      for (let x = 0; x < c.width; x++) {
-        const i = (y * c.width + x) * 4;
-        if (d[i] + d[i + 1] + d[i + 2] < 720) {
-          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    if (cropScan.current) return;
+    const scan = new AbortController();
+    cropScan.current = scan;
+    setAutoCropping(true);
+    setAutoCropProgress(null);
+    const current = options.cropScope === "current";
+    let bounds: FracRect | null = null;
+    try {
+      for (const source of current ? [file] : [file, ...others]) {
+        scan.signal.throwIfAborted();
+        // Keep the editor's existing document, but free each additional
+        // file before opening the next one in a batch.
+        const own = source === file;
+        const doc = own ? await abortable(docFor(source), scan.signal) : await openPdf(await source.arrayBuffer());
+        try {
+          const from = current ? page + 1 : 1, to = current ? page + 1 : doc.numPages;
+          for (let i = from; i <= to; i++) {
+            scan.signal.throwIfAborted();
+            setAutoCropProgress({ n: i, total: doc.numPages });
+            const pg = await abortable(doc.getPage(i), scan.signal);
+            const v = pg.getViewport({ scale: 1 });
+            const canvas = await renderPage(pg, 600 / v.width, "#ffffff", { signal: scan.signal, pixels: 3_600_000 });
+            try {
+              const ink = cropInkBounds(canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+              if (ink) bounds = bounds ? enclosingCrop(bounds, ink) : ink;
+            } finally {
+              canvas.width = canvas.height = 0;
+              pg.cleanup();
+            }
+            await yieldToPage();
+          }
+        } finally {
+          if (!own) await closePdf(doc);
         }
       }
-    if (x1 <= x0) return;
-    const m = 0.015;
-    const r = { x: Math.max(0, x0 / c.width - m), y: Math.max(0, y0 / c.height - m), w: 0, h: 0 };
-    r.w = Math.min(1 - r.x, (x1 - x0) / c.width + m * 2);
-    r.h = Math.min(1 - r.y, (y1 - y0) / c.height + m * 2);
-    setCrops((mp) => new Map(mp).set(options.cropScope === "current" ? page : -1, r));
+      if (!scan.signal.aborted && bounds) {
+        const box = bounds;
+        setCrops((mp) => new Map(mp).set(current ? page : -1, box));
+      }
+    } catch (e) {
+      if (!scan.signal.aborted) failed.current(e);
+    } finally {
+      if (cropScan.current === scan) {
+        cropScan.current = null;
+        setAutoCropping(false);
+        setAutoCropProgress(null);
+      }
+    }
   };
 
   const run = () => {
+    if (toolId === "crop" && cropScan.current) return;
     onRun(async (progress) => {
       const edit = await import("@/lib/pdf/edit");
       if (toolId === "redact") {
@@ -807,7 +845,7 @@ export function Editor({
 
   const canRun =
     toolId === "redact" ? marks.value.length > 0 :
-    toolId === "crop" ? [...crops.values()].some((r) => r.w > 0.02 && r.h > 0.02) :
+    toolId === "crop" ? !autoCropping && [...crops.values()].some((r) => r.w > 0.02 && r.h > 0.02) :
     toolId === "forms" || (toolId === "sign" && cert) ? true :
     items.value.length > 0;
 
@@ -954,6 +992,7 @@ export function Editor({
             {toolId === "crop" && cropRect && cropRect.w > 0 && (
               <CropOverlay rect={cropRect} onStart={(e, handle) => {
                 e.stopPropagation();
+                stopCropScan();
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                 const p = frac(e);
                 drag.current = { kind: handle ? "crop-resize" : "crop-move", x0: p.x, y0: p.y, orig: cropRect, handle };
@@ -1173,12 +1212,13 @@ export function Editor({
             <p className="text-[14px] text-muted">{t("ed.cropHint")}</p>
             {others.length > 0 && <p className="text-[14px] text-ink-2">{t("ed.cropBatch", { n: others.length + 1 })}</p>}
             <div className="flex gap-2">
-              <button className="btn btn-quiet btn-sm" onClick={autoCrop}><CropIcon size={16} /> {t("ed.cropAuto")}</button>
-              <button className="btn btn-quiet btn-sm" onClick={() => setCrops(new Map())}>{t("ed.cropReset")}</button>
+              <button className="btn btn-quiet btn-sm" disabled={autoCropping} onClick={autoCrop}>{autoCropping ? <Loader2 size={16} className="animate-spin" /> : <CropIcon size={16} />} {t("ed.cropAuto")}</button>
+              <button className="btn btn-quiet btn-sm" onClick={() => { stopCropScan(); setCrops(new Map()); }}>{t("ed.cropReset")}</button>
             </div>
+            {autoCropping && <p role="status" className="text-[14px] text-muted">{autoCropProgress ? t("ws.processingPage", autoCropProgress) : t("ws.processing")}</p>}
             {size && (
               <CropMargins rect={cropRect} size={size}
-                onChange={(r) => setCrops((m) => new Map(m).set(options.cropScope === "current" ? page : -1, r))} />
+                onChange={(r) => { stopCropScan(); setCrops((m) => new Map(m).set(options.cropScope === "current" ? page : -1, r)); }} />
             )}
           </div>
         )}

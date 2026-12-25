@@ -7,6 +7,8 @@ import {layoutInfo,type LayoutInfo} from "./ed/PageReview";
 // saves PowerPoint, PDF and a web page that presents itself (lib/kit/lib/slides.ts); the
 // deck is kept in this browser.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useDialog } from "@/lib/useDialog";
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Copy, Download, FilePlus2, FileUp, ImagePlus, Italic, List, PaintBucket, PenLine, Play, Plus, Redo2,
   Table, Trash2, Type, Underline, Undo2, ChevronUp, ChevronDown, Wallpaper, X,
@@ -144,7 +146,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   const [hist] = useState(() => new History());
   const root = useRef<HTMLDivElement>(null), phone = useEdFit(root);
   useEdTips(root);
-  const wrap = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), ed = useRef<HTMLDivElement>(null), show = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), ed = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<Drag | null>(null);
   const pic = useRef<HTMLInputElement>(null);
@@ -545,17 +547,17 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
   type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
   const fsNow = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
-  const backTo = useRef<HTMLElement | null>(null);
-  const presentAt = (i: number) => {
+  const backTo = useRef<HTMLElement | null>(null), stop = useRef<HTMLButtonElement>(null);
+  const show = useDialog<HTMLDivElement>(present !== null, () => setPresent(null), { focusContainer: true, trigger: backTo, portal: true });
+  const presentAt = (i: number, opener?: HTMLElement) => {
+    const active = document.activeElement;
+    backTo.current = opener ?? (active instanceof HTMLElement && active !== document.body ? active : stage.current);
     finishEdit(); setBlack(false); setPresent(i);
-    backTo.current = document.activeElement as HTMLElement | null;
     const root = document.documentElement as FsEl;
     try { if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); else root.webkitRequestFullscreen?.(); } catch { /* not allowed: the show fills the window */ }
   };
   useEffect(() => {
     if (present === null) return;
-    const el = show.current;
-    el?.focus();
     const fit = () => setScreen({ w: innerWidth, h: innerHeight });
     fit();
     addEventListener("resize", fit);
@@ -563,16 +565,19 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     const onFs = () => { if (fsNow()) wasFull = true; else if (wasFull) setPresent(null); };
     document.addEventListener("fullscreenchange", onFs);
     document.addEventListener("webkitfullscreenchange", onFs);
-    const back = backTo.current, slideEl = stage.current;
     return () => {
       removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", onFs); document.removeEventListener("webkitfullscreenchange", onFs);
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else if ((document as FsDoc).webkitFullscreenElement) (document as FsDoc).webkitExitFullscreen?.();
-      // Back to where the show was started from (the Present button, or the slide).
-      if (back?.isConnected) back.focus({ preventScroll: true }); else slideEl?.focus({ preventScroll: true });
     };
   }, [present === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const step = (by: number) => setPresent((p) => (p === null ? p : Math.max(0, Math.min(deck.slides.length - 1, p + by))));
   const onShowKey = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented) return;
+    // The show starts focused so arrows work straight away. Tab from the
+    // show itself reaches its one control in either direction.
+    if (e.key === "Tab" && e.target === e.currentTarget) { e.preventDefault(); stop.current?.focus(); return; }
+    // Space/Enter on Stop presenting must activate that button, not a slide shortcut.
+    if ((e.key === " " || e.key === "Enter") && e.target instanceof HTMLElement && e.target.closest("button")) return;
     if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter", "n"].includes(e.key)) { e.preventDefault(); setBlack(false); step(1); }
     else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p"].includes(e.key)) { e.preventDefault(); setBlack(false); step(-1); }
     else if (e.key === "Home") setPresent(0);
@@ -599,7 +604,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         <span className="ed-grow" />
         <button type="button" className="btn h-9 px-3" aria-label={t("New")} aria-pressed={panel === "new"} onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={16} /><span className="ed-hide-phone">{t("New")}</span></button>
         <label className="btn h-9 cursor-pointer px-3" title={t("Open")}><FileUp size={16} /><span className="ed-hide-phone">{t("Open")}</span><input type="file" className="sr-only" accept=".pptx,image/*" aria-label={t("Open a presentation")} onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        <button type="button" className="btn h-9 px-3" onClick={() => presentAt(cur)} aria-label={t("Present")} title={t("Present from this slide (F5: from the start)")}><Play size={16} /><span className="ed-hide-phone">{t("Present")}</span></button>
+        <button type="button" className="btn h-9 px-3" onClick={(e) => presentAt(cur, e.currentTarget)} aria-label={t("Present")} title={t("Present from this slide (F5: from the start)")}><Play size={16} /><span className="ed-hide-phone">{t("Present")}</span></button>
         <select aria-label={t("Save as")} title={t("Save as")} className="field h-9 w-28 px-2 py-0 text-[13px] md:w-44" value={save} onChange={(e) => setSave(e.target.value)}><option value="pptx">PowerPoint (.pptx)</option><option value="pdf">PDF</option><option value="html">{t("Web page that presents")}</option></select>
         <button type="button" className="btn btn-primary h-9 px-3" aria-label={t("Save")} onClick={saveAs} disabled={busy}><Download size={16} /><span className="ed-hide-phone">{busy ? t("Saving…") : t("Save")}</span></button>
       </div>
@@ -708,8 +713,8 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         </div>
       </div>
 
-      {present !== null && (
-        <div ref={show} tabIndex={-1} role="dialog" aria-label={t("Presenting slide {n} of {total}", { n: present + 1, total: deck.slides.length })} className="sl-show fixed inset-0 z-[200] bg-black outline-none" onKeyDown={onShowKey}
+      {present !== null && createPortal(
+        <div ref={show} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Presenting slide {n} of {total}", { n: present + 1, total: deck.slides.length })} className="sl-show fixed inset-0 z-[200] bg-black outline-none" onKeyDown={onShowKey}
           onClick={(e) => { setBlack(false); step(e.clientX < innerWidth / 3 ? -1 : 1); }}
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (swipe.current === null) return; const dx = e.changedTouches[0].clientX - swipe.current; swipe.current = null; if (Math.abs(dx) > 40) { e.preventDefault(); step(dx < 0 ? 1 : -1); } }}>
           {!black && (
@@ -718,8 +723,9 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
             </div>
           )}
           <span className="tabular absolute bottom-2 right-14 text-[12px] text-white/50">{present + 1} / {deck.slides.length}</span>
-          <button type="button" aria-label={t("Stop presenting")} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full text-white/60 hover:text-white" onClick={(e) => { e.stopPropagation(); setPresent(null); }}><X size={20} /></button>
-        </div>
+          <button ref={stop} type="button" aria-label={t("Stop presenting")} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full text-white/60 hover:text-white" onClick={(e) => { e.stopPropagation(); setPresent(null); }}><X size={20} /></button>
+        </div>,
+        document.body,
       )}
     </div>
   );

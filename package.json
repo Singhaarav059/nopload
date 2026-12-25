@@ -110,7 +110,7 @@
     "test:e2e:forms": "node tests/e2e/forms.mjs",
     "test:textedit": "node tests/textedit.mjs",
     "test:editcontent": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/editcontent.mjs",
-    "test:e2e:textedit": "node tests/e2e/textedit.mjs",
+    "test:e2e:pdf-editor": "node tests/e2e/pdf-editor.mjs",
     "test:e2e:preview": "node tests/e2e/preview.mjs",
     "test:e2e:listen": "node tests/e2e/listen.mjs",
     "test:e2e:a11y": "node tests/e2e/a11y.mjs",
@@ -123,10 +123,8 @@
     "test:e2e:smooth": "node tests/e2e/smooth.mjs",
     "test:e2e:session": "node tests/e2e/session.mjs",
     "test:e2e:dialogs": "node tests/e2e/dialogs.mjs",
-    "test:e2e:phone-editor": "node tests/e2e/phone-editor.mjs",
     "test:e2e:viewer": "node tests/e2e/viewer.mjs",
     "test:e2e:edittools": "node tests/e2e/edittools.mjs",
-    "test:e2e:editcontent": "node tests/e2e/editcontent.mjs",
     "test:ai": "node tests/ai.mjs",
     "test:ai-cloud": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/ai-cloud.mjs",
     "test:e2e:ai-cloud": "node tests/e2e/ai-cloud.mjs",
@@ -318,22 +316,27 @@
     "mammoth": "^1.13.0",
     "mediabunny": "1.66.0",
     "next": "16.4.6",
-    "node-forge": "1.4.0",
+    "node-forge": "1.4.5",
     "onnxruntime-web": "1.30.0",
+    "parse5": "8.1.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.4.299",
     "pdfmarkdown-ppocrv5-models": "1.0.0",
     "pkijs": "3.4.1",
     "playwright-core": "^1.64.1",
+    "postcss": "8.5.23",
     "pptxgenjs": "^4.0.1",
+    "prettier": "3.10.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "regenerator-runtime": "^0.14.1",
     "remotion": "^4.0.538",
     "server-only": "^0.0.1",
+    "terser": "5.51.4",
     "tesseract.js": "^7.0.0",
     "three": "^0.172.0",
-    "utif2": "4.1.0"
+    "utif2": "4.1.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.0.11",
@@ -352,10 +355,14 @@
   },
   "overrides": {
     "exceljs": {
-      "uuid": "^11.1.1"
+      "uuid": "^11.1.1",
+      "unzipper": "0.12.5"
     },
     "pptxgenjs": {
       "image-size": "^2.0.3"
+    },
+    "sharp": {
+      "semver": "7.8.6"
     }
   }
 }

@@ -1,6 +1,8 @@
 import { type KitTool, type Opt, type Out, type OutFile, fmt, sel, tog, nm, tx, ta, col, pic, num, own } from "./types";
 import { words } from "./utilities";
 import { km } from "./msg";
+import type { EInv, einvTotals } from "./lib/einvoice";
+type EInvTotals = ReturnType<typeof einvTotals>;
 
 const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
   ({ family: "business", input: "none", live: true, ...x });
@@ -10,7 +12,7 @@ const SYM: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£
 // A typed currency is printed as typed, before the amount, in any script.
 const curOpt = own(sel("cur", "Currency", CUR), { kind: "text", placeholder: "A code or symbol, like CHF", default: "CHF" });
 // Lakh/crore grouping (12,34,567) only for rupees; other currencies group in thousands.
-const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? (String(c).trim() ? `${String(c).trim()} ` : "")}${n.toLocaleString(String(c) === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+const moneyOf = (n: number, c: unknown, digits = String(c) === "JPY" ? 0 : 2) => `${SYM[String(c)] ?? (String(c).trim() ? `${String(c).trim()} ` : "")}${n.toLocaleString(String(c) === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 // "Rupees Twelve Thousand and Fifty Paise Only": the fraction is spelled out too.
 const amountWords = (total: number, cur: string) => {
   const cents = cur === "JPY" ? 0 : Math.round(total * 100), whole = cur === "JPY" ? Math.round(total) : Math.floor(cents / 100), frac = cents % 100;
@@ -79,7 +81,10 @@ const winAnsi = (s: string) => s.replace(/₹/g, "Rs.").replace(/[“”]/g, '"'
 
 const parseItems = (o: Record<string, unknown>) => String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p, c]) => ({ d, q: num(q, 1), p: num(p, 0), c: c ?? "" }));
 
-async function documentPdf(k: Kind, o: Record<string, unknown>) {
+async function documentPdf(k: Kind, o: Record<string, unknown>, electronic?: EInvTotals) {
+  const money = (n: number) => moneyOf(n, o.cur);
+  const includesTax = o.incl && !electronic;
+  const showsNet = Boolean(o.incl && electronic);
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const { layoutText } = await import("../pdf/fonts");
   const doc = await PDFDocument.create();
@@ -167,44 +172,55 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
     page.drawRectangle({ x: M - 6, y: y - 6, width: W - 2 * M + 12, height: 22, color: rgb(0.96, 0.96, 0.94) });
     await text("Description", cols[0], y + 1, 9, bold, muted);
     if (codes) await text(String(o.codeName || "HSN/SAC"), codeX, y + 1, 9, bold, muted);
-    if (k.prices) { await text(k.hours ? "Hours" : "Qty", cols[1] + 40, y + 1, 9, bold, muted, "r"); await text(k.hours ? "Rate" : "Price", cols[2] + 40, y + 1, 9, bold, muted, "r"); await text("Amount", cols[3], y + 1, 9, bold, muted, "r"); }
+    if (k.prices) { await text(k.hours ? "Hours" : "Qty", cols[1] + 40, y + 1, 9, bold, muted, "r"); await text(k.hours ? showsNet ? "Net rate" : "Rate" : showsNet ? "Net price" : "Price", cols[2] + 40, y + 1, 9, bold, muted, "r"); await text(showsNet ? "Net amount" : "Amount", cols[3], y + 1, 9, bold, muted, "r"); }
     else await text("Qty", cols[1], y + 1, 9, bold, muted, "r");
     y -= 26;
   };
   await header();
   let sub = 0;
-  for (const it of items) {
-    const amount = roundedMoney(it.q * it.p, o.cur);
+  for (const [i, it] of items.entries()) {
+    const el = electronic?.lines[i];
+    const amount = el?.net ?? roundedMoney(it.q * it.p, o.cur);
     sub += amount;
     const desc = await wrap(it.d, descW, 10);
     if (y - desc.length * 13 < 140) { page = doc.addPage(A4); y = H - 64; await header(); }
     for (const [i, l] of desc.entries()) await text(l, cols[0], y - i * 13, 10);
     if (it.c) await text(it.c, codeX, y, 9.5, reg, muted);
-    if (k.prices) { await text(fmt(it.q, 2), cols[1] + 40, y, 10, reg, ink, "r"); await text(moneyOf(it.p, o.cur), cols[2] + 40, y, 10, reg, ink, "r"); await text(moneyOf(amount, o.cur), cols[3], y, 10, bold, ink, "r"); }
+    if (k.prices) { await text(fmt(it.q, electronic ? 4 : 2), cols[1] + 40, y, 10, reg, ink, "r"); await text(el ? moneyOf(el.unitNet, o.cur, 4) : money(it.p), cols[2] + 40, y, 10, reg, ink, "r"); await text(money(amount), cols[3], y, 10, bold, ink, "r"); }
     else await text(fmt(it.q, 2), cols[1], y, 10, reg, ink, "r");
     y -= desc.length * 13 + 6;
     page.drawLine({ start: { x: M - 6, y: y + 2 }, end: { x: W - M + 6, y: y + 2 }, thickness: 0.6, color: line });
     y -= 8;
   }
   let t = totals(sub, o);
+  if (electronic) {
+    const { lineExt, allowance, taxable, tax, charge, total, rounding, prepaid, payable } = electronic;
+    const discount = totals(parseItems(o).reduce((sum, it) => sum + it.q * it.p, 0), o);
+    sub = lineExt;
+    t = { sub, pct: discount.pct, flat: discount.flat, disc: allowance, taxable, tax, ship: charge, roundOff: rounding, total: Math.round((total + rounding) * 100) / 100, paid: prepaid, due: payable };
+  }
   if (k.prices) {
     const rate = num(o.tax);
-    const rows: [string, string, boolean?][] = [[o.incl ? "Subtotal (tax included)" : "Subtotal", moneyOf(sub, o.cur)]];
-    if (t.disc) rows.push([`Discount${t.pct ? ` (${num(o.disc)}%${t.flat ? " and " + moneyOf(t.flat, o.cur) : ""})` : ""}`, `-${moneyOf(t.disc, o.cur)}`]);
-    if (o.incl && t.tax) rows.push(["Taxable value", moneyOf(t.taxable, o.cur)]);
+    const rows: [string, string, boolean?][] = [[includesTax ? "Subtotal (tax included)" : electronic && o.incl ? "Subtotal (excl. tax)" : "Subtotal", money(sub)]];
+    if (t.disc) rows.push([`Discount${!electronic && t.pct ? ` (${num(o.disc)}%${t.flat && !electronic ? " and " + money(t.flat) : ""})` : ""}`, `-${money(t.disc)}`]);
+    if (includesTax && t.tax) rows.push(["Taxable value", money(t.taxable)]);
     if (t.tax) {
-      const inc = o.incl ? ", included" : "";
-      if (o.gst) { const half = roundedMoney(t.tax / 2, o.cur); rows.push([`CGST (${rate / 2}%${inc})`, moneyOf(half, o.cur)]); rows.push([`SGST (${rate / 2}%${inc})`, moneyOf(t.tax - half, o.cur)]); }
-      else rows.push([`${o.taxName || "Tax"} (${rate}%${inc})`, moneyOf(t.tax, o.cur)]);
+      const inc = includesTax ? ", included" : "";
+      if (o.gst) {
+        const units = electronic && o.cur === "JPY" ? 1 : 100;
+        const first = electronic ? Math.trunc(Math.round(t.tax * units) / 2) / units : roundedMoney(t.tax / 2, o.cur);
+        rows.push([`CGST (${rate / 2}%${inc})`, money(first)], [`SGST (${rate / 2}%${inc})`, money(t.tax - first)]);
+      }
+      else rows.push([`${o.taxName || "Tax"} (${rate}%${inc})`, money(t.tax)]);
     }
-    if (t.ship) rows.push(["Shipping", moneyOf(t.ship, o.cur)]);
-    if (Math.abs(t.roundOff) >= 0.005) rows.push(["Round off", `${t.roundOff < 0 ? "-" : "+"}${moneyOf(Math.abs(t.roundOff), o.cur)}`]);
+    if (t.ship) rows.push(["Shipping", money(t.ship)]);
+    if (Math.abs(t.roundOff) >= 0.005) rows.push(["Round off", `${t.roundOff < 0 ? "-" : "+"}${money(Math.abs(t.roundOff))}`]);
     const label = k.paid ? "Paid" : k.title === "CREDIT NOTE" ? "Credit" : "Total";
     if (t.paid && !k.paid) {
-      rows.push([label, moneyOf(t.total, o.cur)]);
-      rows.push(["Paid so far", `-${moneyOf(t.paid, o.cur)}`]);
-      rows.push([t.due < 0 ? "Overpaid" : "Balance due", moneyOf(Math.abs(t.due), o.cur), true]);
-    } else rows.push([label, moneyOf(t.total, o.cur), true]);
+      rows.push([label, money(t.total)]);
+      rows.push(["Paid so far", `-${money(t.paid)}`]);
+      rows.push([t.due < 0 ? "Overpaid" : "Balance due", money(Math.abs(t.due)), true]);
+    } else rows.push([label, money(t.total), true]);
     need(rows.length * 18 + 40);
     y -= 6;
     for (const [a, v, big] of rows) {
@@ -212,7 +228,8 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
       if (big) { y -= 6; page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); await text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); await text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
       else { await text(a, W - M - 210, y, 10, reg, muted); await text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
     }
-    if (o.words) { y -= 6; for (const l of await wrap(amountWords(t.total, String(o.cur)), W - 2 * M, 9)) { need(12); await text(l, M, y, 9, reg, muted); y -= 12; } }
+    const spelledOut = o.words ? amountWords(t.total, String(o.cur)) : "";
+    if (spelledOut) { y -= 6; for (const l of await wrap(spelledOut, W - 2 * M, 9)) { need(12); await text(l, M, y, 9, reg, muted); y -= 12; } }
   } else t = { ...t, total: sub };
   y -= 18;
   if (o.notes) { need(30); await text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of await wrap(String(o.notes), W - 2 * M, 9.5)) { need(13); await text(l, M, y, 9.5, reg, ink); y -= 13; } }
@@ -268,11 +285,11 @@ const EINV_OPTS: Opt[] = [
   { ...tx("bref", "Customer's reference or PO number", ""), ...EIN, when: whenE, help: "Public buyers usually require one. Left empty, the invoice number is used." },
   { ...tx("iban", "Your IBAN or bank account (to pay into)", ""), ...EIN, when: whenE },
 ];
-async function eInvoiceOut(k: Kind, o: Record<string, unknown>, r: { blob: Blob; total: number; due: number | null }): Promise<Out> {
+async function eInvoiceOut(k: Kind, o: Record<string, unknown>): Promise<Out> {
   const { einvTotals, einvProblems, einvFatal, partyOf, ublInvoice, facturxXml, embedFacturX } = await import("./lib/einvoice");
   const cur = String(o.cur ?? "").trim().toUpperCase();
-  const items = parseItems(o), t = totals(items.reduce((s, it) => s + roundedMoney(it.q * it.p,o.cur), 0), o);
-  const e = {
+  const items = parseItems(o), t = totals(items.reduce((s, it) => s + roundedMoney(it.q * it.p, o.cur), 0), o);
+  const e: EInv = {
     num: String(o.num ?? "").trim(), date: String(o.date ?? ""), due: o.due ? String(o.due) : undefined, cur,
     buyerRef: String(o.bref ?? "").trim() || undefined, note: String(o.notes ?? "").trim() || undefined,
     seller: partyOf(String(o.from_name ?? ""), String(o.from_addr ?? ""), String(o.ecountry ?? "").trim().toUpperCase()),
@@ -283,27 +300,30 @@ async function eInvoiceOut(k: Kind, o: Record<string, unknown>, r: { blob: Blob;
   };
   const fatal = einvFatal(e);
   if (fatal) return { error: fatal };
+  const tt = einvTotals(e);
+  const r = await documentPdf(k, { ...o, cur }, tt);
   const name = String(o.num || "invoice").replace(/[^\w.-]+/g, "_"), kind = String(o.einv);
   const files: OutFile[] = [];
   const notes: string[] = [];
   if (kind === "facturx" || kind === "both") {
     const { pdfToPdfa } = await import("../pdf/convert");
     const [a] = await pdfToPdfa(new File([r.blob], `${name}.pdf`, { type: "application/pdf" }), { pdfaDpi: "150", keepText: true, pdfaLevel: "3b" });
-    const bytes = await embedFacturX(new Uint8Array(await a.blob.arrayBuffer()), facturxXml(e));
+    const bytes = await embedFacturX(new Uint8Array(await a.blob.arrayBuffer()), facturxXml(e, tt));
     files.push({ name: `${name}.pdf`, blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), detail: km("Factur-X / ZUGFeRD, EN 16931 profile") });
     const bad = (a.report as { issues?: unknown[] } | undefined)?.issues?.length;
     if (bad) notes.push(km("The PDF/A check found {n} issues.", { n: bad }));
   }
   if (kind === "ubl" || kind === "both") {
     if (kind === "ubl") files.push({ name: `${name}.pdf`, blob: r.blob });
-    files.push({ name: `${name}-ubl.xml`, blob: new Blob([ublInvoice(e)], { type: "application/xml" }), detail: km("Peppol BIS Billing 3.0 (UBL 2.1)") });
+    files.push({ name: `${name}-ubl.xml`, blob: new Blob([ublInvoice(e, tt)], { type: "application/xml" }), detail: km("Peppol BIS Billing 3.0 (UBL 2.1)") });
   }
-  const tt = einvTotals(e);
-  const pdfPays = r.due ?? r.total;
-  if (Math.abs(tt.payable - pdfPays) >= 0.005) notes.push(km("The XML's amount to pay ({xml}) differs from the PDF's ({pdf}) by rounding of the lines.", { xml: moneyOf(tt.payable, cur), pdf: moneyOf(pdfPays, cur) }));
   const missing = einvProblems(e);
   if (missing.length) notes.push(km("Before sending it to a buyer's system, add: {what}.", { what: missing.join("; ") }));
-  return { files, note: [km("Total {total}", { total: moneyOf(tt.payable, cur) }), ...notes].join(" · ") };
+  const total = moneyOf(r.total, cur);
+  const summary = !tt.prepaid ? km("Total {total}", { total })
+    : tt.payable < 0 ? km("Total {total}, overpaid {due}", { total, due: moneyOf(-tt.payable, cur) })
+    : km("Total {total}, balance due {due}", { total, due: moneyOf(tt.payable, cur) });
+  return { files, note: [summary, ...notes].join(" · ") };
 }
 
 export function invoiceTrace(o: Record<string,unknown>) {
@@ -341,7 +361,7 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2), sel("payqr", "Payment QR code", [["none", "None"], ["upi", "UPI (India), with the amount due"], ["link", "A payment link"]]), { ...tx("upi", "UPI ID", "studionine@hdfcbank"), when: { key: "payqr", is: ["upi"] } } as Opt, { ...tx("paylink", "Payment link (https://…)", "", "https://pay.example.com/inv-0042"), when: { key: "payqr", is: ["link"] } } as Opt] : []),
       pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), { ...pic("signImg", "Signature picture (PNG or JPEG)"), when: { key: "sign", is: [true] } } as Opt, tx("footer", "Footer", "Made privately with AllKit"),
     ]),
-    run: async ({ o }) => { const r = await documentPdf(k, o); if ((kind === "invoice" || kind === "hours") && o.einv && o.einv !== "none") return eInvoiceOut(k, o, r); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? (r.due === null ? km("Total {total}", { total: moneyOf(r.total, o.cur) }) : r.due < 0 ? km("Total {total}, overpaid {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) }) : km("Total {total}, balance due {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) })) : undefined }; },
+    run: async ({ o }) => { if ((kind === "invoice" || kind === "hours") && o.einv && o.einv !== "none") return eInvoiceOut(k, o); const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? (r.due === null ? km("Total {total}", { total: moneyOf(r.total, o.cur) }) : r.due < 0 ? km("Total {total}, overpaid {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) }) : km("Total {total}, balance due {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) })) : undefined }; },
   });
 };
 
@@ -351,6 +371,78 @@ const calcTool = (slugName: string, name: string, desc: string, opts: Opt[], run
 const pc = (n: number) => (Number.isFinite(n) ? `${fmt(n, 2)}%` : km("Undefined (÷ 0)"));
 const cu = own(sel("c", "Currency", [["₹", "₹"], ["$", "$"], ["€", "€"], ["£", "£"], ["", "None"]]), { kind: "text", placeholder: "Any symbol or code", default: "CHF" });
 const mo = (n: number, c: unknown) => `${c ?? ""}${fmt(n, 2)}`;
+
+const commission = b({
+  slug: "commission-calculator",
+  name: "Commission Calculator",
+  desc: "Commission on a sale, flat or tiered",
+  opts: [
+    nm("sale", "Sale amount", 250000, 0),
+    sel("method", "Commission method", [["flat", "Flat rate"], ["marginal", "Split across tiers"], ["highest", "Highest tier applies to the full sale"]]),
+    { ...nm("rate", "Rate", 5, 0, 100, 0.25, "%"), when: { key: "method", is: ["flat"] } },
+    {
+      ...ta("tiers", "Commission tiers", "0 | 3\n100000 | 5\n200000 | 8", 4),
+      when: { key: "method", is: ["marginal", "highest"] },
+      help: "One tier per line: minimum sale amount | rate %. Start at 0 and list amounts in increasing order. Use a dot for decimals without thousands separators.",
+    },
+    nm("base", "Base pay", 0, 0), cu,
+  ],
+  run: ({ o }) => {
+    const sale = num(o.sale), base = num(o.base);
+    const summary = (earned: number): Out => ({ stats: [[km("Commission"), mo(earned, o.c)], [km("Total pay"), mo(earned + base, o.c)]] });
+    if (sale < 0 || base < 0) return { error: km("Sale amount and base pay cannot be negative.") };
+    if (!o.method || o.method === "flat") return summary(sale * (num(o.rate) / 100));
+    const lines = String(o.tiers).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const tiers: { threshold: number; rate: number }[] = [];
+    for (const line of lines) {
+      const match = line.match(/^(\d+(?:\.\d+)?)\s*\|\s*(\d+(?:\.\d+)?)\s*%?$/);
+      const threshold = Number(match?.[1]), rate = Number(match?.[2]);
+      if (!Number.isFinite(threshold) || !Number.isFinite(rate) || rate > 100) return { error: km("Use minimum sale amount | rate on every line, with rates from 0 to 100%.") };
+      const last = tiers.at(-1);
+      if (last ? threshold <= last.threshold : threshold !== 0) return { error: km("Start the tiers at 0 and list each minimum sale amount in increasing order.") };
+      tiers.push({ threshold, rate });
+    }
+    if (!tiers.length) return { error: km("Enter at least one commission tier starting at 0.") };
+    const attained = tiers.filter((tier) => sale >= tier.threshold);
+    const portions = o.method === "highest" ? [{ ...attained.at(-1)!, portion: sale }] : attained.map((tier, i) => ({
+      ...tier, portion: Math.max(0, Math.min(sale, tiers[i + 1]?.threshold ?? sale) - tier.threshold),
+    }));
+    const calculated = portions.map((p) => ({ ...p, earned: p.portion * (p.rate / 100) }));
+    return { parts: [summary(calculated.reduce((sum, p) => sum + p.earned, 0)), {
+      csv: true,
+      table: {
+        head: [km("Tier starts at"), km("Amount at this rate"), km("Rate"), km("Commission")],
+        rows: calculated.map((p) => [mo(p.threshold, o.c), mo(p.portion, o.c), pc(p.rate), mo(p.earned, o.c)]),
+      },
+    }] };
+  },
+});
+
+const paymentTerms = b({
+  slug: "invoice-discount-late-fee",
+  name: "Early Payment and Late Fee Calculator",
+  desc: "Early-payment discount or late fee on an invoice",
+  opts: [
+    nm("amt", "Invoice amount", 100000, 0),
+    nm("disc", "Early-payment discount", 2, 0, 50, 0.5, "%"),
+    nm("discountDay", "Discount deadline (days after invoice)", 10, 0, 3650),
+    nm("dueDay", "Net due date (days after invoice)", 30, 0, 3650),
+    nm("year", "Days in year for annualizing", 365, 360, 366),
+    nm("late", "Late fee per month", 1.5, 0, 20, 0.25, "%"),
+    nm("months", "Months late", 2, 0, 60, 0.25),
+  ],
+  run: ({ o }) => {
+    const due = num(o.dueDay, 30), early = num(o.discountDay, 10), disc = num(o.disc) / 100, amt = num(o.amt);
+    if (early > due) return { error: km("The discount deadline cannot be after the net due date.") };
+    const window = due - early, saved = amt * disc, fee = amt * (num(o.late) / 100) * num(o.months);
+    return { stats: [
+      [km("Paid early"), fmt(amt - saved, 2)], [km("Paid on the due date"), fmt(amt, 2)],
+      [km("Paid late"), fmt(amt + fee, 2)], [km("Discount amount"), fmt(saved, 2)], [km("Late fee amount"), fmt(fee, 2)],
+      [km("Days between deadlines"), window],
+      [km("Annualized discount value"), window > 0 ? pc((disc / (1 - disc)) * (num(o.year, 365) / window) * 100) : km("Not applicable: both deadlines are the same day.")],
+    ], note: km("The annualized discount uses simple annualization. Late fees are calculated on the original balance without compounding.") };
+  },
+});
 
 export const BUSINESS_TOOLS: KitTool[] = [
   docTool("invoice-generator", "Invoice Generator", "Professional invoices with line items, tax and discounts, saved as PDF", "invoice", true),
@@ -365,9 +457,17 @@ export const BUSINESS_TOOLS: KitTool[] = [
   docTool("invoice-hours", "Hourly Invoice", "Bill by hours and rate from your timesheet", "hours"),
   calcTool("profit-margin", "Profit Margin Calculator", "Margin, markup and profit from cost and price", [nm("cost", "Cost", 600), nm("price", "Selling price", 1000), cu], (o) => { const p = num(o.price) - num(o.cost); return [[km("Profit"), mo(p, o.c)], [km("Gross margin"), pc((p / num(o.price)) * 100)], [km("Markup"), pc((p / num(o.cost)) * 100)]]; }),
   calcTool("markup-calculator", "Markup Calculator", "Selling price from cost and a markup or target margin", [nm("cost", "Cost", 600), nm("markup", "Markup", 50, 0, 1000, 1, "%"), nm("margin", "Or target margin", 40, 0, 99, 1, "%"), cu], (o) => [[km("Price at markup"), mo(num(o.cost) * (1 + num(o.markup) / 100), o.c)], [km("Price at margin"), mo(num(o.cost) / (1 - num(o.margin) / 100), o.c)], [km("Margin from that markup"), pc((num(o.markup) / (100 + num(o.markup))) * 100)]]),
-  calcTool("break-even-calculator", "Break-Even Calculator", "Units and revenue needed to cover fixed costs", [nm("fixed", "Fixed costs (per month)", 150000), nm("price", "Price per unit", 500), nm("var", "Variable cost per unit", 220), cu], (o) => { const cm = num(o.price) - num(o.var); const u0 = num(o.fixed) / cm; return [[km("Break-even units"), fmt(Math.ceil(u0))], [km("Break-even revenue"), mo(Math.ceil(u0) * num(o.price), o.c)], [km("Contribution margin"), `${mo(cm, o.c)} (${pc((cm / num(o.price)) * 100)})`]]; }),
+  calcTool("break-even-calculator", "Break-Even Calculator", "Units and revenue needed to cover fixed costs", [nm("fixed", "Fixed costs (per month)", 150000), nm("price", "Price per unit", 500), nm("var", "Variable cost per unit", 220), cu], (o) => {
+    const fixed = num(o.fixed), price = num(o.price), cm = price - num(o.var);
+    const units = fixed <= 0 ? 0 : cm > 0 ? Math.ceil(fixed / cm) : null;
+    return [
+      [km("Break-even units"), units === null ? km("Never") : fmt(units)],
+      [km("Break-even revenue"), units === null ? km("Never") : mo(units * price, o.c)],
+      [km("Contribution margin"), `${mo(cm, o.c)} (${pc((cm / price) * 100)})`],
+    ];
+  }),
   calcTool("revenue-calculator", "Revenue Calculator", "Revenue, cost and profit from units and prices", [nm("units", "Units sold", 1200), nm("price", "Price", 499), nm("cost", "Cost per unit", 180), nm("fixed", "Fixed costs", 100000), cu], (o) => { const r = num(o.units) * num(o.price), c = num(o.units) * num(o.cost) + num(o.fixed); return [[km("Revenue"), mo(r, o.c)], [km("Costs"), mo(c, o.c)], [km("Profit"), mo(r - c, o.c)], [km("Net margin"), pc(((r - c) / r) * 100)]]; }),
-  calcTool("commission-calculator", "Commission Calculator", "Commission on a sale, flat or tiered", [nm("sale", "Sale amount", 250000), nm("rate", "Rate", 5, 0, 100, 0.25, "%"), nm("base", "Base pay", 0), cu], (o) => { const c = (num(o.sale) * num(o.rate)) / 100; return [[km("Commission"), mo(c, o.c)], [km("Total pay"), mo(c + num(o.base), o.c)]]; }),
+  commission,
   calcTool("salary-calculator", "Salary Converter", "Annual, monthly, weekly, daily and hourly pay", [nm("amt", "Amount", 1200000), sel("per", "Per", [["y", "Year"], ["m", "Month"], ["w", "Week"], ["d", "Day"], ["h", "Hour"]]), nm("hours", "Hours per week", 40, 1, 100), nm("days", "Days per week", 5, 1, 7), cu], (o) => { const hy = num(o.hours) * 52, dy = num(o.days) * 52; const yr = { y: 1, m: 12, w: 52, d: dy, h: hy }[String(o.per) as "y"] * num(o.amt); return [[km("Yearly"), mo(yr, o.c)], [km("Monthly"), mo(yr / 12, o.c)], [km("Weekly"), mo(yr / 52, o.c)], [km("Daily"), mo(yr / dy, o.c)], [km("Hourly"), mo(yr / hy, o.c)]]; }),
   calcTool("roi-calculator", "ROI Calculator", "Return on investment, total and per year", [nm("cost", "Invested", 100000), nm("gain", "Returned", 145000), nm("y", "Years", 2, 0.1, 100, 0.5)], (o) => { const r = (num(o.gain) - num(o.cost)) / num(o.cost); return [["ROI", pc(r * 100)], [km("Annualized"), pc(((num(o.gain) / num(o.cost)) ** (1 / num(o.y)) - 1) * 100)], [km("Net gain"), fmt(num(o.gain) - num(o.cost))]]; }),
   calcTool("roas-calculator", "ROAS Calculator", "Return on ad spend and break-even ROAS", [nm("spend", "Ad spend", 50000), nm("rev", "Revenue from ads", 210000), nm("margin", "Profit margin", 35, 1, 100, 1, "%")], (o) => [["ROAS", `${fmt(num(o.rev) / num(o.spend), 2)}×`], ["ROAS %", pc((num(o.rev) / num(o.spend)) * 100)], [km("Break-even ROAS"), `${fmt(100 / num(o.margin), 2)}×`], [km("Profit after ads"), fmt((num(o.rev) * num(o.margin)) / 100 - num(o.spend))]]),
@@ -379,5 +479,5 @@ export const BUSINESS_TOOLS: KitTool[] = [
   calcTool("gst-calculator", "GST Calculator (India)", "Add or remove GST with the CGST, SGST and IGST split", [nm("amt", "Amount", 10000), own(sel("rate", "GST rate", [["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"], ["3", "3%"], ["0.25", "0.25%"]], "18"), { kind: "number", min: 0, max: 100, step: "any", unit: "%", default: "40" }), sel("mode", "Amount is", [["excl", "Before GST"], ["incl", "Including GST"]]), sel("where", "Supply", [["intra", "Within the state (CGST + SGST)"], ["inter", "Between states (IGST)"]])], (o) => { const r = +o.rate / 100; const net = o.mode === "incl" ? num(o.amt) / (1 + r) : num(o.amt); const g = net * r; return [[km("Net amount"), `₹${fmt(net, 2)}`], ["GST", `₹${fmt(g, 2)}`], ...((o.where === "intra" ? [["CGST", `₹${fmt(g / 2, 2)}`], ["SGST", `₹${fmt(g / 2, 2)}`]] : [["IGST", `₹${fmt(g, 2)}`]]) as [string, string][]), [km("Total"), `₹${fmt(net + g, 2)}`]]; }),
   calcTool("payback-period", "Payback Period Calculator", "How long an investment takes to pay for itself", [nm("cost", "Investment", 500000), nm("cash", "Cash flow per month", 42000)], (o) => { const mths = num(o.cost) / num(o.cash); if (!(num(o.cash) > 0)) return [[km("Payback"), km("Never: cash flow must be above 0")]]; return [[km("Payback"), km("{y|one:# year|other:# years} {m|one:# month|other:# months}", { y: Math.floor(mths / 12), m: fmt(mths % 12, 1) })], [km("In months"), fmt(mths, 1)]]; }),
   calcTool("customer-lifetime-value", "Customer Lifetime Value", "CLV from order value, frequency, margin and churn", [nm("aov", "Average order value", 1500), nm("freq", "Orders per year", 4), nm("margin", "Gross margin", 40, 1, 100, 1, "%"), nm("years", "Average customer lifespan (years)", 3, 0.1, 50, 0.5), nm("cac", "Cost to acquire a customer", 1200)], (o) => { const clv = num(o.aov) * num(o.freq) * (num(o.margin) / 100) * num(o.years); return [[km("Lifetime value (profit)"), fmt(clv)], ["LTV : CAC", `${fmt(clv / num(o.cac), 2)} : 1`], [km("Revenue per customer"), fmt(num(o.aov) * num(o.freq) * num(o.years))]]; }),
-  calcTool("invoice-discount-late-fee", "Early Payment and Late Fee Calculator", "Early-payment discount or late fee on an invoice", [nm("amt", "Invoice amount", 100000), nm("disc", "Early-payment discount", 2, 0, 50, 0.5, "%"), nm("late", "Late fee per month", 1.5, 0, 20, 0.25, "%"), nm("months", "Months late", 2, 0, 60)], (o) => [[km("Paid early"), fmt(num(o.amt) * (1 - num(o.disc) / 100))], [km("Paid late"), fmt(num(o.amt) * (1 + (num(o.late) / 100) * num(o.months)))], [km("Annualized discount value"), pc((num(o.disc) / (100 - num(o.disc))) * (365 / 20) * 100)]]),
+  paymentTerms,
 ];

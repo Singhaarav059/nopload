@@ -7,7 +7,7 @@ import { PdfError } from "./errors";
 // `skipped`: files, or pages of a file, that failed and were left out while the rest came through.
 export type Skipped = { file: string; page?: number; code: string };
 // `report`: what a tool checked about its result (redaction, PDF/A), shown with it.
-export type Output = { name: string; blob: Blob; note?: string; print?: boolean; unrestricted?: boolean; skipped?: Skipped[]; report?: Report; table?: TablePreview; proof?: Proof };
+export type Output = { name: string; blob: Blob; note?: string; splitLimit?: number; print?: boolean; unrestricted?: boolean; skipped?: Skipped[]; report?: Report; table?: TablePreview; proof?: Proof };
 // OCR's words, for proofreading before saving: each with how sure the reading was (0-100) and
 // whether it's in the text layer (`on`; words read too doubtfully are left out until someone confirms them).
 // x, y, width, height, angle place the word in PDF user space (the baseline start and the line it runs along).
@@ -32,10 +32,12 @@ export type PdfaCheckReport = { kind: "pdfa"; level: string; checked: number; is
 export type Report = RedactReport | PdfaCheckReport | import("./wordfidelity").WordReport;
 export type Progress = (done: number, total: number) => void;
 
-let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
+let pdfjsPromise: Promise<typeof import("pdfjs-dist/legacy/build/pdf.mjs")> | null = null;
 
 export function pdfjs() {
-  pdfjsPromise ??= import("pdfjs-dist").then((lib) => {
+  // PDF.js uses new Map/WeakMap methods during rendering. Its upstream
+  // compatibility build supplies them in older browsers and in the worker.
+  pdfjsPromise ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib) => {
     // Copied to /vendor by scripts/vendor.mjs so the worker version always matches.
     lib.GlobalWorkerOptions.workerSrc = `${VENDOR}pdf.worker.min.mjs`;
     return lib;

@@ -4,9 +4,10 @@
 // part (or drag its edges, or the part itself), drag the fade handles, see which
 // pauses Remove Silence would cut, and listen before making the file. The settings
 // fields and this stay in step both ways; a drag lands as one undo step.
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Play, Square } from "lucide-react";
 import type { Opt, Vals, WaveSpec } from "@/lib/kit/types";
+import type { processSilence } from "@/lib/kit/lib/silence-cleanup";
 
 const fmt = (t: number) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, "0")}`; };
 const parse = (v: unknown) => { const s = String(v ?? "").trim(); if (!s) return NaN; return s.split(":").reduce((a, x) => a * 60 + parseFloat(x || "0"), 0); };
@@ -47,7 +48,6 @@ export function WaveSelect({ file, spec, o, setO, opts, many }: { file: File; sp
     ro.observe(el);
     return () => ro.disconnect();
   }, [buf]);
-  useEffect(() => () => stopPlay(), []);
 
   const dur = buf?.duration ?? 0;
   const maxOf = (key?: string) => { const x = opts.find((q) => q.key === key) as { max?: number } | undefined; return x?.max ?? Infinity; };
@@ -60,17 +60,25 @@ export function WaveSelect({ file, spec, o, setO, opts, many }: { file: File; sp
     return { a, b, fin: spec.fin ? Math.max(0, +o[spec.fin] || 0) : 0, fout: spec.fout ? Math.max(0, +o[spec.fout] || 0) : 0 };
   }, [o, spec, dur]);
   const cur = { ...set, ...live };
-  const [kept, setKept] = useState<[number, number][] | null>(null);
+  const { th, min, keep, edgesOnly, noise, hum, norm } = o;
+  const cleanupOpts = useMemo(() => ({ th, min, keep, edgesOnly, noise, hum, norm }), [th, min, keep, edgesOnly, noise, hum, norm]);
+  type CleanupResult = Awaited<ReturnType<typeof processSilence>>;
+  const [cleanup, setCleanup] = useState<{ file: File; buf: AudioBuffer; opts: typeof cleanupOpts; result?: CleanupResult; error?: string } | null>(null);
+  const fresh = cleanup && cleanup.file === file && cleanup.buf === buf && cleanup.opts === cleanupOpts ? cleanup : null;
+  const kept = fresh?.result?.kept ?? null;
   useEffect(() => {
     if (!spec.pauses || !buf) return;
-    let off = false;
-    import("@/lib/kit/lib/pauses").then(({ keptParts }) => {
-      if (off) return;
-      const k = keptParts(buf, { th: +o.th, min: +o.min, keep: +o.keep, edgesOnly: !!o.edgesOnly });
-      setKept(k);
-    });
-    return () => { off = true; };
-  }, [spec.pauses, buf, o.th, o.min, o.keep, o.edgesOnly]);
+    const ctl = new AbortController();
+    // Don't stack expensive analysis while the slider is moving.
+    const wait = setTimeout(() => {
+      const key = { file, buf, opts: cleanupOpts };
+      import("@/lib/kit/lib/silence-cleanup")
+        .then(({ processSilence, silenceSettings }) => processSilence(buf, silenceSettings(cleanupOpts), ctl.signal))
+        .then((result) => { if (!ctl.signal.aborted) setCleanup({ ...key, result }); },
+          (e: Error) => { if (!ctl.signal.aborted) setCleanup({ ...key, error: e.message || "Could not prepare the preview." }); });
+    }, 150);
+    return () => { clearTimeout(wait); ctl.abort(); };
+  }, [spec.pauses, file, buf, cleanupOpts]);
 
   // Peaks per pixel column, then drawn: the chosen part in the brand colour, the rest muted.
   useEffect(() => {
@@ -174,7 +182,7 @@ export function WaveSelect({ file, spec, o, setO, opts, many }: { file: File; sp
     commit(v);
   };
 
-  function stopPlay() {
+  const stopPlay = useCallback(() => {
     const p = play.current;
     play.current = null;
     if (!p) return;
@@ -182,16 +190,17 @@ export function WaveSelect({ file, spec, o, setO, opts, many }: { file: File; sp
     try { p.src.stop(); } catch { /* already ended */ }
     void p.ctx.close();
     setPos(null); setPlaying(false);
-  }
+  }, []);
+  useEffect(() => stopPlay, [stopPlay, file, spec.pauses, cleanupOpts]);
   // Listen before making the file: the part with its fades, or the recording without the pauses.
-  async function listen(all: boolean) {
+  function listen(all: boolean) {
     stopPlay();
-    if (!buf) return;
+    if (!buf || (spec.pauses && !all && !fresh?.result?.audio)) return;
     const ctx = new AudioContext(), src = ctx.createBufferSource(), gn = ctx.createGain();
     let from = 0, len = dur, map: ((t: number) => number) | undefined;
-    if (spec.pauses && !all && kept) {
-      const { joinParts } = await import("@/lib/kit/lib/pauses");
-      src.buffer = joinParts(buf, kept);
+    if (spec.pauses && !all && fresh?.result?.audio) {
+      const { kept, audio } = fresh.result;
+      src.buffer = audio;
       len = src.buffer.duration;
       // Where in the original the joined sound is, for the playhead.
       map = (t: number) => { let left = t; for (const [a, z] of kept) { if (left <= z - a) return a + left; left -= z - a; } return dur; };
@@ -229,14 +238,14 @@ export function WaveSelect({ file, spec, o, setO, opts, many }: { file: File; sp
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted tabular">
         {buf && hasPart && <span data-wave-part>{fmt(cur.a)} – {fmt(cur.b)} · {(cur.b - cur.a).toFixed(1)} s of {fmt(dur)}</span>}
-        {buf && spec.pauses && kept && <span data-wave-pauses>{pauseNote(kept, dur)}</span>}
+        {buf && spec.pauses && <span role="status" data-wave-pauses={kept ? "" : undefined}>{fresh?.error ?? (kept ? pauseNote(kept, dur) : "Preparing preview…")}</span>}
         {buf && !hasPart && !spec.pauses && <span>Fade in {cur.fin.toFixed(1)} s · fade out {cur.fout.toFixed(1)} s · drag the lines</span>}
         <span className="ms-auto flex gap-1.5">
           {playing
             ? <button type="button" className="btn btn-sm" onClick={stopPlay} data-wave-stop><Square size={13} /> Stop</button>
             : <>
-                <button type="button" className="btn btn-sm" disabled={!buf} onClick={() => listen(false)} data-wave-play><Play size={13} /> {spec.pauses ? "Play without the pauses" : hasPart ? "Play the part" : "Play with fades"}</button>
-                {(hasPart || spec.pauses) && <button type="button" className="btn btn-sm" disabled={!buf} onClick={() => listen(true)} data-wave-play-all>Play all</button>}
+                <button type="button" className="btn btn-sm" disabled={!buf || (spec.pauses && !fresh?.result?.audio)} onClick={() => listen(false)} data-wave-play><Play size={13} /> {spec.pauses ? "Play cleaned audio" : hasPart ? "Play the part" : "Play with fades"}</button>
+                {(hasPart || spec.pauses) && <button type="button" className="btn btn-sm" disabled={!buf} onClick={() => listen(true)} data-wave-play-all>{spec.pauses ? "Play original" : "Play all"}</button>}
               </>}
         </span>
       </div>

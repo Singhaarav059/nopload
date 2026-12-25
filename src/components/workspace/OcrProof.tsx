@@ -33,8 +33,21 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
   const [pick, setPick] = useState<Pick>(null);
   const [draft, setDraft] = useState("");
   const [zoom, setZoom] = useState(false);
+  const [query, setQuery] = useState("");
+  const [matchPage, setMatchPage] = useState(0);
+  const search = useRef<HTMLDetailsElement>(null);
+  const pickedFromSearch = useRef(false);
+  const matches = useMemo(() => {
+    const q = query.trim().normalize("NFC").toLowerCase();
+    if (!q) return [];
+    return pages.flatMap((pg, p) => pg.words.flatMap((w, i) =>
+      w.text.normalize("NFC").toLowerCase().includes(q) ? [{ p, w: i }] : []));
+  }, [query, pages]);
+  const lastMatchPage = Math.max(0, Math.ceil(matches.length / 30) - 1);
+  const shownMatchPage = Math.min(matchPage, lastMatchPage);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // Compare edits with the last downloaded reading, not the initial OCR guess.
+  const [committed, setCommitted] = useState<Proof["pages"] | null>(null);
   const [drawn, setDrawn] = useState<{ page: number; w: number; h: number; to: (x: number, y: number) => number[] } | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const bitmap = useRef<HTMLCanvasElement | null>(null);
@@ -46,7 +59,8 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
   const key = (p: number, w: number) => `${p}:${w}`;
   const flagged = useMemo(() => pages.flatMap((pg, p) => pg.words.flatMap((w, i) => (w.conf < PROOF_BELOW ? [{ p, w: i }] : []))), [pages]);
   const left = flagged.filter((f) => !seen.has(key(f.p, f.w))).length;
-  const changed = pages.some((pg, p) => pg.words.some((w, i) => w.text !== proof.pages[p].words[i].text || w.on !== proof.pages[p].words[i].on));
+  const baseline = committed ?? proof.pages;
+  const changed = pages.some((pg, p) => pg.words.some((w, i) => w.text !== baseline[p].words[i].text || w.on !== baseline[p].words[i].on));
 
   // Draw the page being proofread (pdf.js), wide enough that a word can be enlarged from it.
   useEffect(() => {
@@ -77,7 +91,8 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
 
   const word = pick ? pages[pick.p].words[pick.w] : null;
   useEffect(() => {
-    if (word) field.current?.focus({ preventScroll: true });
+    if (word) field.current?.focus({ preventScroll: !pickedFromSearch.current });
+    pickedFromSearch.current = false;
   }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The picked word, enlarged from the page's bitmap, beside the field.
@@ -111,7 +126,6 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
   const mark = (p: number, w: number) => setSeen((s) => new Set(s).add(key(p, w)));
   const edit = (patch: Partial<ProofWord>) => {
     if (!pick) return;
-    setSaved(false);
     setPages((all) => all.map((pg, p) => (p !== pick.p ? pg : { ...pg, words: pg.words.map((w, i) => (i === pick.w ? { ...w, ...patch } : w)) })));
   };
   const resolve = (patch: Partial<ProofWord>) => {
@@ -135,7 +149,7 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
         return;
       }
       onFixed(blob);
-      setSaved(true);
+      setCommitted(pages);
     } catch {fail("Could not rebuild this PDF. Your edits are still open.")} finally {
       setBusy(false);
     }
@@ -158,6 +172,36 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
           <button type="button" className={`icon-btn ${zoom ? "bg-surface-2" : ""}`} aria-pressed={zoom} aria-label={t("ocrp.zoom")} onClick={() => setZoom((z) => !z)}><ZoomIn size={18} /></button>
         </div>
       </div>
+
+      <details ref={search} className="mb-3 rounded-xl border border-line p-2">
+        <summary className="cursor-pointer px-2 py-1 text-[14px] font-medium">{t("ed.find")}</summary>
+        <div className="mt-2 grid gap-2">
+          <input type="search" className="field h-10 w-full min-w-0 text-[16px]" aria-label={t("viewer.searchPlaceholder")}
+            placeholder={t("viewer.searchPlaceholder")} value={query} onChange={(e) => { setQuery(e.target.value); setMatchPage(0); }} />
+          {query.trim() && !matches.length && <p role="status" className="px-2 text-[14px] text-muted">{t("viewer.noMatches")}</p>}
+          {matches.length > 0 && (
+            <ul className="max-h-52 overflow-auto">
+              {matches.slice(shownMatchPage * 30, (shownMatchPage + 1) * 30).map((match) => (
+                <li key={key(match.p, match.w)}>
+                  <button type="button" className="btn btn-quiet w-full min-w-0 justify-between gap-2 text-start" onClick={() => {
+                    pickedFromSearch.current = true;
+                    go({ ...match });
+                    if (search.current) search.current.open = false;
+                  }}>
+                    <span className="min-w-0 truncate">{pages[match.p].words[match.w].text}</span>
+                    <span className="shrink-0 text-muted">{t("ocrp.page", { n: match.p + 1, m: pages.length })}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {lastMatchPage > 0 && <div className="flex items-center justify-end gap-2">
+            <button type="button" className="icon-btn" aria-label={t("gal.prev")} disabled={shownMatchPage === 0} onClick={() => setMatchPage(shownMatchPage - 1)}><ChevronLeft size={18} className="rtl:rotate-180" /></button>
+            <span className="tabular text-[13px] text-muted">{shownMatchPage + 1} / {lastMatchPage + 1}</span>
+            <button type="button" className="icon-btn" aria-label={t("gal.next")} disabled={shownMatchPage === lastMatchPage} onClick={() => setMatchPage(shownMatchPage + 1)}><ChevronRight size={18} className="rtl:rotate-180" /></button>
+          </div>}
+        </div>
+      </details>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_260px]">
         <div className="relative max-h-[38vh] min-h-[160px] overflow-auto rounded-xl border border-line bg-surface-2">
@@ -213,12 +257,12 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={()=>void save()}>
+        <button type="button" className="btn btn-primary" data-proof-save disabled={busy || !changed} onClick={() => void save()}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {t("ocrp.save")}
         </button>
         <button type="button" className="btn btn-sm" disabled={busy||!!(pick&&draft!==pages[pick.p].words[pick.w].text)} onClick={()=>void save(true)}>Continue to redaction</button>
         {error&&<p role="alert">{error}</p>}
-        {saved && <span className="text-[14px] text-ink-2" data-proof-saved>{t("ocrp.saved")}</span>}
+        {committed && !changed && <span className="text-[14px] text-ink-2" data-proof-saved>{t("ocrp.saved")}</span>}
       </div>
     </section>
   );

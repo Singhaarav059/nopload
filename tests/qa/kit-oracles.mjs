@@ -226,6 +226,7 @@ export const ORACLES = {
   "jpg-to-png": [{ spec: { files: ["photo.jpg"] }, expect: img((i) => i.type === "image/png" && i.w === 640 && i.h === 480, "640×480 PNG") }],
   "png-to-jpg": [{ spec: { files: ["photo.png"] }, expect: img((i) => i.type === "image/jpeg" && i.w === 640, "640 JPEG") }],
   "png-to-webp": [{ spec: { files: ["photo.png"] }, expect: img((i) => i.type === "image/webp", "WebP") }],
+  "apply-lut": [{ name: "inverts every channel with a two-point 1D LUT", spec: { files: ["photo.png"], o: { cube: "LUT_1D_SIZE 2\n1 1 1\n0 0 0" } }, expect: img((i) => i.w === 640 && i.h === 480 && i.last === "16,16,16", "640×480 with inverted last pixel") }],
   "square-image": [{ spec: { files: ["photo.jpg"] }, expect: img((i) => i.w === i.h, "square") }],
   "circle-crop": [{ spec: { files: ["photo.jpg"] }, expect: img((i) => i.w === i.h && i.type === "image/png", "square PNG") }],
   "rotate-image": [{ spec: { files: ["photo.jpg"] }, expect: img((i) => (i.w === 480 && i.h === 640) || (i.w === 640 && i.h === 480), "rotated 640×480") }],
@@ -304,6 +305,12 @@ const EXTRA = {
   "json-to-csv": [{ name: "empty {} and [] stay JSON", spec: { text: '[{"a":{},"b":[]}]' }, expect: all(has("{},[]"), lacks("[object Object]")) }],
   "json-to-typescript": [{ name: "same key, different shapes in two branches", spec: { text: '{"user":{"address":{"city":"x"}},"company":{"address":{"zip":1}}}' }, expect: has("city: string", "zip: number") }],
   "html-decode": [{ name: "huge code point and more named entities", spec: { text: "&#99999999; &hearts; &alpha; &Ouml; &frac12;" }, expect: has("\ufffd ♥ α Ö ½") }],
+  "word-to-markdown": [{ name: "preserves a DOCX heading, list and table", spec: { files: ["brief.docx"] }, expect: has("# Project brief", "**Goal: **ship the PDF toolkit by Friday.", "- Merge and split", "| Task | Owner |", "| Build | Lee |") }],
+  "markdown-to-epub": [{ name: "valid ebook with working chapter links", spec: { text: "# Field Notes\n\n## First stop\n\nSix observations." }, expect: (o) => {
+    const book = o?.files?.[0]?.epub;
+    const target = /chapter\.xhtml#([^"]+)">First stop/.exec(book?.nav ?? "")?.[1];
+    return book?.title === "Field Notes" && !!target && book.chapter.includes(`id="${target}"`) && book.chapter.includes("Six observations.") || "EPUB title, chapter text or navigation missing";
+  } }],
   "markdown-to-html": [{ name: "__ inside URLs isn't emphasis", spec: { text: "see [a](https://x.io/a__b__c) and https://x.io/__init__ or snake__case__x" }, expect: all(has('href="https://x.io/a__b__c"', "https://x.io/__init__", "snake__case__x"), lacks("<strong>")) },
     { name: "table right after a paragraph", spec: { text: "Intro line\n| a | b |\n|---|---|\n| 1 | 2 |" }, expect: has("<p>Intro line</p>", "<th>a</th>", "<td>2</td>") },
     { name: "bullets then numbers are two lists", spec: { text: "- a\n- b\n1. one\n2. two" }, expect: has("<ul><li>a</li><li>b</li></ul>", "<ol><li>one</li><li>two</li></ol>") },
@@ -354,6 +361,14 @@ const EXTRA = {
     { name: "WebP: EXIF and XMP chunks dropped, picture bytes kept", spec: { files: ["exif.webp"] }, expect: (o) => { const x = find(o, "files")?.files?.[0]; const want = fileOf("photo.webp").length + 18; return x?.type === "image/webp" && x.size === want ? true : `${x?.type} ${x?.size} bytes (expected ${want})`; } }],
   "image-converter": [{ name: "BMP: transparency becomes white", spec: { files: ["alpha.png"], o: { to: "bmp" } }, expect: img((i) => i.last === "255,255,255", "white last pixel") }],
   "image-info": [{ name: "DPI from EXIF when there's no JFIF (25400/1000 per inch)", spec: { files: ["exif.jpg"] }, expect: has(/\| 25 \|/) }],
+  "exif-editor": [{ name: "writes the selected capture date to a JPEG", spec: { files: ["photo.jpg"], o: { date: "2024-05-06 14:30" } }, expect: (o) => {
+    const file = o?.files?.[0];
+    return file?.w === 640 && file?.h === 480 && /DateTimeOriginal=2024:05:06 14:30:00/.test(file.exif ?? "") || `unexpected JPEG metadata: ${file?.exif}`;
+  } }],
+  "video-splitter": [{ name: "splits a short clip into two exact parts", spec: { files: ["clip.mp4"], o: { how: "parts", parts: 2, vmode: "exact" } }, expect: (o) => {
+    const files = o?.files ?? [];
+    return files.length === 2 && files.every((f) => f.w === 320 && f.h === 240 && Math.abs(f.duration - 1.5) < 0.15) || `unexpected split: ${files.map((f) => `${f.w}×${f.h} / ${f.duration} s`).join(", ")}`;
+  } }],
   "compress-image-to-kb": [{ name: "says when 2 KB can't be reached", spec: { files: ["huge.jpg"], o: { kb: 2 } }, expect: (o) => { const i = find(o, "image"); return !i ? `got ${o.kind}` : i.size <= 2048 || /couldn't get under/.test(i.note ?? "") ? true : `${i.size} bytes, note: ${i.note}`; } }],
   "base64-to-image": [{ name: "charset before ;base64", spec: { text: `data:image/svg+xml;charset=utf-8;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#f00"/></svg>').toString("base64")}` }, expect: img((i) => i.w === 40 && i.h === 20 && i.last === "255,0,0", "40×20 red") },
     { name: "percent-encoded SVG (no ;base64)", spec: { text: `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#00f"/><text>é</text></svg>')}` }, expect: img((i) => i.w === 40 && i.h === 20 && i.last === "0,0,255", "40×20 blue") }],

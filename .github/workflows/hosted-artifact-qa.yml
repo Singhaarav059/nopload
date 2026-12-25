@@ -1,0 +1,140 @@
+name: Focused hosted artifact QA
+on:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      preview_origin:
+        required: true
+        type: string
+      cloudflare_check_id:
+        required: true
+        type: string
+      vendor_revision:
+        required: true
+        type: string
+      suite:
+        required: false
+        type: string
+        default: pdf-heic
+permissions:
+  contents: read
+  checks: read
+env:
+  QA_SUITE: ${{ inputs.suite }}
+  QA_SHA: ${{ inputs.commit }}
+  BASE_URL: ${{ inputs.preview_origin }}
+  CHECK_ID: ${{ inputs.cloudflare_check_id }}
+  VENDOR_REV: ${{ inputs.vendor_revision }}
+jobs:
+  native-artifacts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Verify immutable deployment and vendor revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$QA_SUITE" in pdf-heic|kit-csv-wav) ;; *) exit 2 ;; esac
+          test "$(git rev-parse HEAD)" = "$QA_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const {BASE_URL, QA_SHA, CHECK_ID, VENDOR_REV, GH_TOKEN} = process.env;
+          assert.match(BASE_URL, /^https:\/\/[0-9a-f]{8}\.nopload\.pages\.dev$/);
+          assert.match(QA_SHA, /^[0-9a-f]{40}$/);
+          assert.match(CHECK_ID, /^[1-9][0-9]{0,19}$/);
+          assert.match(VENDOR_REV, /^[0-9a-f]{12}$/);
+          const res = await fetch('https://api.github.com/repos/Singhaarav059/nopload/check-runs/' + CHECK_ID, {
+            redirect: 'error', signal: AbortSignal.timeout(20000),
+            headers: {Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json'}
+          });
+          assert.ok(res.ok, 'Could not verify deployment check');
+          const c = await res.json();
+          assert.equal(c.name, 'Cloudflare Pages');
+          assert.equal(c.app?.slug, 'cloudflare-workers-and-pages');
+          assert.equal(c.head_sha, QA_SHA);
+          assert.equal(c.conclusion, 'success');
+          assert.ok(c.output.summary.includes("href='" + BASE_URL + "'"), 'Immutable preview did not match');
+          const vendor = await fetch(BASE_URL + '/vendor/' + VENDOR_REV + '/heif/worker.js', {
+            redirect: 'error', signal: AbortSignal.timeout(20000)
+          });
+          assert.ok(vendor.ok && /javascript/.test(vendor.headers.get('content-type') ?? ''), 'Pinned vendor worker unavailable');
+          await vendor.body?.cancel();
+          console.log({QA_SHA, BASE_URL, VENDOR_REV});
+          JS
+      - name: Install test dependencies only
+        run: time npm ci --ignore-scripts
+      - name: Install independent media decoders
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install browser and check fixture utilities
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          time npx playwright-core install --with-deps "$BROWSER"
+          command -v ffmpeg
+          command -v ffprobe
+      - name: Run unchanged download assertions
+        if: env.QA_SUITE == 'pdf-heic'
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          result=0
+          for suite in pdf-attachments-mixed pdf-bookmarks-no-headings heic-orientation-native; do
+            echo "::group::$suite"
+            time node "tests/qa/$suite.mjs" "$BROWSER" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
+      - name: Verify receipts from decoded downloads
+        if: env.QA_SUITE == 'kit-csv-wav'
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          node --test tests/qa/lib/native-receipt.test.mjs
+          mkdir -p focused-receipts
+          QA_AUDIO_MONO=1 KIT_NATIVE_RECEIPT=focused-receipts/audio.json node tests/qa/audio-three-native.mjs "$BROWSER"
+          KIT_NATIVE_RECEIPT=focused-receipts/csv.json QA_BROWSERS="$BROWSER" node tests/qa/csv-transform-native.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const suites = {
+            audio: [["reverse-audio","wav:forward-backward"],["audio-fade","wav:linear"],["stereo-to-mono","wav:swap-channels"],
+                    ["stereo-to-mono","wav:mix-to-mono"],["stereo-to-mono","wav:keep-left"],["stereo-to-mono","wav:keep-right"]],
+            csv: [["csv-split-column","split quoted column retaining original"],
+                  ["csv-merge-columns","merge in requested order, drop sources, skip blank"],
+                  ["csv-sort-filter","numeric descending and numeric filter"]]
+          };
+          for (const [suite,cases] of Object.entries(suites)) {
+            const actual = JSON.parse(readFileSync('focused-receipts/' + suite + '.json', 'utf8'));
+            const expected = ["desktop", "phone"].flatMap(viewport =>
+              cases.map(([slug,test]) => ({scope:"browser-ui-decoded-download", browser:process.env.BROWSER, viewport, slug, test, ok:true})));
+            assert.deepEqual(actual, expected);
+            console.log('RECEIPT_OK', suite, process.env.BROWSER, actual.length);
+          }
+          writeFileSync('focused-receipts/provenance.json', JSON.stringify({
+            testCommit:process.env.QA_SHA, productCommit:process.env.QA_SHA, productOrigin:process.env.BASE_URL,
+            runId: process.env.GITHUB_RUN_ID, browser: process.env.BROWSER, cloudflareCheckId: process.env.CHECK_ID,
+            note:"Focused same-commit hosted receipts; not a complete Kit or release ledger."
+          }, null, 2));
+          JS
+      - if: env.QA_SUITE == 'kit-csv-wav'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: focused-native-receipts-${{ matrix.browser }}
+          path: focused-receipts/
+          if-no-files-found: error

@@ -1,7 +1,8 @@
-import { diffChars, diffLines, diffWordsWithSpace } from "diff";
+import { diffChars, diffLines, diffWords, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
-import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
+import { markdownToHtml, markdownToc, markdownWithToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
+import { smsResult } from "./sms-result";
 import { PDF_DOCUMENT_PAIRS as docOwn } from "./pdf";
 import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
@@ -46,7 +47,8 @@ const styleParts = (text: string, o: Vals): Out[] => {
   ];
 };
 
-const words = (s: string) => s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
+// Combining marks and join controls belong to the written word, not a new word.
+const words = (s: string) => s.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}\u200c\u200d'’-]*/gu) ?? [];
 const sentences = (s: string) => s.split(/(?<=[.!?…])\s+(?=\S)/u).filter((x) => /[\p{L}\p{N}]/u.test(x));
 const paragraphs = (s: string) => s.split(/\n\s*\n/).filter((p) => p.trim());
 const tokens = (s: string) => s
@@ -200,6 +202,7 @@ const t = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
   ({ family: "text", input: "text", live: true, sample: SAMPLE, ...x });
 
 const CODE_CASES = new Set(["camel", "pascal", "snake", "kebab", "constant", "dot", "path", "train"]);
+const CONVERTER_ACRONYM_CASES = ["title", "camel", "pascal", "train"];
 const caseOpts = (kind: string): KitTool["opts"] => [
   ...(kind === "title" ? [sel("title", "Style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]])] : []),
   ...(["camel", "pascal", "train", "title"].includes(kind) ? [tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true)] : []),
@@ -288,10 +291,12 @@ export const TEXT_TOOLS: KitTool[] = [
       return parts.length === 1 ? base : { parts };
     } }),
   t({ slug: "character-counter", name: "Character Counter", desc: "Characters with and without spaces, letters, digits and bytes, checked against the limits of posts, SMS and search results", featured: true,
-    opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS · 160"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
+    opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS segments"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
     run: ({ text, o }) => {
       const all = [...text].length, noSp = [...text.replace(/\s/g, "")].length;
       const stats: [string, string | number][] = [[km("Characters"), fmt(all)], [km("Without spaces"), fmt(noSp)], [km("Letters"), fmt((text.match(/\p{L}/gu) ?? []).length)], [km("Digits"), fmt((text.match(/\p{N}/gu) ?? []).length)], [km("Spaces"), fmt((text.match(/ /g) ?? []).length)], [km("Punctuation"), fmt((text.match(/\p{P}/gu) ?? []).length)], [km("Emoji"), fmt((text.match(/\p{Extended_Pictographic}/gu) ?? []).length)], [km("UTF-8 bytes"), fmt(new TextEncoder().encode(text).length)]];
+      // Keep the original preset key so existing saved settings still select SMS.
+      if (o.limit === "160") return { parts: [smsResult(text), { stats }] };
       const lim = parseInt(String(o.limit));
       if (!lim) return { stats };
       const used = o.spaces ? all : noSp;
@@ -497,9 +502,16 @@ export const TEXT_TOOLS: KitTool[] = [
   t({ slug: "case-converter", name: "Case Converter", desc: "UPPER, lower, Title, Sentence, camelCase, snake_case and more, line by line", featured: true, sample: "the quick brown fox\nuser account id from the NASA API",
     opts: [sel("kind", "Case", [["upper", "UPPER CASE"], ["lower", "lower case"], ["title", "Title Case"], ["sentence", "Sentence case"], ["camel", "camelCase"], ["pascal", "PascalCase"], ["snake", "snake_case"], ["kebab", "kebab-case"], ["constant", "CONSTANT_CASE"], ["dot", "dot.case"], ["path", "path/case"], ["train", "Train-Case"], ["alternating", "aLtErNaTiNg"], ["inverse", "iNVERSE"]], "title"),
       { ...sel("title", "Title style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]]), when: { key: "kind", is: ["title"] } },
-      { ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true), when: { key: "kind", is: ["title", "camel", "pascal", "train"] } },
+      { ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true), when: { key: "kind", is: CONVERTER_ACRONYM_CASES } },
       { ...tog("ascii", "Remove accents (café → cafe)", true), when: { key: "kind", is: [...CODE_CASES] } }],
-    run: ({ text, o }) => caseOf(text, String(o.kind), { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart" }) }),
+    run: ({ text, o }) => {
+      const kind = String(o.kind);
+      return caseOf(text, kind, {
+        acronyms: CONVERTER_ACRONYM_CASES.includes(kind) && !!o.acronyms,
+        ascii: CODE_CASES.has(kind) && !!o.ascii,
+        title: (o.title as CaseOpts["title"]) ?? "smart",
+      });
+    } }),
   caseTool("camel-case", "camelCase Converter", "camel", "camelCase"),
   caseTool("pascal-case", "PascalCase Converter", "pascal", "PascalCase"),
   caseTool("snake-case", "snake_case Converter", "snake", "snake_case"),
@@ -539,8 +551,8 @@ export const TEXT_TOOLS: KitTool[] = [
       return o.unit === "li" || o.unit === "h" ? items.join("\n") : items.join("\n\n");
     } }),
   t({ slug: "text-diff", name: "Text Diff", desc: "Compare two texts and highlight what changed, by character, word or line, inline or side by side", featured: true, input: "two", inputLabel: "Original", input2Label: "Changed", sample: "The cat sat on the mat.\nIt was happy.", sample2: "The cat sat on the red mat.\nIt was very happy.\nThe end.",
-    opts: [sel("by", "Compare by", [["words", "Words"], ["chars", "Characters"], ["lines", "Lines"]]), sel("view", "Show", [["inline", "Inline"], ["side", "Side by side"]]), tog("ci", "Ignore upper and lower case"), tog("ws", "Ignore differences in spaces")],
-    run: ({ text, text2, o }) => diffHtml(text, text2, String(o.by), { ci: !!o.ci, ws: !!o.ws, side: o.view === "side" }) }),
+    opts: [sel("by", "Compare by", [["words", "Words"], ["chars", "Characters"], ["lines", "Lines"]]), sel("view", "Show", [["inline", "Inline"], ["side", "Side by side"]]), tog("ci", "Ignore upper and lower case"), tog("ws", "Ignore differences in spaces"), { ...sel("context", "Unchanged lines", [["all", "Show all"], ["0", "Fold all unchanged lines"], ["3", "Keep 3 context lines"], ["6", "Keep 6 context lines"], ["12", "Keep 12 context lines"]]), when: { key: "by", is: ["lines"] } }],
+    run: ({ text, text2, o }) => diffHtml(text, text2, String(o.by), { ci: !!o.ci, ws: !!o.ws, side: o.view === "side", context: o.context === "all" || o.context == null ? undefined : Number(o.context) }) }),
   t({ slug: "markdown-diff", name: "Markdown Diff", desc: "Compare two Markdown documents line by line or word by word", input: "two", inputLabel: "Original", input2Label: "Changed", sample: "# Notes\n- one\n- two", sample2: "# Notes\n- one\n- two and a half\n- three",
     opts: [sel("by", "Compare by", [["lines", "Lines"], ["words", "Words"]]), sel("view", "Show", [["inline", "Inline"], ["side", "Side by side"]]), tog("ws", "Ignore differences in spaces")],
     run: ({ text, text2, o }) => diffHtml(text, text2, String(o.by), { ws: !!o.ws, side: o.view === "side" }) }),
@@ -561,13 +573,25 @@ export const TEXT_TOOLS: KitTool[] = [
           if (o.whole) src = `(?<![\\p{L}\\p{N}_])(?:${src})(?![\\p{L}\\p{N}_])`;
           const re = new RegExp(src, (o.which === "first" ? "" : "g") + (o.ci ? "i" : "") + "u");
           const rep = r.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
-          s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });
+          if (o.regex) {
+            // Let JavaScript expand replacement tokens in one pass: $,           s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });,
+            // $1 through $99, and named groups, without re-expanding captured text.
+            const exec = re.exec.bind(re);
+            re.exec = (value) => {
+              const match = exec(value);
+              if (match) total++;
+              return match;
+            };
+            s = s.replace(re, rep);
+          } else {
+            s = s.replace(re, (m) => { total++; return shape(m, rep); });
+          }
         }
       } catch (e) { return { error: km("That pattern isn't valid: {why}", { why: (e as Error).message }) }; }
       return { parts: [{ stats: [[km("Replaced"), fmt(total)]] }, { text: s, name: "replaced.txt" }] };
     } }),
   t({ slug: "markdown-preview", name: "Markdown Preview", desc: "Render Markdown full-width, as it will look, and save it as HTML", sample: MD_SAMPLE, opts: [sel("theme", "Look", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"]]), tog("toc", "Add a table of contents at the top")],
-    run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownToHtml(markdownToc(text, 3)) + "<hr>" : ""}${markdownToHtml(text)}`, name: "preview.html" }) }),
+    run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownWithToc(text, "<hr>") : markdownToHtml(text)}`, name: "preview.html" }) }),
   t({ slug: "document-editor", name: "Document Editor", desc: "Write and format documents like Word: styles, fonts, tables, pictures, lists, find and replace; open and save Word files, or save as PDF", featured: true, keywords: "word processor docx word online office write letter resume edit word document", input: "none", live: false, custom: "docs" }),
   t({ slug: "slides-editor", name: "Slides Editor", desc: "Make presentations like PowerPoint: themes, layouts, text, shapes, pictures and tables; present full screen; open and save PowerPoint files, or save as PDF", featured: true, keywords: "powerpoint pptx presentation slides slideshow deck keynote google slides online make presentation", input: "none", live: false, custom: "slideseditor" }),
   t({ slug: "markdown-editor", name: "Markdown Editor", desc: "Write Markdown with a live, safe preview; save it as Markdown or HTML", featured: true, sample: MD_SAMPLE, inputLabel: "Markdown",
@@ -579,12 +603,12 @@ export const TEXT_TOOLS: KitTool[] = [
       return view;
     } }),
   t({ slug: "markdown-to-html", name: "Markdown to HTML", desc: "Convert Markdown into clean HTML code, a fragment or a full styled page", sample: MD_SAMPLE, opts: [tog("full", "Full HTML page"), { ...tx("title", "Page title", "Document"), when: { key: "full", is: [true] } }, { ...sel("theme", "Page style", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"], ["none", "No styles"]]), when: { key: "full", is: [true] } }, tog("toc", "Add a table of contents")],
-    run: ({ text, o }) => { const body = (o.toc ? markdownToHtml(markdownToc(text, 3)) + "\n" : "") + markdownToHtml(text); return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${String(o.title).replace(/</g, "&lt;")}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" }; } }),
+    run: ({ text, o }) => { const body = o.toc ? markdownWithToc(text, "\n") : markdownToHtml(text); return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${String(o.title).replace(/</g, "&lt;")}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" }; } }),
   t({ slug: "html-to-markdown", name: "HTML to Markdown", desc: "Turn HTML into readable Markdown", sample: "<h1>Hello</h1><p>Some <strong>bold</strong> and <a href=\"https://example.com\">a link</a>.</p><ul><li>One</li><li>Two</li></ul>", opts: [tog("strip", "Drop scripts, styles and comments first", true), tog("tidy", "Tidy the result (blank lines, bullets)", true)],
     run: ({ text, o }) => { let h = text; if (o.strip) h = h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ""); const md = htmlToMarkdown(h); return { text: o.tidy ? formatMarkdown(md) : md, lang: "markdown", name: "document.md" }; } }),
   t({ slug: "markdown-toc", name: "Markdown Table of Contents", desc: "A linked contents list from your headings, at the depth and style you choose", sample: MD_SAMPLE, opts: [nm("min", "Highest heading level", 1, 1, 6), nm("depth", "Deepest heading level", 3, 1, 6), sel("style", "List", [["-", "Bullets (-)"], ["*", "Bullets (*)"], ["1.", "Numbered"]]), tog("links", "Link each entry to its heading", true)],
     run: ({ text, o }) => {
-      const toc = markdownToc(text, +o.depth).split("\n").filter((l) => { const lvl = (l.match(/^ */)?.[0].length ?? 0) / 2 + 1; return lvl >= +o.min; });
+      const toc = markdownToc(text, +o.depth, +o.min).split("\n");
       const shift = (+o.min - 1) * 2;
       return toc.map((l) => { let x = l.slice(Math.min(shift, l.match(/^ */)?.[0].length ?? 0)); if (!o.links) x = x.replace(/\[([^\]]*)\]\([^)]*\)/, "$1"); if (o.style !== "-") x = x.replace(/^(\s*)- /, o.style === "1." ? "$11. " : "$1* "); return x; }).join("\n");
     } }),
@@ -628,7 +652,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const sep = String(o.sep).replace(/\\t/g, "\t").replace(/\\n/g, "\n");
       if (o.mode === "split") return text.split(sep || ",").map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).join("\n");
       const q = String(o.quote);
-      const items = lines(text).map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).map((x) => q + (q ? x.replaceAll(q, `\\${q}`) : x) + q);
+      const items = lines(text).map((x) => (o.trim ? x.trim() : x)).filter((x) => !o.empty || x.trim()).map((x) => q + (q ? x.replaceAll("\\", "\\\\").replaceAll(q, `\\${q}`) : x) + q);
       const w = String(o.wrap).trim().split(/\s+/);
       const joined = items.join(sep);
       return w.length === 2 ? `${w[0]}${joined}${w[1]}` : w[0] ? `${w[0]}${joined}${w[0]}` : joined;
@@ -680,7 +704,21 @@ export const TEXT_TOOLS: KitTool[] = [
       const D = "Zero One Two Three Four Five Six Seven Eight Niner".split(" ");
       if (o.dir === "from") {
         const back = new Map<string, string>([...N.map((w, i) => [w.toLowerCase(), String.fromCharCode(65 + i)] as [string, string]), ["alpha", "A"], ["juliet", "J"], ["xray", "X"], ...D.map((w, i) => [w.toLowerCase(), String(i)] as [string, string]), ["nine", "9"]]);
-        return text.split(/\s*\/\s*|\n/).map((word) => word.split(/[\s,-]+/).map((w) => back.get(w.toLowerCase().replace(/[^a-z]/g, "")) ?? "").join("")).join(" ");
+        // A single line break can separate letters; "/" (or a blank line)
+        // separates words. Match X-ray before treating dashes as separators.
+        const decode = (w: string) => back.get(w.toLowerCase().replace(/[‐‑]/g, "-"));
+        return text.split(/\s*\/\s*|\r?\n[ \t]*\r?\n/).map((word) => {
+          const tokens = [...word.matchAll(/\bx[-‐‑]ray\b|[\p{L}\p{M}\p{N}]+|[^\s,-]/giu)];
+          if (!tokens.some(([value]) => decode(value) !== undefined)) return word.trim();
+          const literalWord = (value: string) => /^\p{L}[\p{L}\p{M}]+$/u.test(value) && decode(value) === undefined;
+          return tokens.map(([value], i) => {
+            const prev = tokens[i - 1];
+            // Keep unfamiliar words visibly distinct instead of silently
+            // swallowing them. Preserve other literal characters as written.
+            const gap = prev ? word.slice(prev.index + prev[0].length, tokens[i].index) : "";
+            return (gap && prev && (literalWord(value) || literalWord(prev[0])) ? gap : "") + (decode(value) ?? value);
+          }).join("");
+        }).join(" ");
       }
       const cs = (w: string) => (o.case === "upper" ? w.toUpperCase() : o.case === "lower" ? w.toLowerCase() : w);
       return [...text.toUpperCase()].map((c) => (/[A-Z]/.test(c) ? cs(N[c.charCodeAt(0) - 65]) : /\d/.test(c) ? cs(D[+c]) : c === " " ? "/" : c)).join(String(o.sep));
@@ -697,54 +735,97 @@ export const TEXT_TOOLS: KitTool[] = [
     } }),
   t({ slug: "wrap-text", name: "Wrap Text", desc: "Hard-wrap lines at a set width, for emails, commit messages and code comments", opts: [nm("w", "Width", 72, 10, 400, 1, "chars"), tog("long", "Break words longer than the width"), tx("indent", "Start each line with (e.g. > or // )", ""), tog("keepPara", "Keep paragraph breaks", true)],
     run: ({ text, o }) => {
-      const pre = String(o.indent), width = Math.max(1, +o.w - [...pre].length);
-      const wrap = (p: string) => { const out: string[] = []; let line = ""; for (let w of p.split(/\s+/).filter(Boolean)) { while (o.long && [...w].length > width) { if (line) { out.push(line); line = ""; } out.push([...w].slice(0, width).join("")); w = [...w].slice(width).join(""); } if ([...(line + " " + w).trim()].length > width && line) { out.push(line); line = w; } else line = (line + " " + w).trim(); } if (line) out.push(line); return out.map((l) => pre + l).join("\n"); };
+      const pre = String(o.indent), width = Math.max(1, +o.w - graphemes(pre).length);
+      const wrap = (p: string) => {
+        const out: string[] = [];
+        let line = "";
+        for (let w of p.split(/\s+/).filter(Boolean)) {
+          const chars = graphemes(w);
+          if (o.long && chars.length > width) {
+            if (line) { out.push(line); line = ""; }
+            let at = 0;
+            while (chars.length - at > width) {
+              out.push(chars.slice(at, at + width).join(""));
+              at += width;
+            }
+            w = chars.slice(at).join("");
+          }
+          if (graphemes((line + " " + w).trim()).length > width && line) {
+            out.push(line); line = w;
+          } else line = (line + " " + w).trim();
+        }
+        if (line) out.push(line);
+        return out.map((l) => pre + l).join("\n");
+      };
       return o.keepPara ? paragraphs(text).map(wrap).join(`\n${pre.trimEnd()}\n`) : wrap(text);
     } }),
 ];
 
-export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean } = {}): Out {
-  const budget = { timeout: 350, maxEditLength: 2000, ignoreCase: !!o.ci };
-  const opts = { ...budget, ignoreWhitespace: !!o.ws };
-  // Word and character diffs grow with the square of the text: big texts are compared by line.
+export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean; context?: number } = {}): Out {
+  const originalMode = by;
+  const changes = (mode: string) => {
+    const budget = { timeout: 200, maxEditLength: 1_000, ignoreCase: !!o.ci };
+    return mode === "lines" ? diffLines(a, b, { ...budget, ignoreWhitespace: !!o.ws })
+      : mode === "chars" ? diffChars(a, b, budget)
+      : o.ws ? diffWords(a, b, budget) : diffWordsWithSpace(a, b, budget);
+  };
   if (by !== "lines" && a.length + b.length > 200_000) by = "lines";
-  let parts = by === "lines" ? diffLines(a, b, opts) : by === "chars" ? diffChars(a, b, budget) : diffWordsWithSpace(a, b, budget);
-  if (!parts && by !== "lines") {
-    by = "lines";
-    parts = diffLines(a, b, opts);
-  }
-  // Bound worst-case edit distance even when both inputs contain thousands
-  // of unrelated lines. Preserve the exact common ends and both full inputs.
-  const coarse = !parts;
+  let parts = changes(by);
+  if (!parts && by !== "lines") { by = "lines"; parts = changes(by); }
+  const blocks = !parts;
   if (!parts) {
-    const split = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-    const left = split(a), right = split(b);
-    const key = (line: string) => {
-      const s = o.ws ? line.trim() : line;
-      return o.ci ? s.toLowerCase() : s;
-    };
-    let start = 0, end = 0;
-    const length = Math.min(left.length, right.length);
-    while (start < length && key(left[start]) === key(right[start])) start++;
-    while (start + end < length && key(left[left.length - 1 - end]) === key(right[right.length - 1 - end])) end++;
-    const block = (lines: string[], added = false, removed = false) => ({ value: lines.join(""), count: lines.length, added, removed });
-    parts = [block(left.slice(0, start)), block(left.slice(start, left.length - end), false, true),
-      block(right.slice(start, right.length - end), true), block(left.slice(left.length - end))].filter((p) => p.count);
+    // Keep common start and end lines visible. Changes inside the remaining block
+    // are not aligned; a timeout must not look like an exact edit count.
+    const lines = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const left = lines(a), right = lines(b);
+    const comparable = (s: string) => { const t = o.ws ? s.trim() : s; return o.ci ? t.toLowerCase() : t; };
+    const eq = (a: string, b: string) => comparable(a) === comparable(b);
+    let from = 0, end = 0;
+    const shortest = Math.min(left.length, right.length);
+    while (from < shortest && eq(left[from], right[from])) from++;
+    while (from + end < shortest && eq(left[left.length - 1 - end], right[right.length - 1 - end])) end++;
+    const part = (list: string[], added = false, removed = false) => ({ value: list.join(""), count: list.length, added, removed });
+    parts = [part(right.slice(0, from)), part(left.slice(from, left.length - end), false, true), part(right.slice(from, right.length - end), true), part(right.slice(right.length - end))].filter((item) => item.count > 0);
   }
+  const notice = blocks ? km("This comparison is too large to align precisely. Unchanged lines at the start and end are shown normally; the middle is one changed block. Compare smaller sections for exact counts.")
+    : by !== originalMode ? km("Used a line comparison because the selected comparison was too large.") : "";
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let add = 0, del = 0;
   // Words are counted as words: the diff's own count includes the spaces between them.
   const n = (p: { value: string; count?: number }) => by === "lines" ? p.count ?? 1 : by === "chars" ? [...p.value].length : p.value.split(/\s+/).filter(Boolean).length;
   for (const p of parts) { if (p.added) add += n(p); if (p.removed) del += n(p); }
-  const body = o.side
-    ? `<div class="side"><div>${parts.map((p) => (p.added ? "" : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("")}</div><div>${parts.map((p) => (p.removed ? "" : p.added ? `<ins>${esc(p.value)}</ins>` : esc(p.value))).join("")}</div></div>`
-    : parts.map((p) => (p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("");
-  const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
+  type DiffPart = { value: string; added?: boolean; removed?: boolean };
+  const mark = (p: DiffPart) => p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value);
+  const render = (group: DiffPart[]) => o.side
+    ? `<div class="side"><div>${group.filter((p) => !p.added).map(mark).join("")}</div><div>${group.filter((p) => !p.removed).map(mark).join("")}</div></div>`
+    : group.map(mark).join("");
   const same = parts.every((p) => !p.added && !p.removed);
-  return { parts: [
-    ...(coarse ? [{ text: km("Many lines changed. The changed section is shown as one block.") }] : []),
-    { stats: [[added, add], [removed, del], [km("Identical"), same ? km("Yes") : km("No")]] },
-    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;padding:12px;margin:0;color:#1d1d1b}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${body}`, name: "diff.html" },
+  let body = render(parts);
+  const context = o.context;
+  // Do not fold unchanged text if the algorithm fell back or found no edits.
+  if (!blocks && !same && by === "lines" && originalMode === "lines" && context != null && Number.isInteger(context) && context >= 0 && context <= 12) {
+    const chunks: string[] = [];
+    let pending: DiffPart[] = [];
+    const flush = () => { if (pending.length) chunks.push(render(pending)); pending = []; };
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.added || p.removed) { pending.push(p); continue; }
+      const lines = p.value.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+      const from = i > 0 ? context : 0, to = lines.length - (i + 1 < parts.length ? context : 0);
+      if (to <= from) { pending.push(p); continue; }
+      if (from) pending.push({ value: lines.slice(0, from).join("") });
+      flush();
+      const label = km("{n|one:# unchanged line|other:# unchanged lines}", { n: to - from });
+      chunks.push(`<details class="diff-fold"><summary>${esc(label)}</summary>${render([{ value: lines.slice(from, to).join("") }])}</details>`);
+      if (to < lines.length) pending.push({ value: lines.slice(to).join("") });
+    }
+    flush();
+    body = chunks.join("");
+  }
+  const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
+  return { ...(notice ? { note: notice } : {}), parts: [
+    { stats: [...(blocks ? [[km("Compared as"), km("Changed block")]] as [string, string][] : [[added, add], [removed, del]] as [string, number][]), [km("Identical"), same ? km("Yes") : km("No")]] },
+    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;color:#1d1d1b}.diff-notice{font-family:system-ui;margin:0 0 .75rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.35rem}.diff-fold{margin:.3rem 0}.diff-fold summary{cursor:pointer;padding:.35rem .5rem;border:1px solid currentColor;border-radius:.35rem;white-space:normal}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${notice ? `<p class="diff-notice">${esc(notice)}</p>` : ""}${body}`, name: "diff.html" },
   ] };
 }
 
@@ -853,9 +934,9 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         text = typeof r === "object" && "parts" in r ? r.parts.map((p) => (typeof p === "object" && "text" in p ? p.text : "")).join("") : typeof r === "string" ? r : "";
         from = "text";
       } else {
-        // The browser distribution avoids Node assert/util polyfills that
-        // probe generator support via Function(), blocked by our CSP.
-        const mammoth = (await import("mammoth/mammoth.browser.min.js")).default;
+        // The packaged browser bundle avoids Next’s Node util/assert shims.
+        // Their generator feature probe attempts string evaluation in WebKit.
+        const { default: mammoth } = await import("mammoth/mammoth.browser.min.js");
         text = (await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() })).value;
         from = "html";
       }
@@ -878,7 +959,7 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
   // A batch of PDFs or Word files: each through the converter alone, saved as a file named after it.
   const EXT: Record<string, string> = { text: "txt", md: "md", html: "html" };
   const each = async (c: Parameters<NonNullable<KitTool["run"]>>[0]): Promise<Out> => {
-    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; error: string }[] = [], to = String(c.o.to);
+    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; original: File; error: string }[] = [], to = String(c.o.to);
     for (const [i, f] of c.files.entries()) {
       if (c.signal?.aborted) break;
       c.onFile?.(f, { state: "working" });
@@ -897,7 +978,7 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         files.push({ name, blob, original: f });
         c.onFile?.(f, { state: "done", outputs: 1 });
       } catch (e) {
-        failed.push({ name: f.name, error: (e as Error).message || String(e) });
+        failed.push({ name: f.name, original: f, error: (e as Error).message || String(e) });
         c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
       }
       c.progress((i + 1) / c.files.length);

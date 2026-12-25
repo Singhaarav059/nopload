@@ -32,6 +32,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_FILES } from "./static-budget.mjs";
 
 const out = resolve(process.argv[2] ?? "out");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -238,7 +239,7 @@ console.log(`static: ${moved.length} old addresses redirect to localized ones`);
 console.log(`static: ${deduped} duplicate ${FULL} files now rewrite to their page's .txt`);
 console.log(`static: wrote out/_headers, out/.nojekyll and out/sw-manifest.json (shell: ${shell.size} files, ${kb(shell)} KB; ${Object.keys(siblings).length} chunks with siblings; build ${build})`);
 
-const MAX_FILES = 18600;
+
 const MAX_FILE_BYTES = 24 * 1024 * 1024;
 const all = readdirSync(out, { recursive: true }).map((f) => join(out, f)).filter((f) => statSync(f).isFile());
 const sizes = all.map((f) => statSync(f).size);

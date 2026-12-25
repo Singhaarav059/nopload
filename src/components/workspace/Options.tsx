@@ -27,6 +27,7 @@ export function Options({
       {visible.map((d) => {
         const id = `${uid}-${d.key}`;
         const label = t(`opt.${d.key}`);
+        const note = notes?.[d.key] ?? (d.type === "number" && d.noteKey ? t(d.noteKey) : undefined);
         // A short choice list shows as radio buttons, named by the label above them.
         // Compress's levels and the blank-page levels keep their descriptions with a fourth (custom) choice.
         const asGroup = d.type === "select" && !d.custom && (d.choices.length <= 3 || (d.choices.length === 4 && ["level", "blankLevel"].includes(d.key))) &&
@@ -136,7 +137,7 @@ export function Options({
                 rows={d.lines}
                 value={String(value ?? "")}
                 placeholder={d.placeholder}
-                aria-describedby={notes?.[d.key] ? `${id}-note` : undefined}
+                aria-describedby={note ? `${id}-note` : undefined}
                 spellCheck={false}
                 onChange={(e) => onChange(d.key, e.target.value)}
               />
@@ -148,18 +149,18 @@ export function Options({
                 className="field"
                 value={String(value ?? "")}
                 placeholder={d.placeholder}
-                aria-describedby={notes?.[d.key] ? `${id}-note` : undefined}
+                aria-describedby={note ? `${id}-note` : undefined}
                 autoComplete="off"
                 onChange={(e) => onChange(d.key, e.target.value)}
               />
             )}
             {d.type === "password" && !d.strength && (
-              <SecretInput id={id} value={String(value ?? "")} describedBy={notes?.[d.key] ? `${id}-note` : undefined}
+              <SecretInput id={id} value={String(value ?? "")} describedBy={note ? `${id}-note` : undefined}
                 onChange={(v) => onChange(d.key, v)} />
             )}
             {d.type === "number" && (
               <NumberField id={id} value={Number(value)} min={d.min} max={d.max} step={d.step ?? 1}
-                describedBy={notes?.[d.key] ? `${id}-note` : undefined} onChange={(v) => onChange(d.key, v)} />
+                describedBy={note ? `${id}-note` : undefined} onChange={(v) => onChange(d.key, v)} />
             )}
             {d.type === "range" && (
               <input
@@ -210,7 +211,7 @@ export function Options({
             )}
             {d.type === "image" && <FileOption accept="image/*" label={t("opt.markImage")} icon={<ImagePlus size={16} />} value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
             {d.type === "font" && <FileOption accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" label={t("opt.fontFileChoose")} icon={<FileType size={16} />} value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
-            {notes?.[d.key] && <p id={`${id}-note`} className="mt-1.5 text-[13px] text-muted">{notes[d.key]}</p>}
+            {note && <p id={`${id}-note`} className="mt-1.5 text-[13px] text-muted">{note}</p>}
           </div>
         );
       })}

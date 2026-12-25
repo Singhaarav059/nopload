@@ -150,9 +150,9 @@ await suite(async ({ browser, test }) => {
     const notice = await page.locator("[data-ai-notice='server']").innerText({ timeout: 15000 });
     if (!notice.includes(t["ai.server.sends.summarize"])) throw new Error(notice);
     await page.getByRole("button", { name: t["tool.summarize.action"], exact: true }).click();
-    await page.locator("[data-summary]").waitFor({ timeout: 60000 });
-    const summary = await page.locator("[data-summary]").innerText();
-    if (!summary.includes("Cloud point 5")) throw new Error(summary);
+    const shown = page.locator("[data-summary]").filter({ hasText: "Cloud point 5" });
+    await shown.waitFor({ timeout: 60000 });
+    const summary = await shown.innerText();
     for (const key of ["res.summaryServer", "ws.processedServerAi"]) if (!(await page.getByText(t[key]).count())) throw new Error(`no ${key}`);
     const { body } = posts.at(-1);
     if (body.task !== "summarize" || body.points !== 5 || !body.text.includes("Revenue grew")) throw new Error(JSON.stringify(body).slice(0, 200));
@@ -231,10 +231,10 @@ await suite(async ({ browser, test }) => {
 
   await test("the AI tools' pages say AI on our server, not 'Runs on your device'", async () => {
     await open(page, "/en/chat-with-pdf");
-    // The badge under the tool's name (src/components/tools/ToolPageView.tsx).
-    await page.locator(".tp-badges .tp-badge").first().waitFor({ timeout: 15000 });
-    const pill = await page.locator(".tp-badges .tp-badge").filter({ hasText: t["home.aiBadge"] }).count();
-    const local = await page.locator(".tp-badges .tp-badge").filter({ hasText: t["home.privateBadge"] }).count();
+    // The disclosure under the current ToolFrame's title.
+    await page.locator("[data-egress] summary").filter({ hasText: t["home.aiBadge"] }).waitFor({ timeout: 15000 });
+    const pill = await page.locator("main .tk-badge").filter({ hasText: t["home.aiBadge"] }).count();
+    const local = await page.locator("main .tk-badge").filter({ hasText: t["home.privateBadge"] }).count();
     if (!pill || local) throw new Error(`aiBadge ${pill}, privateBadge ${local}`);
     return t["home.aiBadge"];
   });

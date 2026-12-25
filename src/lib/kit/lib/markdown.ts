@@ -32,29 +32,56 @@ function inline(src: string): string {
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
 }
 
-export function markdownToHtml(md: string): string {
+type Heading = { level: number; label: string; id: string };
+type HeadingState = { headings: Heading[]; used: Set<string>; nextSuffix: Map<string, number> };
+
+function addHeading(state: HeadingState, level: number, source: string): Heading {
+  const label = source.replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[\x60*~]/g, "").replace(/(^|\W)_+(?=\S)|_+(?=\W|$)/g, "$1").trim();
+  const key = slugify(label.normalize("NFKC")) || "section";
+  let id = key;
+  if (state.used.has(id)) {
+    let n = state.nextSuffix.get(key) ?? 1;
+    while (state.used.has(`${key}-${n}`)) n++;
+    id = `${key}-${n}`;
+    state.nextSuffix.set(key, n + 1);
+  }
+  state.used.add(id);
+  const heading = { level, label: label || source, id };
+  state.headings.push(heading);
+  return heading;
+}
+
+const headingState = (): HeadingState => ({ headings: [], used: new Set(), nextSuffix: new Map() });
+function renderMarkdown(md: string, state: HeadingState): string {
   const L = md.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   let i = 0;
   const isBlank = (l: string) => /^\s*$/.test(l);
+  const openingFence = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)/;
   const listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
   const isTable = (j: number) => L[j].includes("|") && j + 1 < L.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(L[j + 1]);
   while (i < L.length) {
     const line = L[i];
     if (isBlank(line)) { i++; continue; }
     let m: RegExpMatchArray | null;
-    if ((m = line.match(/^(```|~~~)\s*([\w+-]*)/))) {
+    if ((m = line.match(openingFence))) {
       const fence = m[1];
       const body: string[] = [];
       i++;
-      while (i < L.length && !L[i].startsWith(fence)) body.push(L[i++]);
+      while (i < L.length) {
+        const closing = L[i].match(/^ {0,3}(`{3,}|~{3,})\s*$/)?.[1];
+        if (closing?.[0] === fence[0] && closing.length >= fence.length) break;
+        body.push(L[i++]);
+      }
       i++;
       out.push(`<pre><code${m[2] ? ` class="language-${esc(m[2])}"` : ""}>${esc(body.join("\n"))}</code></pre>`);
       continue;
     }
     if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
       const h = inline(m[2]);
-      out.push(`<h${m[1].length} id="${slugify(m[2])}">${h}</h${m[1].length}>`);
+      const { level, id } = addHeading(state, m[1].length, m[2]);
+      out.push(`<h${level} id="${id}">${h}</h${level}>`);
       i++;
       continue;
     }
@@ -62,12 +89,31 @@ export function markdownToHtml(md: string): string {
     if (/^\s*>/.test(line)) {
       const body: string[] = [];
       while (i < L.length && /^\s*>/.test(L[i])) body.push(L[i++].replace(/^\s*>\s?/, ""));
-      out.push(`<blockquote>${markdownToHtml(body.join("\n"))}</blockquote>`);
+      out.push(`<blockquote>${renderMarkdown(body.join("\n"), state)}</blockquote>`);
       continue;
     }
     // A table: a header row, then a |---| row.
     if (isTable(i)) {
-      const cells = (r: string) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const cells = (r: string) => {
+        const row = r.trim(), parts: string[] = [];
+        let cell = "", slashes = 0;
+        for (let j = row.startsWith("|") ? 1 : 0; j < row.length; j++) {
+          const c = row[j];
+          if (c === "|" && slashes % 2 === 1) {
+            // GFM table escapes apply even inside inline code.
+            cell = cell.slice(0, -1) + "|";
+          } else if (c === "|") {
+            parts.push(cell.trim());
+            cell = "";
+            if (j === row.length - 1) return parts;
+          } else {
+            cell += c;
+          }
+          slashes = c === "\\" ? slashes + 1 : 0;
+        }
+        parts.push(cell.trim());
+        return parts;
+      };
       const aligns = cells(L[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : ""));
       const al = (j: number) => (aligns[j] ? ` style="text-align:${aligns[j]}"` : "");
       const head = cells(line).map((c, j) => `<th${al(j)}>${inline(c)}</th>`).join("");
@@ -96,7 +142,7 @@ export function markdownToHtml(md: string): string {
           const nested = text.split("\n");
           const first = nested[0];
           const rest = nested.slice(1).join("\n");
-          items.push(`<li>${task}${inline(first)}${rest ? markdownToHtml(rest) : ""}</li>`);
+          items.push(`<li>${task}${inline(first)}${rest ? renderMarkdown(rest, state) : ""}</li>`);
           continue;
         }
         if (i < L.length && isBlank(L[i]) && same(L[i + 1])) { i++; continue; }
@@ -106,24 +152,31 @@ export function markdownToHtml(md: string): string {
       continue;
     }
     const para: string[] = [];
-    while (i < L.length && !isBlank(L[i]) && !/^(#{1,6}\s|```|~~~|\s*>)/.test(L[i]) && !listRe.test(L[i]) && !(para.length && isTable(i))) para.push(L[i++]); // a table may follow a paragraph line directly
+    while (i < L.length && !isBlank(L[i]) && !/^(#{1,6}\s|\s*>)/.test(L[i]) && !openingFence.test(L[i]) && !listRe.test(L[i]) && !(para.length && isTable(i))) para.push(L[i++]); // a table may follow a paragraph line directly
     if (!para.length) para.push(L[i++]);
     out.push(`<p>${inline(para.join("\n"))}</p>`);
   }
   return out.join("\n");
 }
 
-// Headings as a nested list of links.
-export function markdownToc(md: string, maxLevel = 3) {
-  let inFence = false;
-  const out: string[] = [];
-  for (const l of md.split(/\r?\n/)) {
-    if (/^(```|~~~)/.test(l)) inFence = !inFence;
-    if (inFence) continue;
-    const m = l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
-    if (m && m[1].length <= maxLevel) out.push(`${"  ".repeat(m[1].length - 1)}- [${m[2].replace(/[[\]]/g, "")}](#${slugify(m[2])})`);
-  }
-  return out.join("\n");
+export function markdownToHtml(md: string): string {
+  return renderMarkdown(md, headingState());
+}
+
+const headingsToList = (headings: Heading[], min: number, max: number) => headings.filter(({ level }) => level >= min && level <= max)
+  .map(({ level, label, id }) => `${"  ".repeat(level - 1)}- [${label.replace(/[[\]]/g, "")}](#${id})`).join("\n");
+
+// Use the same heading allocator as the exported HTML, including repeated titles.
+export function markdownToc(md: string, maxLevel = 3, minLevel = 1) {
+  const state = headingState();
+  renderMarkdown(md, state);
+  return headingsToList(state.headings, minLevel, maxLevel);
+}
+
+export function markdownWithToc(md: string, separator: string) {
+  const state = headingState(), html = renderMarkdown(md, state);
+  const contents = headingsToList(state.headings, 1, 3);
+  return contents ? markdownToHtml(contents) + separator + html : html;
 }
 
 // HTML to Markdown by walking the parsed document (browser only).

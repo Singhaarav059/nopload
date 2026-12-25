@@ -28,9 +28,14 @@ export type MetaOptions = { mode: string; title: string; author: string; subject
 export function metaDate(v: string): Date | null {
   const m = v.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
   if (!m) return null;
-  const [y, mo, d, h = "0", mi = "0"] = m.slice(1).map((x) => x ?? "0");
-  const date = new Date(+y, +mo - 1, +d, +h, +mi);
-  return date.getMonth() === +mo - 1 && date.getDate() === +d && +h < 24 && +mi < 60 ? date : null;
+  const [y, mo, d, h = "0", mi = "0"] = m.slice(1);
+  const two = (v: string) => v.padStart(2, "0");
+  // The numeric Date constructor remaps years 0–99 into 1900–1999. Parse the
+  // exact local wall time and reject a calendar rollover or skipped DST time.
+  const date = new Date(`${y}-${two(mo)}-${two(d)}T${two(h)}:${two(mi)}:00`);
+  return date.getFullYear() === +y && date.getMonth() === +mo - 1 && date.getDate() === +d
+    && date.getHours() === +h && date.getMinutes() === +mi
+    && date.getUTCFullYear() >= 0 && date.getUTCFullYear() <= 9999 ? date : null;
 }
 const INFO_KEYS = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"];
 
@@ -155,20 +160,16 @@ export function parseOutline(text: string, pages: number): OutlineItem[] | null 
 
 export async function bookmarks(file: File, o: { mode: string; depth: number; list?: string }, progress?: Progress): Promise<Output[]> {
   const { doc, bytes } = await openForEdit(await bytesOf(file), file.name);
-  const typed = o.mode === "list" ? parseOutline(o.list ?? "", doc.getPageCount()) : undefined;
-  if (typed === null) throw new PdfError("bad_outline", file.name);
+  const items = o.mode === "list" ? parseOutline(o.list ?? "", doc.getPageCount())
+    : o.mode === "remove" ? [] : await headingOutline(bytes, Math.max(1, Math.min(6, o.depth || 3)), progress);
+  if (items === null) throw new PdfError("bad_outline", file.name);
+  const name = `${baseName(file.name)}-bookmarks.pdf`;
+  // An empty detection result is not an instruction to erase navigation.
+  if (o.mode !== "remove" && !items.length) return [{ name, blob: file, note: "bookmarks:0" }];
   doc.catalog.delete(N("Outlines"));
   if (doc.catalog.get(N("PageMode")) === N("UseOutlines")) doc.catalog.delete(N("PageMode"));
-  let count = 0;
-  if (typed) {
-    count = countItems(typed);
-    writeOutline(doc, typed);
-  } else if (o.mode !== "remove") {
-    const items = await headingOutline(bytes, Math.max(1, Math.min(6, o.depth || 3)), progress);
-    count = countItems(items);
-    writeOutline(doc, items);
-  }
-  return [{ name: `${baseName(file.name)}-bookmarks.pdf`, blob: pdfBlob(await save(doc)), note: o.mode === "remove" ? undefined : `bookmarks:${count}` }];
+  writeOutline(doc, items);
+  return [{ name, blob: pdfBlob(await save(doc)), note: o.mode === "remove" ? undefined : `bookmarks:${countItems(items)}` }];
 }
 
 const countItems = (items: OutlineItem[]): number => items.reduce((n, i) => n + 1 + countItems(i.children), 0);

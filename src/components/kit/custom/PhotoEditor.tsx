@@ -10,6 +10,8 @@ import { adjust, boxBlur, FILTERS } from "@/lib/kit/images";
 import { dilate, maskWindow, stampBrush } from "@/lib/kit/lib/ai-engine";
 import { inWorker } from "@/lib/kit/lib/fills";
 import { N_, useKitT } from "../words";
+import { PhotoPerspective, rectifyPhoto } from "./PhotoPerspective";
+import type { PerspectivePlan } from "@/lib/kit/lib/photo-perspective";
 
 type Adj = { exp: number; b: number; c: number; s: number; vib: number; temp: number; tint: number; h: number; blur: number; sharp: number; vig: number; filter: string; amt: number };
 const ZERO: Adj = { exp: 0, b: 0, c: 0, s: 0, vib: 0, temp: 0, tint: 0, h: 0, blur: 0, sharp: 0, vig: 0, filter: "none", amt: 100 };
@@ -85,7 +87,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const t = useKitT();
   const [file, setFile] = useState<File | null>(null);
   const [base, setBase] = useState<Cv | null>(null);
-  const [hist, setHist] = useState<{ base: Cv; strokes: Stroke[]; adj: Adj; texts: Txt[] }[]>([]);
+  const [hist, setHist] = useState<{ base: Cv; strokes: Stroke[]; adj: Adj; texts: Txt[]; tilt: number }[]>([]);
   const [adj, setAdj] = useState<Adj>(ZERO);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [mode, setMode] = useState<"adjust" | "crop" | "draw" | "text" | "erase">("adjust");
@@ -95,6 +97,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const [tilt, setTilt] = useState(0);
   const [ratio, setRatio] = useState(0);
   const [ownRatio, setOwnRatio] = useState("");
+  const [perspective, setPerspective] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
   const [pen, setPen] = useState({ color: "#ef4444", size: 12 });
   const [fmt, setFmt] = useState<Fmt>("same"), [q, setQ] = useState(90), [maxSide, setMaxSide] = useState(0);
@@ -110,16 +113,24 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   // A scaled copy for fast previews; adjustments re-run on this, not the full image.
   const small = useMemo(() => (base ? draw(base, Math.round(base.width * scale), Math.round(base.height * scale)) : null), [base, scale]);
 
+  const perspectiveSource = useMemo(() => {
+    if (!perspective || !small) return null;
+    const photo = tilt ? straighten(small, tilt) : small;
+    return strokes.length || texts.length ? render(photo, ZERO, strokes, scale, texts) : photo;
+  }, [perspective, small, tilt, strokes, texts, scale]);
+  const finishPerspectivePreview = useMemo(() => (p: Cv) => render(p, adj, [], 1), [adj]);
+
   async function open(f?: File | null) {
     if (!f) return;
     setErr(""); setOut(null);
-    try { const bmp = await decode(f); setBase(draw(bmp)); bmp.close?.(); setFile(f); setHist([]); setAdj(ZERO); setStrokes([]); setTexts([]); setTilt(0); setBox(null); setMode("adjust"); }
+    try { const bmp = await decode(f); setBase(draw(bmp)); bmp.close?.(); setFile(f); setHist([]); setAdj(ZERO); setStrokes([]); setTexts([]); setTilt(0); setBox(null); setPerspective(false); setMode("adjust"); }
     catch (e) { setErr((e as Error).message || t("Couldn't open that image.")); }
   }
   // A file dropped on "Drop anything" opens straight away.
   useEffect(() => { const f = peekHandoff()?.files.find((x) => /^image\//.test(x.type) || /\.(heic|heif|tiff?|avif)$/i.test(x.name)); clearHandoff(); if (f) decode(f).then((bmp) => { setBase(draw(bmp)); bmp.close?.(); setFile(f); }, () => {}); }, []);
   // Text already on the photo can be picked, moved and changed: a click picks it, a second click types in it.
   const [selT, setSelT] = useState<number | null>(null), [hovT, setHovT] = useState<number | null>(null);
+  const [draggingText, setDraggingText] = useState(false);
   const tdrag = useRef<{ i: number; x: number; y: number; ox: number; oy: number; moved: boolean; again: boolean } | null>(null);
   const snapped = useRef(false), txtRef = useRef<HTMLTextAreaElement>(null), gauge = useRef<CanvasRenderingContext2D | null>(null);
   const sel = selT !== null && texts[selT] ? selT : null;
@@ -144,8 +155,8 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     for (let i = texts.length - 1; i >= 0; i--) { const b = boxOfText(texts[i]); if (px >= b.x - tol && px <= b.x + b.w + tol && py >= b.y - tol && py <= b.y + b.h + tol) return i; }
     return null;
   };
-  const snapshot = () => base && setHist((h) => [...h.slice(-19), { base, strokes, adj, texts }]);
-  const undo = () => { const last = hist[hist.length - 1]; if (!last) return; setBase(last.base); setStrokes(last.strokes); setAdj(last.adj); setTexts(last.texts); setHist(hist.slice(0, -1)); setBox(null); };
+  const snapshot = () => base && setHist((h) => [...h.slice(-19), { base, strokes, adj, texts, tilt }]);
+  const undo = () => { const last = hist[hist.length - 1]; if (!last) return; setBase(last.base); setStrokes(last.strokes); setAdj(last.adj); setTexts(last.texts); setHist(hist.slice(0, -1)); setTilt(last.tilt); setBox(null); setPerspective(false); setOut(null); };
 
   // The red marks over the preview, redrawn whenever the preview is (it resizes the canvas).
   const drawMarks = () => {
@@ -164,9 +175,11 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const clearMarks = () => { marks.current = []; mask.current = null; paint.current = null; setMarkedOn(null); drawMarks(); };
   // Paint the preview.
   useEffect(() => {
-    if (!small || !view.current) return;
+    if (perspective || !small || !view.current) return;
     const h = setTimeout(() => {
-      const c = render(tilt ? straighten(small, tilt) : small, adj, strokes, scale, texts), v = view.current!;
+      const v = view.current;
+      if (!v) return;
+      const c = render(tilt ? straighten(small, tilt) : small, adj, strokes, scale, texts);
       v.width = c.width; v.height = c.height;
       const g = v.getContext("2d")!; g.drawImage(c, 0, 0);
       drawMarks();
@@ -177,7 +190,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     }, 16);
     return () => clearTimeout(h);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [small, adj, strokes, texts, tilt, mode, box, scale]);
+  }, [small, adj, strokes, texts, tilt, mode, box, scale, perspective]);
 
   const at = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * base!.width, ((e.clientY - r.top) / r.height) * base!.height]; };
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -194,7 +207,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     else if (mode === "crop") { drag.current = { x, y }; setBox({ x, y, w: 0, h: 0 }); }
     else if (mode === "text") {
       const rect = e.currentTarget.getBoundingClientRect(), hit = textAt(x, y, 10 * (base.width / rect.width));
-      if (hit !== null) { tdrag.current = { i: hit, x, y, ox: texts[hit].x, oy: texts[hit].y, moved: false, again: sel === hit }; pick(hit); }
+      if (hit !== null) { tdrag.current = { i: hit, x, y, ox: texts[hit].x, oy: texts[hit].y, moved: false, again: sel === hit }; setDraggingText(true); pick(hit); }
       else if (sel !== null) pick(null);
       else if (style.text.trim()) { snapshot(); setTexts((all) => [...all, { ...style, x, y }]); snapped.current = true; setSelT(texts.length); }
     }
@@ -228,6 +241,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const up = () => {
     const td = tdrag.current;
     tdrag.current = null;
+    if (td) setDraggingText(false);
     if (td && !td.moved && td.again) { txtRef.current?.focus(); txtRef.current?.select(); }
     drag.current = null; live.current = null; paint.current = null; };
 
@@ -242,12 +256,22 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     return () => window.removeEventListener("keydown", onKey);
   });
   const marked = markedOn === base;
-  const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(base)); setStrokes([]); setTexts([]); setTilt(0); setBox(null); };
+  const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(base)); setStrokes([]); setTexts([]); setTilt(0); setBox(null); setPerspective(false); };
   // A pending straighten, drawing and text are baked in before geometry changes, as the preview shows them.
   const bake = (s: Cv) => { const u = tilt ? straighten(s, tilt) : s; return strokes.length || texts.length ? render(u, ZERO, strokes, 1, texts) : u; };
   const rot = (deg: 90 | -90) => geo((s0) => { const s = bake(s0), c = canvas(s.height, s.width), g = ctx(c); g.translate(c.width / 2, c.height / 2); g.rotate((deg * Math.PI) / 180); g.drawImage(s, -s.width / 2, -s.height / 2); return c; });
   const flip = (hz: boolean) => geo((s0) => { const s = bake(s0), c = canvas(s.width, s.height), g = ctx(c); g.translate(hz ? c.width : 0, hz ? 0 : c.height); g.scale(hz ? -1 : 1, hz ? 1 : -1); g.drawImage(s, 0, 0); return c; });
   const applyTilt = () => { if (tilt) geo(bake); };
+  async function applyPerspective(plan: PerspectivePlan) {
+    if (!base || busy) return;
+    setBusy(true); setErr("");
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const corrected = rectifyPhoto(bake(base), plan);
+      geo(() => corrected);
+      setOut(null); setMode("adjust");
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
   // A ratio starts the crop box at the largest centred area of that shape.
   const pickRatio = (r: number) => { setRatio(r); if (r && base) { const w = Math.min(base.width, base.height * r), h = w / r; setBox({ x: (base.width - w) / 2, y: (base.height - h) / 2, w, h }); } };
   const applyCrop = () => { if (!box || box.w < 2 || box.h < 2) return; geo((s) => { const b = bake(s), c = canvas(box.w, box.h); ctx(c).drawImage(b, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h); return c; }); setMode("adjust"); };
@@ -289,9 +313,21 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     try {
       await new Promise((r) => setTimeout(r, 20));
       const full = render(tilt ? straighten(base, tilt) : base, adj, strokes, 1, texts), side = Math.max(full.width, full.height);
-      const c = maxSide && side > maxSide ? resample(full, Math.max(1, Math.round((full.width * maxSide) / side)), Math.max(1, Math.round((full.height * maxSide) / side))) : full, f = fmt === "same" ? (/png|gif|svg|bmp/i.test(file.type) ? "png" : /webp/.test(file.type) ? "webp" : "jpeg") : fmt;
-      const blob = await encode(c, f, q / 100);
-      setOut({ image: blob, name: rename(file.name, extOf(f), "-edited"), note: `${c.width} × ${c.height} px` });
+      const c = maxSide && side > maxSide ? resample(full, Math.max(1, Math.round((full.width * maxSide) / side)), Math.max(1, Math.round((full.height * maxSide) / side))) : full;
+      const isAvif = /^image\/avif$/i.test(file.type) || /\.avif$/i.test(file.name);
+      const requested = fmt === "same" ? (isAvif ? "avif" : /png|gif|svg|bmp/i.test(file.type) ? "png" : /webp/.test(file.type) ? "webp" : "jpeg") : fmt;
+      let actual = requested, blob: Blob;
+      try {
+        blob = await encode(c, requested, q / 100);
+      } catch (error) {
+        if (requested !== "avif") throw error;
+        // PNG can preserve the cropped alpha; never silently flatten to JPG.
+        actual = "png";
+        blob = await encode(c, actual);
+      }
+      const size = `${c.width} × ${c.height} px`;
+      const note = actual === requested ? size : `${t("The AVIF encoder failed on this picture.")} ${t("Save as")}: PNG · ${size}`;
+      setOut({ image: blob, name: rename(file.name, extOf(actual), "-edited"), note });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -307,23 +343,24 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     </div>
   );
 
-  const tab = (m: typeof mode, icon: React.ReactNode, label: string) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setBox(null); if (m === "erase" && (tilt || strokes.length || texts.length)) geo(bake); }} className={`pill h-11 gap-2 px-3 sm:h-9 ${mode === m ? "bg-brand text-brand-ink" : ""}`}>{icon}{label}</button>;
+  const tab = (m: typeof mode, icon: React.ReactNode, label: string) => <button key={m} type="button" role="tab" aria-selected={mode === m} disabled={busy} onClick={() => { setMode(m); setBox(null); setPerspective(false); if (m === "erase" && (tilt || strokes.length || texts.length)) geo(bake); }} className={`pill h-11 gap-2 px-3 sm:h-9 ${mode === m ? "bg-brand text-brand-ink" : ""}`}>{icon}{label}</button>;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-2" role="tablist">{tab("adjust", null, t("Adjust"))}{tab("crop", <Crop size={15} />, t("Crop"))}{tab("draw", <Pencil size={15} />, t("Draw"))}{tab("text", <Type size={15} />, t("Text"))}{tab("erase", <Eraser size={15} />, t("Erase"))}</div>
         <span className="mx-1 h-6 w-px bg-line" />
-        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Rotate left")} onClick={() => rot(-90)}><RotateCcw size={16} /></button>
-        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Rotate right")} onClick={() => rot(90)}><RotateCw size={16} /></button>
-        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Flip horizontally")} onClick={() => flip(true)}><FlipHorizontal2 size={16} /></button>
-        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Flip vertically")} onClick={() => flip(false)}><FlipVertical2 size={16} /></button>
-        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Undo")} disabled={!hist.length} onClick={undo}><Undo2 size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Rotate left")} disabled={busy} onClick={() => rot(-90)}><RotateCcw size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Rotate right")} disabled={busy} onClick={() => rot(90)}><RotateCw size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Flip horizontally")} disabled={busy} onClick={() => flip(true)}><FlipHorizontal2 size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Flip vertically")} disabled={busy} onClick={() => flip(false)}><FlipVertical2 size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Undo")} disabled={!hist.length || busy} onClick={undo}><Undo2 size={16} /></button>
         <span className="ms-auto text-[13px] text-muted tabular">{base.width} × {base.height}</span>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      {perspectiveSource ? <PhotoPerspective source={perspectiveSource} width={base.width} height={base.height} busy={busy}
+        finishPreview={finishPerspectivePreview} onApply={(plan) => void applyPerspective(plan)} onCancel={() => setPerspective(false)} /> : <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="card grid place-items-center overflow-hidden bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2">
           <div className="relative grid max-w-full">
-            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} style={mode === "text" && (hovT !== null || tdrag.current) ? { cursor: "pointer" } : undefined} />
+            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} style={mode === "text" && (hovT !== null || draggingText) ? { cursor: "pointer" } : undefined} />
             {mode === "text" && base && [hovT, sel].map((i, k) => (i === null || (k === 0 && i === sel) || !texts[i]) ? null : (() => { const b = boxOfText(texts[i]); return <span key={k} aria-hidden className={`pointer-events-none absolute rounded-sm ${k ? "outline outline-2 outline-[var(--accent)]" : "outline-dashed outline-1 outline-[var(--accent)]"}`} style={{ left: `${(b.x / base.width) * 100}%`, top: `${(b.y / base.height) * 100}%`, width: `${(b.w / base.width) * 100}%`, height: `${(b.h / base.height) * 100}%` }} />; })())}
             <canvas ref={mark} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
           </div>
@@ -350,6 +387,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
               <Slider label={t("Straighten (degrees)")} value={tilt} min={-45} max={45} set={setTilt} />
               <p className="text-[14px] text-muted">{t("Turns the photo and enlarges it just enough that no blank corners show.")}</p>
               <button type="button" className="btn" disabled={!tilt} onClick={applyTilt}>{t("Apply straighten")}</button>
+              <button type="button" className="btn min-h-11" onClick={() => setPerspective(true)}>{t("Perspective correction")}</button>
             </>
           )}
           {mode === "text" && (
@@ -382,14 +420,14 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
             </>
           )}
         </div>
-      </div>
-      <div className="card flex flex-wrap items-end gap-3 p-4">
+      </div>}
+      {!perspectiveSource && <div className="card flex flex-wrap items-end gap-3 p-4">
         <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Save as")}<select className="field w-36" value={fmt} onChange={(e) => setFmt(e.target.value as Fmt)}><option value="same">{t("Same as original")}</option><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF</option></select></label>
         {fmt !== "png" && <div className="w-48"><Slider label={t("Quality")} value={q} min={10} max={100} set={setQ} /></div>}
         <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Size")}<select className="field w-40" value={maxSide} onChange={(e) => setMaxSide(+e.target.value)}><option value={0}>{t("Full size")}</option>{[4096, 2048, 1920, 1280, 1080, 800].map((n) => <option key={n} value={n}>{t("Longest side {n} px", { n })}</option>)}</select></label>
         <button type="button" className="btn btn-primary" onClick={save} disabled={busy}><Download size={16} />{busy ? t("Saving…") : t("Save photo")}</button>
         <label className="btn cursor-pointer">{t("Open another")}<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      </div>
+      </div>}
       <section aria-live="polite" aria-busy={busy} className="min-w-0">
         {err && <Result out={{ error: err }} tool={tool} />}
         {out && <Result out={out} tool={tool} />}

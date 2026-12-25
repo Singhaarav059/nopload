@@ -1,5 +1,5 @@
 import { type KitTool, type Out, type Opt, xmlProblem, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, pic, bytes, lines, own } from "./types";
-import { type RGB, parseColor, formats, hex, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
+import { type RGB, parseColor, formats, hex, flatten, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
 import { km } from "./msg";
 
 const d = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "design", input: "none", ...x });
@@ -20,7 +20,7 @@ const colorOut = (c: RGB): Out => ({ parts: [
   { stats: [[km("On white"), `${fmt(wcag(c, { r: 255, g: 255, b: 255, a: 1 }), 2)}:1`], [km("On black"), `${fmt(wcag(c, { r: 0, g: 0, b: 0, a: 1 }), 2)}:1`], [km("Best text on it"), onColor(c) === "#000000" ? km("Black") : km("White")]] },
 ] });
 
-const harmonies: Record<string, number[]> = { complementary: [0, 180], analogous: [-30, 0, 30], triadic: [0, 120, 240], tetradic: [0, 90, 180, 270], "split-complementary": [0, 150, 210], square: [0, 90, 180, 270] };
+const harmonies: Record<string, number[]> = { complementary: [0, 180], analogous: [-30, 0, 30], triadic: [0, 120, 240], tetradic: [0, 60, 180, 240], "split-complementary": [0, 150, 210], square: [0, 90, 180, 270] };
 
 const cssVars = (name: string, list: string[], keys?: (string | number)[]) => `:root {\n${list.map((c, i) => `  --${name}-${keys?.[i] ?? i + 1}: ${c};`).join("\n")}\n}`;
 
@@ -98,23 +98,69 @@ const LOADERS: Record<string, { css: string; html: string }> = {
 const SVG_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generator: Sketch 99 -->\n<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:sketch="http://www.bohemiancoding.com/sketch/ns">\n  <title>check</title>\n  <desc>Created with Sketch.</desc>\n  <g id="Page-1" stroke="none" fill="none">\n    <g>\n      <path d="M4.000000,12.500000 L9.250000,17.750000 L20.000000,6.000000" stroke="#16A34A" stroke-width="2.500000"/>\n    </g>\n  </g>\n</svg>`;
 type SvgOpts = { keepTitle?: boolean; keepIds?: boolean; noSize?: boolean; shortHex?: boolean; pretty?: boolean };
 function optimizeSvg(src: string, precision: number, op: SvgOpts = {}) {
-  let s = op.keepTitle ? src.replace(/<title>([\s\S]*?)<\/title>/gi, "\u0001$1\u0002") : src;
-  s = s
-    .replace(/<\?xml[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "").replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<metadata[\s\S]*?<\/metadata>/gi, "").replace(/<title>[\s\S]*?<\/title>/gi, "").replace(/<desc>[\s\S]*?<\/desc>/gi, "")
-    .replace(/<(sodipodi|inkscape):[^>]*?\/>/g, "").replace(/<(sodipodi|inkscape):[\s\S]*?<\/\1:[^>]*>/g, "")
-    .replace(/\s(xmlns:(sodipodi|inkscape|sketch|dc|cc|rdf|serif|figma)|(sodipodi|inkscape|sketch|serif|data-name|figma):[\w-]+|data-name)="[^"]*"/g, "")
-    .replace(/\s(version|xml:space|enable-background)="[^"]*"/g, "")
-    .replace(op.keepIds ? /$^/ : /\s(id)="(path|g|rect|layer|svg|circle|Layer)[-_]?\d*"/g, "")
-    .replace(/>\s+</g, "><").replace(/\s{2,}/g, " ").replace(/\s*(\/?>)/g, "$1");
-  if (op.keepTitle) s = s.replace(/\u0001([\s\S]*?)\u0002/g, "<title>$1</title>");
-  // Width and height off (viewBox kept): the picture then fills whatever box CSS gives it.
-  if (op.noSize) s = s.replace(/<svg\b[^>]*>/, (t) => (/viewBox=/.test(t) ? t.replace(/\s(width|height)="[^"]*"/g, "") : t));
-  if (op.shortHex) s = s.replace(/#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3\b/gi, "#$1$2$3").replace(/#[0-9A-F]{3,6}\b/g, (m) => m.toLowerCase());
-  s = s.replace(/-?\d*\.\d+/g, (m) => { const v = +(+m).toFixed(precision); return String(v).replace(/^0\./, ".").replace(/^-0\./, "-."); });
-  s = s.replace(/<g>([\s\S]*?)<\/g>/g, (m, inner) => (/<g[\s>]/.test(inner) ? m : inner));
-  if (op.pretty) { let depth = 0; s = s.replace(/></g, ">\n<").split("\n").map((l) => { if (/^<\//.test(l)) depth = Math.max(0, depth - 1); const out = "  ".repeat(depth) + l; if (/^<[^/!?][^>]*[^/]>$/.test(l) && !/<\/[^>]+>$/.test(l)) depth++; return out; }).join("\n"); }
-  return s.trim();
+  const doc = new DOMParser().parseFromString(src, "image/svg+xml");
+  const bad = xmlProblem(doc, src, "SVG");
+  if (bad) throw new Error(bad);
+  const root = doc.documentElement;
+  // A precision setting refers to drawing coordinates, not words, IDs, URLs,
+  // accessible descriptions, or arbitrary CSS. Work on known attributes only.
+  const geometry = new Set("d points viewBox x y x1 x2 y1 y2 cx cy r rx ry width height dx dy transform gradientTransform patternTransform stroke-width stroke-dasharray stroke-dashoffset textLength startOffset refX refY markerWidth markerHeight".split(" "));
+  const paints = new Set(["fill", "stroke", "color", "stop-color", "flood-color", "lighting-color"]);
+  const editorPrefix = /^(sodipodi|inkscape|sketch|serif|figma)$/;
+  const keepSpace = (el: Element) => {
+    for (let p: Element | null = el; p; p = p.parentElement) {
+      if (p.getAttribute("xml:space") === "preserve" || /^(text|tspan|textPath|style|script|title|desc|foreignObject)$/i.test(p.localName)) return true;
+    }
+    return false;
+  };
+  const all = [root, ...root.querySelectorAll("*")];
+  // Dropping an apparently auto-generated ID must not break references from
+  // href, paint URLs, ARIA, CSS, or other attributes. Be conservative.
+  const mentions = all.flatMap((el) => [...el.attributes].filter((a) => a.name !== "id").map((a) => a.value));
+  mentions.push(root.textContent ?? "");
+  for (const el of all) {
+    // Foreign content may contain independent HTML/XML text, styling, and
+    // metadata. Leave every descendant untouched, even its title or attributes.
+    if (el.parentElement?.closest("foreignObject")) continue;
+    if (el !== root && editorPrefix.test(el.prefix ?? "")) { el.remove(); continue; }
+    if (el.namespaceURI !== root.namespaceURI) continue;
+    if (el !== root && (el.localName === "metadata" ||
+      (!op.keepTitle && (el.localName === "title" || el.localName === "desc")))) { el.remove(); continue; }
+    for (const at of [...el.attributes]) {
+      const name = at.name, value = at.value;
+      if (editorPrefix.test(at.prefix ?? "") || name === "data-name" || name === "version" || name === "enable-background") {
+        el.removeAttributeNode(at); continue;
+      }
+      if (name === "id" && !op.keepIds && /^(path|g|rect|layer|svg|circle|Layer)[-_]?\d*$/.test(value) &&
+        !mentions.some((m) => m.includes(value))) { el.removeAttributeNode(at); continue; }
+      if (paintIsHex(name, value) && op.shortHex) {
+        at.value = value.toLowerCase().replace(/^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$/, "#$1$2$3");
+      } else if (!at.namespaceURI && geometry.has(name) && !/[()]/.test(value.replace(/(?:matrix|translate|scale|rotate|skewX|skewY)\([^)]*\)/g, ""))) {
+        at.value = value.replace(/-?(?:\d+\.\d*|\.\d+)(?:e[+-]?\d+)?/gi, (m) => {
+          const v = +(+m).toFixed(precision);
+          return String(v).replace(/^0\./, ".").replace(/^-0\./, "-.");
+        });
+      }
+    }
+  }
+  function paintIsHex(name: string, value: string) { return paints.has(name) && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value); }
+  if (op.noSize && root.hasAttribute("viewBox")) { root.removeAttribute("width"); root.removeAttribute("height"); }
+  // Preserve mixed text and xml:space. Indent only structural, element-only
+  // groups, otherwise whitespace changes can alter visible glyphs or labels.
+  function tidy(el: Element, depth: number) {
+    const preserve = keepSpace(el);
+    if (!preserve) for (const child of [...el.childNodes]) if (child.nodeType === 8) child.remove();
+    for (const child of [...el.children]) tidy(child, depth + 1);
+    if (preserve || [...el.childNodes].some((n) => n.nodeType === 3 && !!n.textContent?.trim() || n.nodeType === 4)) return;
+    if (!el.children.length) return;
+    for (const child of [...el.childNodes]) if (child.nodeType === 3 && !child.textContent?.trim()) child.remove();
+    if (op.pretty) {
+      for (const child of [...el.children]) el.insertBefore(doc.createTextNode("\n" + "  ".repeat(depth + 1)), child);
+      el.appendChild(doc.createTextNode("\n" + "  ".repeat(depth)));
+    }
+  }
+  tidy(root, 0);
+  return new XMLSerializer().serializeToString(root).trim();
 }
 
 function sfntInfo(buf: ArrayBuffer) {
@@ -235,13 +281,15 @@ export const DESIGN_TOOLS: KitTool[] = [
     { ...tog("showPass", "Also mark lines that pass", false), group: "Screenshot audit" },
   ], run: async ({ o, progress, signal }) => {
     if (String(o.shot ?? "")) return screenshotAudit(String(o.shot), +o.large || 36, !!o.showPass, progress, signal);
-    const fg = parseColor(String(o.fg)), bg = parseColor(String(o.bg));
-    if (!fg || !bg) return { error: km("Enter two colours.") };
+    const fg = parseColor(String(o.fg)), inputBg = parseColor(String(o.bg));
+    if (!fg || !inputBg) return { error: km("Enter two colours.") };
+    // Use a named opaque backdrop so the numbers, preview and copied CSS agree in every theme.
+    const bg = inputBg.a < 1 ? C(hex(flatten(inputBg, C("#fff")))) : inputBg;
     const r = wcag(fg, bg), lc = apca(fg, bg), ok = (x: boolean) => (x ? km("Pass ✓") : km("Fail ✗"));
     const fix = r < +o.target ? fixContrast(fg, bg, +o.target) : null;
     const prev = (f: string) => `<div style="padding:26px 30px;border-radius:20px;background:${hex(bg)};color:${f};max-width:420px"><div style="font:700 28px/1.2 system-ui">Large heading text</div><p style="font:16px/1.5 system-ui;margin:8px 0 0">Body text at 16px. The quick brown fox jumps over the lazy dog.</p><p style="font:12px/1.5 system-ui;margin:6px 0 0;opacity:1">Small print at 12px.</p></div>`;
     return { parts: [
-      { stats: [[km("Ratio"), `${fmt(r, 2)}:1`], [km("AA normal"), ok(r >= 4.5)], [km("AA large"), ok(r >= 3)], [km("AAA normal"), ok(r >= 7)], [km("AAA large"), ok(r >= 4.5)], [km("UI parts (1.4.11)"), ok(r >= 3)], ["APCA Lc", fmt(lc, 1)], [km("APCA body text"), Math.abs(lc) >= 75 ? km("Good ✓") : Math.abs(lc) >= 60 ? km("Fluent text only") : Math.abs(lc) >= 45 ? km("Large text only") : km("Too low ✗")]] },
+      { stats: [[km("Ratio"), `${fmt(r, 2)}:1`], ...(inputBg.a < 1 ? [[km("On white"), hex(bg)] as [string, string]] : []), [km("AA normal"), ok(r >= 4.5)], [km("AA large"), ok(r >= 3)], [km("AAA normal"), ok(r >= 7)], [km("AAA large"), ok(r >= 4.5)], [km("UI parts (1.4.11)"), ok(r >= 3)], ["APCA Lc", fmt(lc, 1)], [km("APCA body text"), Math.abs(lc) >= 75 ? km("Good ✓") : Math.abs(lc) >= 60 ? km("Fluent text only") : Math.abs(lc) >= 45 ? km("Large text only") : km("Too low ✗")]] },
       { css: `color: ${hex(fg)};\nbackground: ${hex(bg)};${fix ? `\n\n/* Passing alternative (${fmt(wcag(fix, bg), 2)}:1) */\ncolor: ${hex(fix)};` : ""}`, preview: "display:grid;gap:14px", inner: prev(hex(fg)) + (fix ? `<div style="font:600 12px system-ui;text-align:center;color:var(--muted)">${km("Closest passing colour: {colour}", { colour: hex(fix) })}</div>` + prev(hex(fix)) : "") },
     ] };
   } }),
@@ -296,8 +344,10 @@ export const DESIGN_TOOLS: KitTool[] = [
   d({ slug: "gradient-generator", name: "CSS Gradient Generator", desc: "Linear, radial and conic gradients with any number of stops", featured: true, opts: [sel("type", "Type", ["linear", "radial", "conic"]), { ...rg("angle", "Angle", 135, 0, 360, 1, "°"), when: { key: "type", is: ["linear", "conic"] } }, col("c1", "Colour 1", "#ff7eb3"), col("c2", "Colour 2", "#7afcff"), col("c3", "Colour 3", "#feffb7"), tog("use3", "Use colour 3", false), col("c4", "Colour 4", "#58e2c2"), tog("use4", "Use colour 4", false), ta("more", "More stops, one a line: a colour and an optional position (e.g. #ffd166 70%)", "", 3), { ...sel("shape", "Radial shape", [["circle", "Circle"], ["ellipse", "Ellipse"]]), when: { key: "type", is: ["radial"] } }, { ...sel("at", "Centre (radial and conic)", [["center", "Centre"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["top left", "Top left"], ["top right", "Top right"], ["bottom left", "Bottom left"], ["bottom right", "Bottom right"]]), when: { key: "type", is: ["radial", "conic"] } }, sel("interp", "Interpolation", [["", "sRGB (classic)"], ["in oklab", "OKLab (no grey middle)"], ["in oklch", "OKLCH (vivid)"]])], run: ({ o }) => {
     // Extra stops: a colour (hex, a name or a colour function) and an optional position in % or px.
     const more = String(o.more ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-      const m = l.match(/^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([-\w\s.,%/+]*\))(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?$/i);
-      if (!m) throw new Error(km("\"{line}\" isn't a colour with an optional position, like #ffd166 70%", { line: l }));
+      const m = l.match(/^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([-\w\s.,%/+]*\))(?:\s+(-?\d+(?:\.\d+)?(?:%|px|deg|grad|rad|turn)))?(?:\s+(-?\d+(?:\.\d+)?(?:%|px|deg|grad|rad|turn)))?$/i);
+      const conic = o.type === "conic";
+      const validPosition = (position?: string) => !position || position.endsWith("%") || (conic ? /(?:deg|grad|rad|turn)$/i.test(position) : /px$/i.test(position));
+      if (!m || ![m[2], m[3]].every(validPosition)) throw new Error(km("\"{line}\" isn't a colour with an optional position, like #ffd166 70%", { line: l }));
       return [m[1], m[2], m[3]].filter(Boolean).join(" ");
     });
     const stops = [o.c1, o.c2, o.use3 && o.c3, o.use4 && o.c4, ...more].filter(Boolean).join(", ");
@@ -464,10 +514,20 @@ export const DESIGN_TOOLS: KitTool[] = [
     return { parts: [{ svg, name: "squircle.svg" }, { text: `/* As a CSS mask */\nmask: url("data:image/svg+xml,${encodeURIComponent(svg.replace(`fill="${o.c}"`, 'fill="black"'))}") center / contain no-repeat;` }] };
   } }),
   d({ slug: "aspect-ratio-calculator", name: "Aspect Ratio Calculator", desc: "Simplify a ratio, fill in a missing side, copy aspect-ratio CSS", opts: [nm("w", "Width", 1920, 1), nm("h", "Height", 1080, 1), nm("nw", "New width", 1280, 0), nm("nh", "…or new height", 0, 0)], run: ({ o }) => {
-    const w = +o.w, h = +o.h, g = (a: number, b: number): number => (b ? g(b, a % b) : a), k = g(Math.round(w), Math.round(h)) || 1;
+    const w = +o.w, h = +o.h;
+    if (![w, h].every(x => Number.isFinite(x) && x >= 1 && x <= Number.MAX_SAFE_INTEGER)) {
+      return { error: km("Enter width and height in pixels, like 1920 × 1080.") };
+    }
+    // Work on the decimal digits, not floating-point remainders or rounded sides.
+    const [wi, wf = ""] = String(w).split("."), [hi, hf = ""] = String(h).split(".");
+    const digits = Math.max(wf.length, hf.length);
+    const width = BigInt(wi + wf.padEnd(digits, "0")), height = BigInt(hi + hf.padEnd(digits, "0"));
+    let a = width, b = height;
+    while (b) [a, b] = [b, a % b];
+    const rw = width / a, rh = height / a;
     const known: Record<string, string> = { "16:9": km("HD video, YouTube"), "4:3": km("Classic screens, iPad"), "1:1": km("Square posts"), "9:16": km("Stories, Reels, Shorts"), "3:2": km("35 mm photos"), "4:5": km("Instagram portrait"), "21:9": km("Ultrawide"), "2:3": "Pinterest", "5:4": km("Large format print") };
-    const ratio = `${Math.round(w) / k}:${Math.round(h) / k}`;
-    return { parts: [{ stats: [[km("Ratio"), ratio], [km("Decimal"), fmt(w / h, 4)], [km("Known as"), known[ratio] ?? "—"], [+o.nh ? km("Width at that height") : km("Height at that width"), +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${Math.round(w) / k} / ${Math.round(h) / k};`, preview: `width:${w >= h ? 300 : Math.round((300 * w) / h)}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
+    const ratio = `${rw}:${rh}`;
+    return { parts: [{ stats: [[km("Ratio"), ratio], [km("Decimal"), fmt(w / h, 4)], [km("Known as"), known[ratio] ?? "—"], [+o.nh ? km("Width at that height") : km("Height at that width"), +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${rw} / ${rh};`, preview: `width:${w >= h ? 300 : Math.max(1, Math.round((300 * w) / h))}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
   } }),
   d({ slug: "svg-optimizer", name: "SVG Optimizer", desc: "Strip editor junk, shorten numbers and colours, drop fixed sizes; see the bytes saved", featured: true, input: "text", inputLabel: "SVG code", sample: SVG_SAMPLE, opts: [nm("prec", "Decimals", 2, 0, 6), tog("shortHex", "Shorten colours (#ffffff → #fff)", true), tog("noSize", "Remove width and height (keep viewBox) so it scales"), tog("keepTitle", "Keep <title> (read by screen readers)"), tog("keepIds", "Keep every id (if CSS or scripts use them)"), tog("pretty", "Indent the result (readable, slightly bigger)")], run: ({ text, o }) => {
     if (!/<svg[\s>]/i.test(text)) return { error: km("Paste SVG code (it starts with <svg …>).") };
@@ -509,7 +569,8 @@ export const DESIGN_TOOLS: KitTool[] = [
     const items = lines(text).map((l, i) => { const m = l.trim().match(/^(.*?)[\s:=,]*((?:#|rgb|hsl|oklch|lab|lch|hwb)[^\s]*|[a-z]+)$/i); if (!l.trim()) return null; const c = parseColor(m ? m[2] : l.trim()); if (!c) return null; const name = (m?.[1] || `color-${i + 1}`).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `color-${i + 1}`; return { name, hex: hex(c) }; }).filter((x): x is { name: string; hex: string } => !!x);
     if (!items.length) return { error: km("Enter colours, one per line, optionally with a name before each.") };
     const camel = (s: string) => s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
-    const out = { css: `:root {\n${items.map((x) => `  --${x.name}: ${x.hex};`).join("\n")}\n}`, scss: items.map((x) => `$${x.name}: ${x.hex};`).join("\n"), tailwind: `// tailwind.config.js → theme.extend.colors\n{\n${items.map((x) => `  "${x.name}": "${x.hex}",`).join("\n")}\n}`, json: JSON.stringify(Object.fromEntries(items.map((x) => [x.name, { $type: "color", $value: x.hex }])), null, 2), swift: `import SwiftUI\n\nextension Color {\n${items.map((x) => { const c = parseColor(x.hex)!; return `  static let ${camel(x.name)} = Color(red: ${(c.r / 255).toFixed(3)}, green: ${(c.g / 255).toFixed(3)}, blue: ${(c.b / 255).toFixed(3)})`; }).join("\n")}\n}`, android: `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${items.map((x) => `  <color name="${x.name.replace(/-/g, "_")}">${x.hex.toUpperCase()}</color>`).join("\n")}\n</resources>` }[String(o.as) as "css"];
+    // CSS uses #RRGGBBAA; Android resources put the alpha byte first.
+    const out = { css: `:root {\n${items.map((x) => `  --${x.name}: ${x.hex};`).join("\n")}\n}`, scss: items.map((x) => `$${x.name}: ${x.hex};`).join("\n"), tailwind: `// tailwind.config.js → theme.extend.colors\n{\n${items.map((x) => `  "${x.name}": "${x.hex}",`).join("\n")}\n}`, json: JSON.stringify(Object.fromEntries(items.map((x) => [x.name, { $type: "color", $value: x.hex }])), null, 2), swift: `import SwiftUI\n\nextension Color {\n${items.map((x) => { const c = parseColor(x.hex)!; return `  static let ${camel(x.name)} = Color(red: ${(c.r / 255).toFixed(3)}, green: ${(c.g / 255).toFixed(3)}, blue: ${(c.b / 255).toFixed(3)}${c.a < 1 ? `, opacity: ${c.a.toFixed(3)}` : ""})`; }).join("\n")}\n}`, android: `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${items.map((x) => `  <color name="${x.name.replace(/-/g, "_")}">${(x.hex.length === 9 ? `#${x.hex.slice(7)}${x.hex.slice(1, 7)}` : x.hex).toUpperCase()}</color>`).join("\n")}\n</resources>` }[String(o.as) as "css"];
     return { parts: [{ swatches: items.map((x) => x.hex) }, { text: out, name: { css: "colors.css", scss: "_colors.scss", tailwind: "colors.js", json: "tokens.json", swift: "Colors.swift", android: "colors.xml" }[String(o.as) as "css"] }] };
   } }),
   d({ slug: "random-palette-generator", name: "Random Palette Generator", desc: "Pleasant random palettes; press Generate for another", live: false, opts: [nm("n", "Colours", 5, 2, 10), sel("mood", "Mood", [["any", "Anything"], ["pastel", "Pastel"], ["vivid", "Vivid"], ["muted", "Muted"], ["dark", "Dark"]])], run: ({ o }) => {

@@ -84,6 +84,7 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
   const [cropBox, setCropBoxS] = useState<Rect | null>(null);
   const cropRef = useRef<Rect | null>(null);
   const [sheet, setSheet] = useState(false);
+  const sheetToggle = useRef<HTMLButtonElement>(null);
   const [exporting, setExporting] = useState(false), [putting, setPutting] = useState(false);
   const [note, setNote] = useState("");
   const [phone, setPhone] = useState(false);
@@ -190,6 +191,19 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
     ta.current?.blur();
     stage.current?.redraw();
   }, [commit, show, select]);
+  const closeEditor = () => {
+    if (!putBack) {
+      if (edit.current) endEdit();
+      // Leaving immediately after a crop or edit should make that exact state
+      // the recent picture, even if the normal debounce has not fired yet.
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = 0;
+        void save(docRef.current, name).catch(() => {});
+      }
+    }
+    onClose();
+  };
   const setTool = useCallback((tl: Tool) => {
     if (edit.current) endEdit();
     stage.current?.cancelPoly();
@@ -1570,7 +1584,7 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
       header={
       <>
       <header className="shot-top">
-        <button type="button" className="shot-ib" onClick={onClose} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
+        <button type="button" className="shot-ib" onClick={closeEditor} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
         <div className="shot-title"><span className="shot-name">{name}</span><span className="shot-dim tabular" data-dim>{Math.round(v.c.w)} × {Math.round(v.c.h)}</span></div>
         <span className="shot-sep" />
         <button type="button" className="shot-ib" aria-label={t("Undo")} title={hist.undo ? t("Undo: {what} (Ctrl+Z)", { what: t(STEPS.find((x) => x === hist.undo) ?? hist.undo) }) : t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
@@ -1637,7 +1651,7 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
           <span className="shot-tool-name">{allTools ? t("Fewer tools") : t("More tools")}</span>
         </button>
         </div>
-        <button type="button" className="shot-tool shot-phone shot-opts" aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
+        <button type="button" className="shot-tool shot-phone shot-opts" ref={sheetToggle} aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
       </nav>}
       viewport={
       <main className="shot-pane" ref={pane} data-tool={tool} aria-label={t("Picture")}>
@@ -1698,7 +1712,7 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
       </main>}
       inspector={
       <aside className="shot-side" ref={side} inert={phone && !sheet} aria-label={t("Options")}>
-        <button type="button" className="shot-grab shot-phone" aria-label={t("Close options")} onClick={() => setSheet(false)} />
+        <button type="button" className="shot-grab shot-phone" aria-label={t("Close options")} onClick={() => { sheetToggle.current?.focus(); setSheet(false); }} />
         <Panel ed={ed} />
       </aside>}
       status={

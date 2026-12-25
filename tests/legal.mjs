@@ -94,9 +94,15 @@ await test("every vendored package ships its licence", () => {
     if (!p.license || !/^https:\/\//.test(p.source)) missing.push(`${name}: licence ${p.license}, source ${p.source}`);
   }
   ok(!missing.length, missing.join("; "));
-  // The site's own fonts are served by Next, not from /vendor.
+  // Geist is served by Next; the signature fonts are vendored as one group.
   ok(components.some((c) => c.name === "Geist" && readFileSync(join(licDir, c.file), "utf8").includes("SIL Open Font License")), "no Geist licence");
-  ok(components.some((c) => c.name === "Caveat" && readFileSync(join(licDir, c.file), "utf8").includes("SIL Open Font License")), "no Caveat licence");
+  for (const name of ["@fontsource/caveat", "@fontsource/dancing-script", "@fontsource/great-vibes"]) {
+    const group = components.find((c) => c.packages.some((p) => p.name === name));
+    ok(group, `no ${name} licence component`);
+    const pkg = group.packages.find((p) => p.name === name);
+    const text = sectionOf(sections(group.file), `${name} ${pkg.version} (`) ?? "";
+    ok(/SIL Open Font License/i.test(text), `no ${name} OFL text`);
+  }
 });
 
 // A section header alone isn't a licence: each package's section must hold

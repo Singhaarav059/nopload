@@ -7,6 +7,7 @@
 //
 // BASE_URL changes the server (default http://localhost:3202). CHROME_PATH
 // runs the chromium tests in an installed Chrome instead of Playwright's.
+// E2E_ONLY runs matching case labels for a targeted retest.
 //
 // More tests live in tests/e2e/*.mjs, one file per area. A file that
 // default-exports a named function gets this file's helpers (test, open,
@@ -28,6 +29,7 @@ const specDir = join(dirname(fileURLToPath(import.meta.url)), "e2e");
 const specs = await Promise.all(readdirSync(specDir).filter((f) => f.endsWith(".mjs") && /^export default /m.test(readFileSync(join(specDir, f), "utf8"))).sort().map((f) => import(pathToFileURL(join(specDir, f)).href)));
 const downloads = mkdtempSync(join(tmpdir(), "e2e-"));
 const engines = process.argv.slice(2).length ? process.argv.slice(2) : ["chromium", "firefox", "webkit"];
+const only = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY) : null;
 const results = [];
 
 const pdfInfo = async (path) => {
@@ -58,6 +60,7 @@ for (const name of engines) {
   const page = await ctx.newPage();
 
   const test = async (label, fn) => {
+    if (only && !only.test(label)) return;
     const t0 = Date.now();
     try {
       results.push({ browser: name, label, ok: true, ms: Date.now() - t0, detail: await fn() });
@@ -262,7 +265,12 @@ for (const name of engines) {
   await test("OCR", async () => {
     await open("/en/ocr-pdf");
     await pick(["scanned.pdf"]);
-    const path = await run("Run OCR", 180000);
+    await page.getByRole("button", { name: "Run OCR", exact: true }).click();
+    // OCR shows the proofing workspace before the user chooses to save it.
+    const download = page.getByRole("button", { name: "Download", exact: true });
+    await download.waitFor({ timeout: 180000 });
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), download.click()]);
+    const path = await save(dl);
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(path)) }).promise;
     const text = (await (await doc.getPage(1)).getTextContent()).items.map((x) => x.str).join(" ").replace(/\s+/g, " ");
@@ -326,7 +334,7 @@ for (const name of engines) {
     await open("/en/workflows");
     await page.getByRole("button", { name: /Compress PDF/ }).first().click();
     await page.getByRole("button", { name: /Add page numbers/ }).first().click();
-    await pick(["report.pdf"]);
+    await page.locator(".wf-builder input[type=file]:not([webkitdirectory])").setInputFiles(join(fixtures, "report.pdf"));
     const { pages } = await pdfInfo(await run("Run"));
     if (!pages) throw new Error("invalid PDF");
     return `${pages} pages`;
@@ -350,7 +358,8 @@ for (const name of engines) {
     // A new vendor version must mean a new worker and cache, or new pages
     // could run against an old pdf.js worker or qpdf.wasm.
     // This version's cache, and its pages cache once a page has been kept.
-    const expected = [`nopload-${vendor}`, `nopload-pages-${vendor}`];
+    // Downloaded Office and image-model packs survive service worker versions.
+    const expected = [`nopload-${vendor}`, `nopload-pages-${vendor}`, "nopload-office", "nopload-ai-models"];
     if (!script.endsWith(`?v=${vendor}`) || !cachesNow.includes(expected[0]) || cachesNow.some((c) => !expected.includes(c))) throw new Error(`${script} ${cachesNow.join()}`);
     return `activated, caches ${cachesNow.sort().join(", ")}`;
   });
@@ -403,4 +412,4 @@ for (const r of results) {
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+process.exit(failed || !results.length ? 1 : 0);

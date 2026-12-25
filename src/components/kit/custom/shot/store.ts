@@ -53,11 +53,14 @@ async function write(doc: Doc, name: string) {
 }
 export async function peek(): Promise<{ name: string; at: number; w: number; h: number } | null> {
   try {
+    // An explicit close can queue a save just before the intake reads us.
+    await running?.catch(() => {});
     const s = await tx<Saved | undefined>("readonly", (st) => st.get(KEY));
     return s ? { name: s.name, at: s.at, w: s.doc.w, h: s.doc.h } : null;
   } catch { return null; }
 }
 export async function load(): Promise<{ doc: Doc; name: string } | null> {
+  await running?.catch(() => {});
   const s = await tx<Saved | undefined>("readonly", (st) => st.get(KEY));
   if (!s) return null;
   for (const [id, a] of Object.entries(s.assets)) {

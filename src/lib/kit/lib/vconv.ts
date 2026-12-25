@@ -84,12 +84,16 @@ export async function videoWritable(format: VideoFormatId | "avi", codec: VCodec
   return codec === "auto" ? km("This browser can't encode any video codec that {format} holds.", { format: VIDEO_FORMATS[format].label }) : CODECS_FOR[format].includes(codec) ? km("This browser can't encode {codec}.", { codec: VCODECS[codec].label }) : km("This browser can't encode {codec} (and {format} can't hold it).", { codec: VCODECS[codec].label, format: VIDEO_FORMATS[format].label });
 }
 
-export async function probeVideo(file: Blob) {
+export async function probeVideo(file: Blob, { relativeToPicture = false } = {}) {
   const m = await lib();
   const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
   try {
     const v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
-    const duration = await input.computeDuration();
+    // A TS clip can start at a non-zero timestamp. The soundtrack is mixed
+    // against the rebased picture track, not the original absolute end time.
+    const duration = relativeToPicture && v
+      ? (await v.computeDuration()) - (await v.getFirstTimestamp())
+      : await input.computeDuration();
     return {
       duration, hasAudio: !!a, hasVideo: !!v,
       width: v ? await v.getDisplayWidth() : 0, height: v ? await v.getDisplayHeight() : 0,
@@ -139,9 +143,23 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
         ...(o.processedWidth ? { processedWidth: even(o.processedWidth), processedHeight: even(o.processedHeight ?? o.processedWidth) } : {}),
       } : {}),
     },
-    audio: o.audio?.discard ? { discard: true } : {
-      ...(audioCodec ? { codec: audioCodec as "aac" } : {}), ...(o.audio?.bitrate ? { bitrate: o.audio.bitrate } : {}),
-      ...(o.audio?.channels ? { numberOfChannels: o.audio.channels } : {}), ...(o.audio?.sampleRate ? { sampleRate: o.audio.sampleRate } : {}),
+    audio: o.audio?.discard ? { discard: true } : async (track) => {
+      const codec = audioCodec as import("mediabunny").AudioCodec | undefined;
+      let sampleRate = o.audio?.sampleRate;
+      // Opus has five valid encoder input rates. WebKit accepts 44.1 kHz but
+      // can flush an out-of-order final audio packet, which breaks WebM muxing.
+      // Leave existing Opus/Vorbis packets alone when they can be copied.
+      if (o.format === "webm" && (!codec || codec === "opus")) {
+        const sourceCodec = await track.getCodec();
+        if (codec === "opus" || sourceCodec !== "opus" && sourceCodec !== "vorbis") {
+          const rate = sampleRate ?? await track.getSampleRate();
+          if (![8000, 12000, 16000, 24000, 48000].includes(rate)) sampleRate = 48000;
+        }
+      }
+      return {
+        ...(codec ? { codec } : {}), ...(o.audio?.bitrate ? { bitrate: o.audio.bitrate } : {}),
+        ...(o.audio?.channels ? { numberOfChannels: o.audio.channels } : {}), ...(sampleRate ? { sampleRate } : {}),
+      };
     },
     showWarnings: false,
   });
@@ -172,17 +190,23 @@ export function bitrateFor(targetBytes: number, seconds: number, audioBps = 128_
 
 // Encoders miss a bitrate on hard or short clips, so a target size is checked and
 // tried again (up to twice) with the bitrate scaled by how far off it came out.
-export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, progress: (p: number) => void = () => {}, signal?: AbortSignal) {
+export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, progress: (p: number) => void = () => {}, signal?: AbortSignal, fit = false) {
   let bitrate = o.bitrate ?? 1_000_000, r = await convert(file, { ...o, bitrate, mode: "exact" }, (p) => progress(p / 3), signal);
+  let best = r;
   for (let k = 1; k < 3; k++) {
     const off = r.blob.size / targetBytes;
-    if (off <= 1.03 && off >= 0.75) break;
+    if (off <= (fit ? 1 : 1.03) && off >= 0.75) break;
     bitrate = Math.max(20_000, Math.floor(bitrate / off * 0.97));
     r = await convert(file, { ...o, bitrate, mode: "exact" }, (p) => progress((k + p) / 3), signal);
+    if (fit) {
+      const n = r.blob.size, previous = best.blob.size;
+      if (n <= targetBytes ? previous > targetBytes || n > previous : previous > targetBytes && n < previous) best = r;
+    }
   }
+  if (fit) r = best;
   progress(1);
   const off = r.blob.size / targetBytes;
-  return { ...r, note: [r.note, off > 1.05 ? km("{pct}% over the target: this clip can't get smaller at this resolution; try a lower one", { pct: Math.round((off - 1) * 100) }) : ""].filter(Boolean).join(" · ") };
+  return { ...r, note: [r.note, fit && off > 1 ? km("{pct}% over the target: no attempt fit; try a lower resolution", { pct: Math.ceil((r.blob.size - targetBytes) * 100 / targetBytes) }) : off > 1.05 ? km("{pct}% over the target: this clip can't get smaller at this resolution; try a lower one", { pct: Math.round((off - 1) * 100) }) : ""].filter(Boolean).join(" · ") };
 }
 
 // Everything a file says about itself, for Video Info.

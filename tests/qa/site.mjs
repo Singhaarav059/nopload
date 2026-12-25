@@ -372,7 +372,28 @@ for (const engine of engines()) {
     await page.locator("main form button").click();
     const status = await page.locator("main [role=status]").innerText({ timeout: 5000 });
     must(/@/.test(status), `status "${status}"`);
-    return `mailto composed; fallback shows "${status.slice(0, 80)}"`;
+    const copy = page.locator("main button").filter({ hasText: /^Copy$/ });
+    const draft = page.locator("main textarea");
+    const message = "Edited draft — ✓\nSecond line";
+    await draft.fill(message);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("Clipboard denied for test")) } });
+    });
+    await copy.click();
+    await page.locator("main [role=alert]").waitFor();
+    must(await copy.isVisible(), "denied clipboard reported a successful copy");
+    const selected = await draft.evaluate((el) => document.activeElement === el && el.value.slice(el.selectionStart, el.selectionEnd));
+    must(selected === message, "failed copy did not select the original draft");
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (text) => new Promise((resolve) => { window.contactCopy = { text, resolve }; }) } });
+    });
+    await copy.click();
+    await page.waitForFunction(() => Boolean(window.contactCopy));
+    must(await copy.isDisabled(), "copy should stay pending until the clipboard resolves");
+    const written = await page.evaluate(() => { const result = window.contactCopy.text; window.contactCopy.resolve(); return result; });
+    must(written === message, "clipboard received outdated or corrupted draft");
+    await page.locator("main button").filter({ hasText: /^Copied/ }).waitFor();
+    return "mailto fallback: denied clipboard selects the draft; success waits for the real result";
   });
 
   await t("404 pages per language", async (page) => {

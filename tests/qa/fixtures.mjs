@@ -81,7 +81,12 @@ function exifWebp() {
 
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg")) && existsSync(f("subs.srt"))) { exifWebp(); await predictorPdf(); return JSON.parse(readFileSync(f("done.json"), "utf8")); }
+  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg")) && existsSync(f("subs.srt"))) {
+    const previous = JSON.parse(readFileSync(f("done.json"), "utf8"));
+    if (!previous.ffmpeg || ["photo.tga", "clip.mkv", "clip-opus.webm", "clip-keyframes.mp4"].every((n) => existsSync(f(n)))) {
+      exifWebp(); await predictorPdf(); return previous;
+    }
+  }
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -91,7 +96,7 @@ export async function makeFixtures() {
   if (ff) {
     for (const [name, args] of Object.entries({
       "photo.png": [], "photo.jpg": ["-q:v", "3"], "photo.webp": [], "photo.bmp": [], "photo.gif": [], "photo.tiff": [],
-      "photo.avif": ["-c:v", "libaom-av1", "-still-picture", "1", "-crf", "40"], "photo.ico": ["-vf", "scale=64:64"],
+      "photo.avif": ["-c:v", "libaom-av1", "-still-picture", "1", "-crf", "40"], "photo.ico": ["-vf", "scale=64:64"], "photo.tga": [],
       "tiny.png": ["-vf", "scale=1:1"],
     })) { try { run("-i", f("card.ppm"), ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
     // An ffmpeg built without libwebp/libaom (Homebrew's ffmpeg 9): sharp makes them instead.
@@ -113,8 +118,11 @@ export async function makeFixtures() {
     const src = ["-f", "lavfi", "-i", "testsrc=size=320x240:rate=15:duration=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"];
     for (const [name, args] of Object.entries({
       "clip.mp4": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
+      "clip-keyframes.mp4": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15", "-keyint_min", "15", "-sc_threshold", "0", "-c:a", "aac", "-shortest"],
       "clip.webm": ["-c:v", "libvpx", "-b:v", "300k", "-c:a", "libvorbis", "-shortest"],
       "clip.mov": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
+      "clip.mkv": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
+      "clip-opus.webm": ["-c:v", "libvpx", "-b:v", "300k", "-c:a", "libopus", "-shortest"],
     })) { try { vorbisOr(args, (a) => run(...src, ...a, f(name))); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
   } else {
     writeFileSync(f("tone.wav"), wav());

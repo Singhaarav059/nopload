@@ -17,6 +17,7 @@ import { arg, base, engines, ensureServer, launch, recorder, must, RESULTS } fro
 // update check, a route prefetch) as an "access control" error; not a page bug.
 const CANCELLED = /due to access control checks/;
 import { makeFixtures, FX } from "./fixtures.mjs";
+import { moduleForNode } from "./lib/bundle.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
 await makeFixtures();
@@ -59,10 +60,10 @@ for (const engine of engines()) {
   const ctx = await browser.newContext({ acceptDownloads: true, isMobile: phone, hasTouch: phone, viewport: phone ? {width:390,height:844} : { width: 1280, height: 900 }, permissions: engine === "chromium" ? ["camera", "microphone", "clipboard-read", "clipboard-write"] : [] });
   const foreign = [];
   await ctx.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol) && !/\.qa-mock\.test$/.test(u.hostname), (r) => { foreign.push(r.request().url()); return r.abort(); });
-  const t = async (name, fn) => {
+  const t = async (name, fn, context = ctx) => {
     if (only && !only.test(name)) return;
     await R.test(engine, name, async () => {
-      const page = await ctx.newPage();
+      const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 200)));
       try {
@@ -296,7 +297,6 @@ for (const engine of engines()) {
   });
 
   await t("qr-scanner: read an EAN-13 and a UPC-A photo of the site's own barcodes", async (page) => {
-    const { moduleForNode } = await import("./lib/bundle.mjs");
     const { barcodeSvg } = await moduleForNode("src/lib/kit/lib/barcode.ts", "kit-barcode");
     const support = await page.evaluate(() => "BarcodeDetector" in window);
     const got = [];
@@ -369,20 +369,53 @@ for (const engine of engines()) {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.54, box.y + box.height * 0.5, { steps: 6 });
     await page.mouse.up();
-    await s.getByLabel("Rotate right").click();
-    await page.waitForTimeout(300);
-    // In WebKit under heavy load, about one Save in 36 brought no result and no
-    // error (not reproducible on its own). A second press is what a person does;
-    // it's reported as a warning, not hidden.
-    await s.getByRole("button", { name: /Save photo/ }).click();
-    const download = s.getByRole("button", { name: /^Download/ }).first();
-    const again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
-    if (again) await s.getByRole("button", { name: /Save photo/ }).click();
-    const file = await dl(page, () => download.click(), dir);
-    const px = await pixelOf(page, file, 0.5, 0.5);
-    must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
-    const detail = `stroke kept through rotate (${px.rgb})`;
-    return again ? { ok: "warn", detail: `${detail}; the first Save brought no result, the second did` } : detail;
+    let phase = "Rotate right";
+    try {
+      await s.getByLabel("Rotate right").click();
+      await page.waitForTimeout(300);
+      // In WebKit under heavy load, about one Save in 36 brought no result and no
+      // error (not reproducible on its own). A second press is what a person does;
+      // it's reported as a warning, not hidden.
+      phase = "first Save";
+      await s.getByRole("button", { name: /Save photo/ }).click();
+      const download = s.getByRole("button", { name: /^Download/ }).first();
+      const again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
+      if (again) {
+        phase = "fallback Save";
+        await s.getByRole("button", { name: /Save photo/ }).click();
+      }
+      phase = "Download activation";
+      const file = await dl(page, async () => {
+        await download.click();
+        phase = "Download receipt";
+      }, dir);
+      phase = "exported PNG pixels";
+      const px = await pixelOf(page, file, 0.5, 0.5);
+      must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
+      const detail = `stroke kept through rotate (${px.rgb})`;
+      return again ? { ok: "warn", detail: `${detail}; the first Save brought no result, the second did` } : detail;
+    } catch (error) {
+      // Keep the original failure and collect UI state only when it occurs.
+      let timer;
+      const snapshot = await Promise.race([
+        page.evaluate(() => {
+          const tool = document.querySelector('[data-kit-tool="photo-editor"]');
+          const controls = [...(tool?.querySelectorAll("button") ?? [])];
+          return controls.filter(el => /^(Save photo|Saving|Download)/.test((el.getAttribute("aria-label") || el.textContent || "").trim())).slice(0, 8).map(el => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return {
+              label: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 70),
+              disabled: el.disabled, inViewport: r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0,
+              hit: !!hit && el.contains(hit),
+            };
+          });
+        }).catch(() => null),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000); }),
+      ]).finally(() => clearTimeout(timer));
+      console.error("PHOTO_EXPORT_FAILURE " + JSON.stringify({phase, snapshot, error: String(error).slice(0, 1200)}));
+      throw error;
+    }
   });
 
   await t("redact-image: black box is solid and permanent", async (page) => {
@@ -466,6 +499,7 @@ for (const engine of engines()) {
     const png = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 240; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 240); g.fillStyle = "#111"; g.font = "24px Arial"; g.fillText("Write to ada@example.com for the report.", 30, 80); g.fillText("Nothing secret on this line.", 30, 170); return c.toDataURL("image/png").split(",")[1]; });
     await s.locator(FILE_IN).first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
     await s.getByText("Find faces and text to hide").click();
+    await s.getByRole("checkbox", { name: "Faces and people", exact: true }).uncheck();
     await s.getByRole("button", { name: "Find and cover" }).click();
     await s.getByRole("status").filter({ hasText: /^(Found \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
     const st = await s.getByRole("status").innerText();
@@ -508,38 +542,64 @@ for (const engine of engines()) {
     return `presented, ended with Escape (end button left: ${ended})`;
   });
 
+  // Give the intercepted request its own context: a service worker warmed
+  // by other workspaces can otherwise serve or proxy around the test route.
+  const httpContext = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await httpContext.route((url) => url.origin !== new URL(base).origin && /^https?:$/.test(url.protocol) && !/\.qa-mock\.test$/.test(url.hostname), (r) => { foreign.push(r.request().url()); return r.abort(); });
   await t("http-client: GET a mocked API, no cookies sent", async (page) => {
     let seen;
-    await page.route("https://api.qa-mock.test/**", async (r) => {
-      seen = r.request().headers();
-      await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, n: 42 }) });
-    });
-    await page.goto(base + "/en/http-client");
-    await hydrated(page, "http-client");
-    const s = scope(page, "http-client");
-    const url = s.getByPlaceholder(/https:\/\//).first();
-    await url.fill("https://api.qa-mock.test/v1/items?x=1");
-    await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
-    await s.getByRole("button", { name: "Send" }).click();
-    await page.waitForTimeout(1500);
-    // The history in localStorage keeps the header name but never the secret.
-    const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
-    must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
-    must(stored.includes("Accept: application/json"), "request history wasn't saved");
-    const txt = (await s.innerText()) + (await s.locator("textarea").evaluateAll((a) => a.map((x) => x.value).join(" ")));
-    // WebKit sends cross-origin requests through the machine's proxy before Playwright can mock them.
-    if (!seen && /didn't go through/.test(txt)) return { ok: "skip", detail: "the mock wasn't reached in this browser (request went to the network proxy); the page showed its CORS/unreachable message" };
-    must(/200/.test(txt) && /42/.test(txt), `response not shown: ${txt.slice(0, 200)}`);
-    must(seen && !seen.cookie, `cookie header sent: ${seen?.cookie}`);
-    must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
-    return "200 + JSON body shown, no cookie header, secret header sent but not kept in history";
-  });
+    // The Linux WebKit proxy can handle a cross-origin preflight before its
+    // interception hook. Test its real request controls against a same-origin
+    // mock. The Chromium case still tests cross-origin request/response.
+    const endpoint = engine === "webkit" ? base + "/__qa-http/v1/items?x=1" : "https://api.qa-mock.test/v1/items?x=1";
+    const probeCookie = "kit-qa-cookie";
+    await httpContext.addCookies([{ name: probeCookie, value: "stay-in-the-browser", url: new URL(endpoint).origin }]);
+    try {
+      await page.route((url) => url.href === endpoint, async (r) => {
+        seen = await r.request().allHeaders();
+        await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, n: 42 }) });
+      });
+      await page.goto(base + "/en/http-client");
+      await hydrated(page, "http-client");
+      const s = scope(page, "http-client");
+      const url = s.getByPlaceholder(/https:\/\//).first();
+      await url.fill(endpoint);
+      await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
+      await s.getByRole("button", { name: "Send" }).click();
+      const received = await s.getByText(/200/).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+      must(received, `HTTP 200 missing; mock ${seen ? "was reached" : "not intercepted"}: ${(await s.innerText()).replace(/\s+/g, " ").slice(-130)}`);
+      // The history keeps the header name but never the secret.
+      const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
+      must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
+      must(stored.includes("Accept: application/json"), "request history wasn't saved");
+      const txt = (await s.innerText()) + (await s.locator("textarea").evaluateAll((a) => a.map((x) => x.value).join(" ")));
+      must(/200/.test(txt) && /42/.test(txt), "response not shown: " + txt.slice(0, 200));
+      must(seen && !seen.cookie, "cookie header sent: " + (seen?.cookie ?? "none; mock not reached"));
+      must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
+      return engine + " mock: 200 + JSON shown; synthetic cookie omitted, secret header not kept";
+    } finally {
+      await httpContext.clearCookies({ name: probeCookie });
+    }
+  }, httpContext);
+  await httpContext.close();
 
   await t("http-client: other pages can't connect out (CSP)", async (page) => {
+    const endpoint = "https://api.qa-mock.test/x";
+    let intercepted = false;
+    await page.route(endpoint, async (route) => { intercepted = true; await route.fulfill({ status: 200, body: "local mock" }); });
     await page.goto(base + "/en/json-formatter");
-    const r = await page.evaluate(() => fetch("https://api.qa-mock.test/x").then(() => "fetched", (e) => "blocked: " + e.message));
-    must(/blocked/.test(r), r);
-    return r;
+    const why = await page.evaluate((url) => new Promise((done) => {
+      const timer = setTimeout(() => done("no connect-src event"), 5000);
+      document.addEventListener("securitypolicyviolation", (evt) => {
+        if (evt.violatedDirective === "connect-src" && evt.blockedURI && url.startsWith(evt.blockedURI)) {
+          clearTimeout(timer);
+          done("blocked by connect-src");
+        }
+      });
+      void fetch(url).catch(() => {});
+    }), endpoint);
+    must(why === "blocked by connect-src" && !intercepted, why);
+    return why;
   });
 
   await t("csv-studio: load, sort, delete row, add row, export", async (page) => {
@@ -547,24 +607,24 @@ for (const engine of engines()) {
     await hydrated(page, "csv-studio");
     const s = scope(page, "csv-studio");
     await s.locator(FILE_IN).first().setInputFiles(join(FX, "data.csv"));
-    await page.waitForTimeout(500);
-    const rows0 = await s.locator("tbody tr").count();
+    const rows = s.locator("tbody tr");
+    await rows.filter({ has: page.getByText("Chloé", { exact: true }) }).waitFor();
+    must(await rows.count() === 5, "CSV fixture should have five loaded rows");
     await s.getByRole("button", { name: "Sort by amount" }).click();
-    const del = s.locator("tbody tr").first().locator("button[aria-label^='Delete row']");
-    const keyboardReachable = await del.isVisible();
-    await s.locator("tbody tr").first().hover();
-    await del.click();
+    const ben = rows.filter({ has: page.getByText("Ben", { exact: true }) });
+    const del = ben.getByRole("button", { name: /^Delete row/ });
+    await del.focus();
+    const size = await del.boundingBox();
+    must(await del.evaluate((b) => b === document.activeElement) && size?.width > 8, "the delete button is not surfaced on keyboard focus");
+    await page.keyboard.press("Enter");
+    await ben.waitFor({ state: "detached" });
     await s.getByRole("button", { name: "Add row" }).click();
-    const rows1 = await s.locator("tbody tr").count();
-    const exp = s.getByRole("button", { name: "CSV", exact: true });
-    let csv = "";
-    if (await exp.count()) { const f = await dl(page, () => exp.click(), dir); csv = readFileSync(f, "utf8"); }
-    must(rows0 === 5, `${rows0} rows loaded, expected 5`);
-    must(rows1 === rows0, `rows after delete+add: ${rows1}`);
-    must(!csv || /"Dev, Jr"/.test(csv) || !/Dev/.test(csv), `export lost quoting: ${JSON.stringify(csv.slice(0, 260))}`);
-    must(!csv || csv.trim().split("\n").length === 6, `export has ${csv.trim().split("\n").length} lines: ${JSON.stringify(csv.slice(0, 260))}`);
-    const detail = `5 rows; delete+add ok; export ${csv ? csv.split("\n").length + " lines" : "not found"}`;
-    return keyboardReachable ? detail : { ok: "warn", detail: `${detail}; delete-row button is display:none until hover (not keyboard reachable)` };
+    must(await rows.count() === 5, "deleting and adding a row should restore the row count");
+    const f = await dl(page, () => s.getByRole("button", { name: "CSV", exact: true }).click(), dir);
+    const csv = readFileSync(f, "utf8");
+    must(csv.includes('"Dev, Jr"') && !csv.includes("Ben,Leeds"), "CSV lost quoting or the deleted row is still present");
+    must(csv.trim().split("\n").length === 6, `expected six exported lines, got ${csv.trim().split("\n").length}`);
+    return "5 rows; keyboard deleted Ben, added a row, exported 6 lines with CSV quoting intact";
   });
 
   for (const [slug, code, expect] of [
@@ -615,16 +675,16 @@ for (const engine of engines()) {
     await s.locator("textarea").first().fill(cipher);
     await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("correct horse");
     if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
-    await page.waitForTimeout(2500);
-    const plain = await s.locator("section").innerText().then(async (x) => x + (await s.locator("section textarea").inputValue().catch(() => "")));
+    const plain = await s.locator(".kw-out textarea").inputValue({ timeout: 15000 });
     must(plain.includes("Ünïcødé secret 😀 مرحبا"), `decrypted: ${plain.slice(0, 80)}`);
     // Wrong password is refused with a message.
     if (phone && await s.locator(".tk-grab[aria-expanded=false]").count()) await s.locator(".tk-grab").click();
     await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("wrong");
     if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
-    await page.waitForTimeout(2500);
-    const bad = await s.locator("section").innerText();
-    must(!bad.includes("Ünïcødé secret"), "wrong password decrypted");
+    const alert = s.locator(".kw-out").getByRole("alert");
+    await alert.waitFor({ timeout: 15000 });
+    const bad = await alert.innerText();
+    must(/Wrong password/.test(bad) && !(await s.locator(".kw-out textarea").count()), "wrong password did not replace the decrypted output with an explanation");
     return `round trip ok; wrong password: "${bad.slice(0, 60)}"`;
   });
 
@@ -704,20 +764,26 @@ for (const engine of engines()) {
 
   // Favourites and recent tools show on their family's page (the home page has no shelf since the redesign).
   await t("favourites and recents survive a reload", async (page) => {
-    await page.goto(base + "/en/base64");
+    await page.goto(base + "/en/base64", { waitUntil: "domcontentloaded", timeout: 60000 });
     await hydrated(page, "base64");
-    await page.goto(base + "/en/developer-tools");
+    await page.goto(base + "/en/developer-tools", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector('[data-kit="hash-generator"]');
     const star = page.locator('li:has([data-kit="hash-generator"]) button').first();
     await page.waitForFunction(() => Object.keys(document.querySelector('li:has([data-kit="hash-generator"]) button') ?? {}).some((k) => k.startsWith("__react")));
     await star.click();
-    await page.reload();
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForFunction(() => /Your favourites/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
-    const body = await page.locator("body").innerText();
+    const shelves = page.locator("[data-tool-shelves]");
+    await shelves.waitFor();
+    const body = await shelves.innerText();
     const favs = await page.evaluate(() => localStorage.getItem("kit-favorites"));
     must(/hash-generator/.test(favs ?? ""), `favourites in storage: ${favs}`);
     must(/Your favourites/.test(body), "no favourites shelf on the family page");
     must(/Recently opened/.test(body), "no recents shelf on the family page");
+    must(await shelves.locator('a[href="/en/hash-generator"]').count() === 1, "pinned tool missing from the shelf");
+    must(await shelves.locator('a[href="/en/base64"]').count() === 1, "recent tool missing from the shelf");
+    await star.click();
+    await shelves.getByText("Your favourites", { exact: true }).waitFor({ state: "hidden" });
     return `favourites ${favs}; shelves shown`;
   });
 

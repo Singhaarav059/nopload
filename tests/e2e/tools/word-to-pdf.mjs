@@ -1,5 +1,6 @@
 // Word to PDF: Automatic (LibreOffice on a desktop) writes a PDF; Standard draws the
 // file as a PDF in the browser, with no print dialog and no LibreOffice download.
+import { dict } from "../kit.mjs";
 import { must } from "./lib.mjs";
 
 const TEXT = /Project brief/;
@@ -44,7 +45,8 @@ const spec = {
       set: async (h) => {
         const box = h.page.locator("[data-egress]");
         if (!(await box.count())) {
-          must(!/server/i.test(await h.page.locator(".tk-badge").first().innerText()), "a server badge without its details");
+          const badge = await h.page.locator(".tk-thead .tk-badge").first().textContent({ timeout: 5000 });
+          must(badge.trim() === dict(h.lang)["home.privateBadge"], `expected the local-processing badge, got "${badge.trim()}"`);
           return;
         }
         await box.locator("summary").click();

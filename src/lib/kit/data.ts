@@ -1,9 +1,10 @@
-import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, tx, own, jsonProblem, batchSome, pairOf } from "./types";
+import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, num, rg, tx, ta, own, jsonProblem, batchSome, pairOf } from "./types";
 import { km } from "./msg";
-import { table, toCsv, parseCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
+import { table, toCsv, duplicateRows, parseCsv, inspectCsv, joinTables, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
-import { flatten, sortKeys, DATA_FORMAT_TOOLS } from "./developer";
+import { flatten, DATA_FORMAT_TOOLS } from "./developer";
+import { formatJsonLossless, parseJsonLossless, printJsonLossless, type JsonNode } from "./lib/json-format";
 
 const CSV = `id,name,city,age,salary,joined
 1,Ada Lovelace,London,36,82000,2021-03-14
@@ -21,6 +22,31 @@ const c = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 const hdr = tog("header", "First row is the header", true);
 const delimOpt = own(sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]), { kind: "text", placeholder: "Any character or text", default: ":" });
 const T = (text: string, o: Record<string, unknown>): Table => table(text, String(o.delim ?? "") || undefined, o.header !== false);
+function meanToken(raw: string, style: string): number | null {
+  const v = raw.trim();
+  const comma = style === "eu" || style === "plain-comma";
+  const grouped = style === "us" || style === "eu";
+  const decimal = comma ? "," : "\\.";
+  const group = comma ? "\\." : ",";
+  const integer = grouped ? "(?:\\d+|\\d{1,3}(?:" + group + "\\d{3})+)" : "\\d+";
+  const pat = new RegExp("^[+-]?(?:" + integer + "(?:" + decimal + "\\d*)?|" + decimal + "\\d+)(?:[eE][+-]?\\d+)?$");
+  if (!pat.test(v)) return null;
+  const n = Number((grouped ? v.split(comma ? "." : ",").join("") : v).replace(comma ? "," : ".", "."));
+  return Number.isFinite(n) ? n : null;
+}
+function numericLike(raw: string): boolean {
+  const v = raw.trim();
+  return /^[+-]?(?:\d|[.,]\d)[\d.,\s_\u2019']*(?:[eE][+-]?\d*)?$/.test(v) || /^[+-]?Infinity$/i.test(v);
+}
+function meanNumber(nums: number[]): number | null {
+  if (!nums.length) return null;
+  let scale=0;
+  for (const n of nums) scale=Math.max(scale,Math.abs(n));
+  if (!scale) return 0;
+  let sum=0;
+  for (const n of nums) sum+=n/scale;
+  return Math.max(-1,Math.min(1,sum/nums.length))*scale;
+}
 // Merge CSV Files, join mode: the first file keeps all its columns, each later file adds its own beside the matching key.
 function colAt(t: Table, spec: string): number {
   const s = spec.trim();
@@ -33,13 +59,43 @@ function joinFiles(files: File[], ts: Table[], o: Vals): Out {
   if (k1 < 0 || k1 >= ts[0].head.length) return { error: km("No column “{name}” in {file}. Columns: {cols}", { name: String(o.key), file: files[0].name, cols: ts[0].head.join(", ") }) };
   let acc = ts[0], unmatched = 0, fuzzy = 0, unused = 0;
   const report: string[][] = [], pairs: (string | number)[][] = [];
+  const match = String(o.keyMatch ?? (o.fuzzy ? "fuzzy" : "exact")), duplicates = String(o.duplicates ?? (o.all ? "all" : "review"));
+  const composite = Boolean(o.composite);
+  const specs = (value: unknown) => String(value ?? "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const additional = composite ? specs(o.keys) : [];
+  const additionalOther = composite ? specs(o.keys2) : [];
+  if (composite && match === "fuzzy") return { error: km("Multiple key columns need Exact keys or normalized matching.") };
+  if (composite && (!additional.length || (additionalOther.length > 0 && additionalOther.length !== additional.length))) return { error: km("Enter additional key columns in matching order. Both lists must have the same length, or leave the second list blank.") };
+  const keyParts = additional.map((name) => colAt(ts[0], name));
+  const invalidKeys = (keys: number[], header: string[]) => keys.some((i) => i < 0 || i >= header.length) || new Set(keys).size !== keys.length;
+  const keyError = (name: string, cols: string[]) => ({ error: km("Check the key columns in {file}. Use distinct names or column numbers. Columns: {cols}", { file: name, cols: cols.join(", ") }) });
+  if (invalidKeys([k1, ...keyParts], ts[0].head)) return keyError(files[0].name, ts[0].head);
   for (let i = 1; i < ts.length; i++) {
     const spec = String(o.key2).trim(), k2 = spec ? colAt(ts[i], spec) : colAt(ts[i], acc.head[k1]);
-    if (k2 < 0) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
-    const j = joinTables(acc, ts[i], { key: k1, keyOther: k2, kind: o.kind as "left" | "inner" | "full", fuzzy: !!o.fuzzy, all: !!o.all });
+    if (k2 < 0 || k2 >= ts[i].head.length) return { error: km("No key column in {file}. Name it under “Key column in the other files”. Columns: {cols}", { file: files[i].name, cols: ts[i].head.join(", ") }) };
+    const otherKeyParts = (additionalOther.length ? additionalOther : keyParts.map((j) => ts[0].head[j])).map((name) => colAt(ts[i], name));
+    if (invalidKeys([k2, ...otherKeyParts], ts[i].head)) return keyError(files[i].name, ts[i].head);
+    const label = (row: string[], primary: number, rest: number[]) => rest.length ? JSON.stringify([primary, ...rest].map((j) => row[j] ?? "")) : row[primary] ?? "";
+    const j = joinTables(acc, ts[i], {
+      key: k1, keyOther: k2, keyParts, otherKeyParts, kind: o.kind as "left" | "inner" | "full",
+      exact: match === "exact", fuzzy: match === "fuzzy", threshold: Math.min(1, Math.max(0.5, num(o.confidence, 84) / 100)),
+      all: duplicates === "all", reviewDuplicates: duplicates === "review", maxRows: 200_000,
+    });
+    if (j.rowLimitExceeded) return { error: km("Joining {file} would produce more than {n} rows. Use unique keys, first match only, or smaller batches.", { file: files[i].name, n: "200,000" }) };
+    if (j.conflicts.length) {
+      const head = [km("File"), km("Key"), km("Problem"), km("Matches"), km("Candidate keys")];
+      const rows = j.conflicts.map(({ key, matches, reason, candidates }) => [
+        files[i].name, key, reason === "tie" ? km("Equal similarity scores") : km("Duplicate matching key"), String(matches), candidates.join(" · "),
+      ]);
+      return { parts: [
+        { stats: [[km("Join paused"), km("Resolve conflicting keys before exporting joined rows.")], [km("Conflicts"), rows.length]] },
+        { table: { head, rows: rows.slice(0, 500) } },
+        { text: toCsv([head, ...rows], String(o.delim)), name: "join-conflicts.csv" },
+      ] };
+    }
     unmatched += j.unmatched.length; unused += j.unused.length; fuzzy += j.fuzzyPairs.length;
-    for (const r of j.unmatched) report.push([files[i].name, km("In the first file only"), r[k1] ?? ""]);
-    for (const r of j.unused) report.push([files[i].name, km("In this file only"), r[k2] ?? ""]);
+    for (const r of j.unmatched) report.push([files[i].name, km("In the first file only"), label(r, k1, keyParts)]);
+    for (const r of j.unused) report.push([files[i].name, km("In this file only"), label(r, k2, otherKeyParts)]);
     for (const p of j.fuzzyPairs) pairs.push([p.a, p.b, Math.round(p.score * 100) + "%", files[i].name]);
     acc = { head: j.head, rows: j.rows };
   }
@@ -72,7 +128,31 @@ export function cellText(v: unknown): string {
   return f.formula || f.sharedFormula ? "" : JSON.stringify(v);
 }
 const tableOut = (t: Table, name = "data.csv"): Out => ({ parts: [{ table: { head: t.head, rows: t.rows } }, { text: toCsv([t.head, ...t.rows]), name }] });
-const colIndex = (t: Table, name: string) => { const i = t.head.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase()); if (i >= 0) return i; const n = parseInt(name, 10); if (n >= 1 && n <= t.head.length) return n - 1; throw new Error(km("No column \"{name}\". Columns: {cols}", { name, cols: t.head.join(", ") })); };
+const colIndex = (t: Table, name: string) => { const i = colAt(t, name); if (i >= 0 && i < t.head.length) return i; throw new Error(km("No column \"{name}\". Columns: {cols}", { name, cols: t.head.join(", ") })); };
+// Use portable names while retaining Unicode group/sheet names. ZIP and
+// case-insensitive file systems must not overwrite separately selected data.
+function uniqueCsvName(base: string, used: Set<string>): string {
+  const safe = base.replace(/[\p{Cc}<>:"/\\|?*]+/gu, "_").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 100) || "_";
+  const stem = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(safe) ? "_" + safe : safe;
+  let name = stem + ".csv", suffix = 2;
+  const key = () => name.normalize("NFC").toLowerCase();
+  while (used.has(key())) name = `${stem}-${suffix++}.csv`;
+  used.add(key());
+  return name;
+}
+
+function excelNumberOrText(value: string): string | number {
+  const literal = value.trim();
+  // Excel retains 15 significant digits. Don't coerce identifiers, values
+  // rounded by Excel, or under-/overflowing numbers into unreliable numbers.
+  if (!isNum(literal) || /^[-+]?0\d/.test(literal)) return value;
+  const [mantissa] = literal.split(/[eE]/);
+  const digits = mantissa.replace(/\D/g, "").replace(/^0+/, "").replace(/0+$/, "");
+  const number = Number(literal.replace(/,/g, ""));
+  return digits.length <= 15 && Number.isFinite(number)
+    && (number === 0 ? !digits.length : Math.abs(number) >= 2.2250738585072014e-308)
+    ? number : value;
+}
 const json = (s: string) => { try { return JSON.parse(s); } catch (e) { throw new Error(jsonProblem(e, s) ?? String(e)); } };
 // A flattened value as a cell: an empty {} or [] stays JSON, not "[object Object]".
 const cell = (v: unknown) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -172,7 +252,6 @@ export function duplicateKeys(text: string): { key: string; line: number; path: 
   }
   return out;
 }
-const escapeAscii = (s: string) => s.replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 function jsonError(text: string, e: Error): Out {
   const msg = jsonProblem(e, text) ?? e.message, lc = msg.match(/line (\d+), column (\d+)/);
@@ -185,15 +264,17 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "spreadsheet-editor", name: "Spreadsheet Editor", desc: "Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF", keywords: "excel xlsx spreadsheet formulas sheets calc workbook table online free", input: "none", custom: "sheet", featured: true }),
   c({ slug: "csv-studio", name: "CSV Studio", desc: "Explore, sort, filter, profile, clean and export tabular data", input: "none", custom: "csv", featured: true }),
   c({ slug: "json-studio", name: "JSON Studio", desc: "Format, validate, explore and convert JSON", sample: JSON_SAMPLE, featured: true, opts: [sel("view", "Show", [["pretty", "Formatted"], ["tree", "Tree"], ["min", "Minified"], ["csv", "As CSV"], ["schema", "JSON Schema"]]), own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => {
+    if (o.view !== "tree" && o.view !== "schema" && o.view !== "csv") {
+      try { return { text: formatJsonLossless(text, { indent: o.view === "min" ? 0 : o.ind === "t" ? "\t" : +o.ind }), name: "data.json" }; }
+      catch (e) { return jsonError(text, e as Error); }
+    }
     let v: unknown;
     try { v = json(text); } catch (e) { return jsonError(text, e as Error); }
     if (o.view === "tree") return { html: TREE_CSS + tree(v) };
-    if (o.view === "min") return JSON.stringify(v);
     if (o.view === "schema") return { text: JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...(inferSchema(v) as object) }, null, 2), name: "schema.json" };
-    if (o.view === "csv") { const rows = ([] as unknown[]).concat(v).map((x) => flatten(x)); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; return tableOut({ head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }); }
-    return { text: JSON.stringify(v, null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" };
+    const rows = ([] as unknown[]).concat(v).map((x) => flatten(x)); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; return tableOut({ head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) });
   } }),
-  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("ascii", "Escape non-English characters (é → \\u00e9)")], run: ({ text, o }) => { try { const v = json(text), t = JSON.stringify(o.sort ? sortKeys(v) : v, null, o.ind === "t" ? "\t" : +o.ind); return { text: o.ascii ? escapeAscii(t) : t, name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
+  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("ascii", "Escape non-English characters (é → \\u00e9)")], run: ({ text, o }) => { try { return { text: formatJsonLossless(text, { indent: o.ind === "t" ? "\t" : +o.ind, sort: !!o.sort, ascii: !!o.ascii }), name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-validator", name: "JSON Validator", desc: "Check JSON and point to the exact line and column of an error", sample: `{"name": "Ada", "age": 36,}`, opts: [tog("dups", "Flag keys written twice", true)], run: ({ text, o }) => { try { const v = json(text); const dups = o.dups ? duplicateKeys(text) : []; if (dups.length) return { parts: [{ stats: [[km("Valid"), km("Yes, but with repeated keys")], [km("Repeated keys"), dups.length]] }, { table: { head: [km("Key"), km("Line"), km("Path")], rows: dups.slice(0, 500).map((d) => [d.key, d.line, d.path]) } }, km("Only the last value of a repeated key is kept when the JSON is read.")] }; return { stats: [[km("Valid"), km("Yes ✓")], [km("Type"), Array.isArray(v) ? `array (${v.length})` : typeof v], [km("Keys (top level)"), v && typeof v === "object" ? Object.keys(v).length : 0], [km("Size"), `${new TextEncoder().encode(text).length} B`]] }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-viewer", name: "JSON Viewer", desc: "Browse JSON as a collapsible tree", sample: JSON_SAMPLE, run: ({ text }) => { try { return { html: TREE_CSS + tree(json(text)) }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-schema", name: "JSON Schema Generator", desc: "Infer a JSON Schema from sample data: draft, required fields, formats and examples", sample: JSON_SAMPLE, opts: [sel("draft", "Draft", [["2020-12", "2020-12 (latest)"], ["07", "Draft 7 (widest support)"], ["04", "Draft 4"]]), sel("req", "Required fields", [["seen", "Fields present in every sample"], ["none", "None"]]), tog("formats", "Detect formats (email, date, URI, UUID)", true), tog("examples", "Add an example value to each field"), tog("strict", "No extra fields allowed (additionalProperties: false)"), tx("title", "Title", "")], run: ({ text, o }) => {
@@ -207,14 +288,44 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "csv-to-json", name: "CSV to JSON", desc: "Rows to an array of objects, with numbers typed", opts: [delimOpt, hdr, tog("types", "Detect numbers and booleans", true), sel("shape", "Shape", [["objects", "Array of objects"], ["arrays", "Array of arrays"], ["columns", "Object of columns"]])], run: ({ text, o }) => {
     const t = T(text, o);
     const val = (v: string) => !o.types ? v : v === "" ? null : isNum(v) && !/^0\d/.test(v.trim()) ? toNum(v) : /^(true|false)$/i.test(v) ? v.toLowerCase() === "true" : v;
-    const out = o.shape === "arrays" ? [t.head, ...t.rows.map((r) => r.map(val))] : o.shape === "columns" ? Object.fromEntries(t.head.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(t.head.map((h, i) => [h, val(r[i])])));
+    if (o.shape === "arrays") return { text: JSON.stringify([t.head, ...t.rows.map((r) => r.map(val))], null, 2), name: "data.json" };
+    // JSON keys must be unique. Reserve source names before suffixing duplicates,
+    // so an existing header like "Name (2)" keeps its original value and spelling.
+    const reserved = new Set(t.head), nextSuffix = new Map<string, number>();
+    const keys = t.head.map((header) => {
+      let suffix = nextSuffix.get(header);
+      if (suffix === undefined) { nextSuffix.set(header, 2); return header; }
+      while (reserved.has(`${header} (${suffix})`)) suffix++;
+      const key = `${header} (${suffix})`;
+      reserved.add(key);
+      nextSuffix.set(header, suffix + 1);
+      return key;
+    });
+    const out = o.shape === "columns" ? Object.fromEntries(keys.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(keys.map((h, i) => [h, val(r[i])])));
     return { text: JSON.stringify(out, null, 2), name: "data.json" };
   } }),
   c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened, columns in the order you want", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" }), tx("sep", "Nested field separator", "."), sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), { ...tx("joiner", "Join lists with", "; "), when: { key: "arr", is: ["join"] } }, tx("cols", "Columns (blank = all, in this order)", ""), tog("header", "Header row", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: ({ text, o }) => {
     const sep = String(o.sep) || ".";
-    const prep = (v: unknown): unknown => Array.isArray(v) ? (o.arr === "flat" ? v.map(prep) : o.arr === "join" ? v.map((x) => (x && typeof x === "object" ? JSON.stringify(x) : String(x))).join(String(o.joiner)) : JSON.stringify(v)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, prep(x)])) : v;
-    const data = json(text), list = Array.isArray(data) ? data : data && typeof data === "object" && Object.values(data).find(Array.isArray) ? (Object.values(data).find(Array.isArray) as unknown[]) : [data];
-    const rows = list.map((x) => (x && typeof x === "object" ? flatten(prep(x), "", {}, sep) : { value: x })).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/\[(\d+)\]/g, `${sep}$1`), v])));
+    let data: JsonNode;
+    try { data = parseJsonLossless(text); } catch (e) { return jsonError(text, e as Error); }
+    const entries = (node: { entries: { key: string; node: JsonNode }[] }) => Object.entries(Object.fromEntries(node.entries.map(({ key, node }) => [key, node])));
+    // Match the converter's existing single-property unwrapping without a parse/stringify round-trip.
+    let cur = data;
+    for (let i = 0; i < 4 && "entries" in cur; i++) {
+      const values = entries(cur);
+      if (values.length !== 1) break;
+      cur = values[0][1];
+    }
+    const firstList = "entries" in data ? entries(data).find(([, value]) => "array" in value)?.[1] : undefined;
+    const list = "array" in cur ? cur.array : firstList && "array" in firstList ? firstList.array : [data];
+    const scalar = (token: string): unknown => /^-?\d/.test(token) ? token : JSON.parse(token);
+    const prep = (node: JsonNode): unknown => "token" in node ? scalar(node.token) :
+      "entries" in node ? Object.fromEntries(entries(node).map(([key, value]) => [key, prep(value)])) :
+      o.arr === "flat" ? node.array.map(prep) :
+      o.arr === "join" ? node.array.map((x) => "token" in x ? String(scalar(x.token)) : printJsonLossless(x)).join(String(o.joiner)) :
+      printJsonLossless(node);
+    const rows = list.map((x) => ("token" in x ? { value: prep(x) } : flatten(prep(x), "", {}, sep))).map((r) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/\[(\d+)\]/g, sep + "$1"), v])));
     const all = [...new Set(rows.flatMap((r) => Object.keys(r)))], want = String(o.cols).split(",").map((x) => x.trim()).filter(Boolean);
     const missing = want.filter((k) => !all.includes(k)); if (missing.length) return { error: km("No column called {names}. Columns: {cols}", { names: missing.map((m) => `“${m}”`).join(", "), cols: `${all.slice(0, 20).join(", ")}${all.length > 20 ? "…" : ""}` }) };
     const cols = want.length ? want : all, t = { head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) };
@@ -226,8 +337,8 @@ export const DATA_TOOLS: KitTool[] = [
     const t = T(text, { ...o, header: true });
     let rows = t.rows.map((r) => (o.trim ? r.map((x) => x.trim().replace(/\s{2,}/g, " ")) : r));
     if (o.empty) rows = rows.filter((r) => r.some((x) => x.trim()));
-    if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = r.join("\u0001"); if (seen.has(k)) return false; seen.add(k); return true; }); }
-    let head = t.head.map((h) => (o.snake ? h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : h.trim()));
+    if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; }); }
+    let head = t.head.map((h, i) => (o.snake ? (h.trim().normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "_").replace(/^_|_$/g, "") || `column_${i + 1}`) : h.trim()));
     if (o.emptyCols) { const keep = head.map((_, i) => rows.some((r) => r[i]?.trim())); head = head.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
     return { parts: [{ stats: [[km("Rows before"), t.rows.length], [km("Rows after"), rows.length]] }, ...([tableOut({ head, rows }, "clean.csv")] as Out[])] };
   } }),
@@ -238,24 +349,44 @@ export const DATA_TOOLS: KitTool[] = [
     const xi = colIndex(t, String(o.x));
     return { svg: chart(String(o.kind), t.rows.map((r) => r[xi]), ys.map((i) => ({ name: t.head[i], values: t.rows.map((r) => toNum(r[i] ?? "") || 0) })), String(o.title), { w: +o.w, h: +o.h }), name: "chart.svg" };
   } }),
-  c({ slug: "csv-duplicates", name: "CSV Duplicate Finder", desc: "Find and remove duplicate rows, by all or chosen columns", opts: [delimOpt, tx("cols", "Compare columns (empty = all)", "name,city"), sel("keep", "Output", [["unique", "Rows without duplicates"], ["dupes", "Only the duplicates"]])], run: ({ text, o }) => {
+  c({ slug: "csv-duplicates", name: "CSV Duplicate Finder", desc: "Find and remove duplicate rows, by all or chosen columns", opts: [delimOpt, tx("cols", "Compare columns (empty = all)", "name,city"), sel("keep", "Output", [["unique", "Rows without duplicates"], ["last", "Keep last matching row"], ["dupes", "Only the duplicates"]])], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const idx = String(o.cols).trim() ? String(o.cols).split(",").map((s) => colIndex(t, s)) : t.head.map((_, i) => i);
-    const count = new Map<string, number>();
-    const key = (r: string[]) => idx.map((i) => (r[i] ?? "").trim().toLowerCase()).join("\u0001");
-    for (const r of t.rows) count.set(key(r), (count.get(key(r)) ?? 0) + 1);
-    const seen = new Set<string>();
-    const rows = o.keep === "dupes" ? t.rows.filter((r) => count.get(key(r))! > 1) : t.rows.filter((r) => { const k = key(r); if (seen.has(k)) return false; seen.add(k); return true; });
-    return { parts: [{ stats: [[km("Rows"), t.rows.length], [km("Duplicate rows"), t.rows.length - count.size]] }, tableOut({ head: t.head, rows }, "deduped.csv")] };
+    const { rows, duplicates } = duplicateRows(t.rows, idx, o.keep);
+    return { parts: [{ stats: [[km("Rows"), t.rows.length], [km("Duplicate rows"), duplicates]] }, tableOut({ head: t.head, rows }, "deduped.csv")] };
   } }),
-  c({ slug: "csv-missing", name: "CSV Missing Values", desc: "Find empty cells, and fill or drop them", opts: [delimOpt, sel("act", "Then", [["report", "Just report"], ["drop", "Drop rows with gaps"], ["fill", "Fill with a value"], ["mean", "Fill numbers with the column mean"]]), tx("fill", "Fill value", "N/A")], run: ({ text, o }) => {
+  c({ slug: "csv-missing", name: "CSV Missing Values", desc: "Find empty cells, and fill or drop them", opts: [delimOpt, sel("act", "Then", [["report", "Just report"], ["drop", "Drop rows with gaps"], ["fill", "Fill with a value"], ["mean", "Fill numbers with the column mean"]]), { ...sel("meanFormat", "Number format", [["us", "1,234.56"], ["eu", "1.234,56"], ["plain-dot", "1234.56"], ["plain-comma", "1234,56"]]), when: { key: "act", is: ["mean"] } }, tx("fill", "Fill value", "N/A")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const missing = t.head.map((h, i) => [h, t.rows.filter((r) => !(r[i] ?? "").trim()).length, `${fmt((t.rows.filter((r) => !(r[i] ?? "").trim()).length / Math.max(1, t.rows.length)) * 100, 1)}%`]);
     const report: Out = { table: { head: [km("Column"), km("Missing"), km("Share")], rows: missing } };
     if (o.act === "report") return report;
     let rows = t.rows;
     if (o.act === "drop") rows = rows.filter((r) => r.every((x) => x.trim()));
-    else rows = rows.map((r) => r.map((x, i) => { if (x.trim()) return x; if (o.act === "mean") { const s = stats(t.rows.map((rr) => rr[i]).filter((v) => v.trim() && isNum(v)).map(toNum)); return s ? String(+s.mean.toFixed(4)) : String(o.fill); } return String(o.fill); }));
+    else if (o.act === "mean") {
+      const requested = String(o.meanFormat ?? "us");
+      const style = ["us", "eu", "plain-dot", "plain-comma"].includes(requested) ? requested : "us";
+      const comma = style === "eu" || style === "plain-comma";
+      const fills = t.head.map(() => String(o.fill));
+      for (let i = 0; i < t.head.length; i++) {
+        if (!rows.some((r) => !(r[i] ?? "").trim())) continue;
+        const nums: number[] = [];
+        let invalid = 0;
+        for (const r of rows) {
+          const raw = r[i] ?? "";
+          if (!raw.trim()) continue;
+          const parsed = meanToken(raw, style);
+          if (parsed !== null) nums.push(parsed);
+          else if (numericLike(raw)) invalid++;
+        }
+        if (invalid) return { error: km("Column {col}: {n} values do not match the selected number format. Check the number format.", { col: t.head[i], n: invalid }) };
+        const mean = meanNumber(nums);
+        if (mean !== null) {
+          const rounded = String(+mean.toFixed(4));
+          fills[i] = comma ? rounded.replace(".", ",") : rounded;
+        }
+      }
+      rows = rows.map((r) => r.map((x, i) => x.trim() ? x : fills[i]));
+    } else rows = rows.map((r) => r.map((x) => x.trim() ? x : String(o.fill)));
     return { parts: [report, tableOut({ head: t.head, rows }, "filled.csv")] };
   } }),
   // One report for everything that's wrong with a table, then a cleaned copy (src/lib/kit/lib/quality.ts).
@@ -319,7 +450,7 @@ export const DATA_TOOLS: KitTool[] = [
     let rows = t.rows;
     if (String(o.fcol).trim()) {
       const i = colIndex(t, String(o.fcol)), v = String(o.fval).toLowerCase();
-      rows = rows.filter((r) => { const x = (r[i] ?? "").trim(), xl = x.toLowerCase(); switch (o.op) { case "contains": return xl.includes(v); case "eq": return xl === v; case "neq": return xl !== v; case "gt": return toNum(x) > +v; case "lt": return toNum(x) < +v; case "empty": return !x; default: return !!x; } });
+      rows = rows.filter((r) => { const x = (r[i] ?? "").trim(), xl = x.toLowerCase(); switch (o.op) { case "contains": return xl.includes(v); case "eq": return xl === v; case "neq": return xl !== v; case "gt": return isNum(x) && isNum(v) && toNum(x) > toNum(v); case "lt": return isNum(x) && isNum(v) && toNum(x) < toNum(v); case "empty": return !x; default: return !!x; } });
     }
     if (String(o.sort).trim()) { const i = colIndex(t, String(o.sort)); const ty = columnType(rows.map((r) => r[i])), num = ty === "integer" || ty === "number"; const coll = new Intl.Collator(undefined, { numeric: true });
       // Dates sort as y-m-d text (parseFloat would read only the year); d/m/y unless a middle part > 12 says m/d/y.
@@ -333,16 +464,19 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "csv-to-tsv", name: "CSV to TSV", desc: "Comma-separated to tab-separated (pastes straight into spreadsheets)", sample: "name,city\nAda,London\nLin,\"Oslo, Norway\"", opts: [delimOpt, tog("trim", "Trim spaces in cells"), tog("flat", "Turn line breaks inside cells into spaces", true)], run: ({ text, o }) => { let r = parseCsv(text, String(o.delim) || undefined); if (o.trim) r = r.map((x) => x.map((c) => c.trim())); if (o.flat) r = r.map((x) => x.map((c) => c.replace(/\s*\r?\n\s*/g, " ").replace(/\t/g, " "))); return { text: toCsv(r, "\t"), name: "data.tsv" }; } }),
   c({ slug: "csv-delimiter-converter", name: "CSV Delimiter Converter", desc: "Switch between comma, semicolon, tab and pipe", opts: [delimOpt, sel("to", "Convert to", [[";", "Semicolon"], [",", "Comma"], ["\t", "Tab"], ["|", "Pipe"]])], run: ({ text, o }) => ({ text: toCsv(parseCsv(text, String(o.delim) || undefined), String(o.to)), name: "data.csv" }) }),
   c({ slug: "csv-validator", name: "CSV Validator", desc: "Find rows with the wrong number of columns and broken quotes", sample: "a,b,c\n1,2,3\n4,5\n6,\"7,8\n9,10,11", opts: [delimOpt], run: ({ text, o }) => {
-    const rows = parseCsv(text, String(o.delim) || undefined);
+    const { rows, unclosedQuote, misplacedQuotes } = inspectCsv(text, String(o.delim) || undefined);
     const w = rows[0]?.length ?? 0;
     const bad = rows.map((r, i) => [i + 1, r.length, r.join(" | ").slice(0, 80)]).filter((r) => r[1] !== w);
-    const quotes = (text.match(/"/g) ?? []).length % 2 ? km("Unbalanced quotes: a quoted cell never closes") : km("Balanced");
+    const quotes = unclosedQuote ? km("Unbalanced quotes: a quoted cell never closes") : misplacedQuotes ? km("Unexpected “{ch}”.", { ch: '"' }) : km("Balanced");
     return { parts: [{ stats: [[km("Rows"), rows.length], [km("Columns (header)"), w], [km("Rows with a different count"), bad.length], [km("Quotes"), quotes]] }, ...(bad.length ? [{ table: { head: [km("Row"), km("Columns"), km("Content")], rows: bad } } as Out] : [])] };
   } }),
   c({ slug: "csv-formatter", name: "CSV to Text Table", desc: "Line up a CSV as a readable plain-text, Markdown or HTML table", opts: [delimOpt, sel("as", "Format", [["ascii", "Plain text"], ["md", "Markdown"], ["html", "HTML"]])], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const all = [t.head, ...t.rows];
-    if (o.as === "md") return { text: [`| ${t.head.join(" | ")} |`, `| ${t.head.map((_, i) => (columnType(t.rows.map((r) => r[i])) === "text" ? "---" : "--:")).join(" | ")} |`, ...t.rows.map((r) => `| ${r.map((x) => x.replace(/\|/g, "\\|")).join(" | ")} |`)].join("\n"), name: "table.md" };
+    if (o.as === "md") {
+      const md = (s: string) => s.replace(/[&<>\\*_`\[\]~]/g, (ch) => "&#" + ch.charCodeAt(0) + ";").replace(/\|/g, "\\|").replace(/\r\n|\r|\n/g, "<br>");
+      return { text: [`| ${t.head.map(md).join(" | ")} |`, `| ${t.head.map((_, i) => (columnType(t.rows.map((r) => r[i])) === "text" ? "---" : "--:")).join(" | ")} |`, ...t.rows.map((r) => `| ${r.map(md).join(" | ")} |`)].join("\n"), name: "table.md" };
+    }
     if (o.as === "html") { const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); return { text: `<table>\n  <thead><tr>${t.head.map((h) => `<th>${e(h)}</th>`).join("")}</tr></thead>\n  <tbody>\n${t.rows.map((r) => `    <tr>${r.map((x) => `<td>${e(x)}</td>`).join("")}</tr>`).join("\n")}\n  </tbody>\n</table>`, name: "table.html" }; }
     const w = t.head.map((_, i) => all.reduce((m, r) => Math.max(m, [...(r[i] ?? "")].length), 0)); // no spread: big files overflow the stack
     const line = `+${w.map((x) => "-".repeat(x + 2)).join("+")}+`;
@@ -351,12 +485,27 @@ export const DATA_TOOLS: KitTool[] = [
   } }),
   c({ slug: "csv-transpose", name: "CSV Transpose", desc: "Swap rows and columns", opts: [delimOpt], run: ({ text, o }) => { const r = parseCsv(text, String(o.delim) || undefined); const w = r.reduce((m, x) => Math.max(m, x.length), 0); return { text: toCsv(Array.from({ length: w }, (_, i) => r.map((x) => x[i] ?? ""))), name: "transposed.csv" }; } }),
   c({ slug: "csv-column-extractor", name: "CSV Column Extractor", desc: "Keep only the columns you name, in your order", opts: [delimOpt, tx("cols", "Columns", "name,city")], run: ({ text, o }) => { const t = T(text, { ...o, header: true }); const idx = String(o.cols).split(",").map((s) => colIndex(t, s)); return tableOut({ head: idx.map((i) => t.head[i]), rows: t.rows.map((r) => idx.map((i) => r[i])) }, "columns.csv"); } }),
-  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("mode", "Combine", [["stack", "Stack the rows"], ["join", "Join on a key column"]]), { ...sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), when: { key: "mode", is: ["stack"] } }, { ...tog("src", "Add a column with the file name"), when: { key: "mode", is: ["stack"] } }, { ...tog("dupes", "Drop duplicate rows"), when: { key: "mode", is: ["stack"] } }, { ...tx("key", "Key column in the first file", ""), when: { key: "mode", is: ["join"] }, help: "Its name, or its number counting from 1. The first file is kept; the others add their columns." }, { ...tx("key2", "Key column in the other files", ""), when: { key: "mode", is: ["join"] }, help: "Leave blank if it has the same name as the first." }, { ...sel("kind", "Keep", [["left", "Every row of the first file"], ["inner", "Only rows that match"], ["full", "Rows of every file"]]), when: { key: "mode", is: ["join"] } }, { ...tog("fuzzy", "Fuzzy match (Ltd = Limited, small typos)", true), when: { key: "mode", is: ["join"] } }, { ...tog("all", "Repeat the row for each match (not just the first)"), when: { key: "mode", is: ["join"] } }, sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
+  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("mode", "Combine", [["stack", "Stack the rows"], ["join", "Join on a key column"]]), { ...sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), when: { key: "mode", is: ["stack"] } }, { ...tog("src", "Add a column with the file name"), when: { key: "mode", is: ["stack"] } }, { ...tog("dupes", "Drop duplicate rows"), when: { key: "mode", is: ["stack"] } }, { ...tx("key", "Key column in the first file", ""), when: { key: "mode", is: ["join"] }, help: "Its name, or its number counting from 1. The first file is kept; the others add their columns." }, { ...tx("key2", "Key column in the other files", ""), when: { key: "mode", is: ["join"] }, help: "Leave blank if it has the same name as the first." }, { ...tog("composite", "Match on multiple columns"), when: { key: "mode", is: ["join"] } }, { ...ta("keys", "Additional key columns in the first file", ""), when: { key: "composite", is: [true] }, help: "One column name or number per line, in matching order." }, { ...ta("keys2", "Additional key columns in the other files", ""), when: { key: "composite", is: [true] }, help: "Leave blank to use the same names as in the first file." }, { ...sel("kind", "Keep", [["left", "Every row of the first file"], ["inner", "Only rows that match"], ["full", "Rows of every file"]]), when: { key: "mode", is: ["join"] } }, { ...sel("keyMatch", "Key matching", [["exact", "Exact keys"], ["normalized", "Ignore case, accents and punctuation"], ["fuzzy", "Match by similarity"]]), when: { key: "mode", is: ["join"] } }, { ...rg("confidence", "Minimum similarity", 84, 50, 100, 1, "%"), when: { key: "keyMatch", is: ["fuzzy"] } }, { ...sel("duplicates", "When several rows match", [["review", "Pause and show conflicts"], ["first", "Use the first match"], ["all", "Keep all matches"]]), when: { key: "mode", is: ["join"] } }, sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
     if (files.length < 2) return { error: km("Add two or more CSV files.") };
     const ts = await Promise.all(files.map(async (f) => table(await f.text())));
     if (o.mode === "join") return joinFiles(files, ts, o);
-    const head = o.match === "pos" ? ts[0].head.map((h, i) => h || `Column ${i + 1}`).concat(Array.from({ length: Math.max(0, ...ts.map((t) => t.head.length)) - ts[0].head.length }, (_, i) => `Column ${ts[0].head.length + i + 1}`)) : [...new Set(ts.flatMap((t) => t.head))];
-    let rows = ts.flatMap((t, fi) => t.rows.map((r) => [...(o.match === "pos" ? head.map((_, i) => r[i] ?? "") : head.map((h) => r[t.head.indexOf(h)] ?? "")), ...(o.src ? [files[fi].name] : [])]));
+    // Pair duplicate labels by occurrence, just as unique labels are paired by name.
+    const columns = ts.map(({ head }) => {
+      const counts = new Map<string, number>();
+      return head.map((name, i) => {
+        const occurrence = counts.get(name) ?? 0;
+        counts.set(name, occurrence + 1);
+        return { name, key: JSON.stringify([name, occurrence]), i };
+      });
+    });
+    const names = new Map<string, string>();
+    for (const cols of columns) for (const col of cols) names.set(col.key, col.name);
+    const head = o.match === "pos" ? ts[0].head.map((h, i) => h || `Column ${i + 1}`).concat(Array.from({ length: Math.max(0, ...ts.map((t) => t.head.length)) - ts[0].head.length }, (_, i) => `Column ${ts[0].head.length + i + 1}`)) : [...names.values()];
+    let rows = ts.flatMap((t, fi) => {
+      const byKey = new Map(columns[fi].map(({ key, i }) => [key, i]));
+      const indices = o.match === "pos" ? head.map((_, i) => i) : [...names.keys()].map((key) => byKey.get(key) ?? -1);
+      return t.rows.map((r) => [...indices.map((i) => r[i] ?? ""), ...(o.src ? [files[fi].name] : [])]);
+    });
     const before = rows.length; if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = JSON.stringify(o.src ? r.slice(0, -1) : r); if (seen.has(k)) return false; seen.add(k); return true; }); }
     const H = o.src ? [...head, "Source file"] : head;
     return { parts: [{ stats: [[km("Files"), files.length], [km("Rows"), rows.length], ...(o.dupes ? [[km("Duplicates dropped"), before - rows.length] as [string, number]] : []), [km("Columns"), H.length]] }, { table: { head: H, rows: rows.slice(0, 500) } }, { text: toCsv([H, ...rows], String(o.delim)), name: "merged.csv" }] };
@@ -365,31 +514,66 @@ export const DATA_TOOLS: KitTool[] = [
     const t = table(await files[0].text()), base = files[0].name.replace(/\.\w+$/, ""), csv = (rows: string[][]) => new Blob([toCsv(o.header ? [t.head, ...rows] : rows)], { type: "text/csv" });
     if (!t.rows.length) return { error: km("That CSV has a header but no rows.") };
     let groups: [string, string[][]][];
-    if (o.by === "col") { const ci = /^\d+$/.test(String(o.col)) ? +o.col - 1 : t.head.indexOf(String(o.col)); if (ci < 0 || ci >= t.head.length) return { error: km("No column “{name}”. Columns: {cols}", { name: String(o.col), cols: t.head.join(", ") }) }; const m = new Map<string, string[][]>(); for (const r of t.rows) { const k = r[ci] ?? ""; if (!m.has(k)) m.set(k, []); m.get(k)!.push(r); } if (m.size > 2000) return { error: km("That column has {n} different values; pick one with fewer.", { n: m.size }) }; groups = [...m].map(([k, rows]) => [`${base}-${(k || "blank").replace(/[^\w.-]+/g, "_").slice(0, 60)}`, rows]); }
-    else { const size = o.by === "parts" ? Math.ceil(t.rows.length / Math.max(2, +o.k)) : Math.max(1, +o.n); groups = Array.from({ length: Math.ceil(t.rows.length / size) }, (_, i) => [`${base}-part${String(i + 1).padStart(String(Math.ceil(t.rows.length / size)).length, "0")}`, t.rows.slice(i * size, (i + 1) * size)]); }
-    return { parts: [{ stats: [[km("Files"), groups.length], [km("Rows"), t.rows.length], [km("Largest file"), km("{n|one:# row|other:# rows}", { n: Math.max(...groups.map((g) => g[1].length)) })]] }, { files: groups.map(([n, rows]) => ({ name: `${n}.csv`, blob: csv(rows) })), zip: `${base}-split.zip` }] };
+    if (o.by === "col") {
+      const ci = colAt(t, String(o.col));
+      if (ci < 0 || ci >= t.head.length) return { error: km("No column “{name}”. Columns: {cols}", { name: String(o.col), cols: t.head.join(", ") }) };
+      const grouped = new Map<string, string[][]>();
+      for (const r of t.rows) {
+        const key = r[ci] ?? "", group = grouped.get(key);
+        if (group) group.push(r);
+        else grouped.set(key, [r]);
+      }
+      if (grouped.size > 2000) return { error: km("That column has {n} different values; pick one with fewer.", { n: grouped.size }) };
+      groups = [...grouped].map(([k, rows]) => [`${base}-${(k || "blank").slice(0, 60)}`, rows]);
+    } else {
+      const parts = o.by === "parts", size = Math.max(1, Math.floor(num(o.n, 1000)));
+      const count = parts ? Math.min(t.rows.length, Math.max(2, Math.min(1000, Math.floor(num(o.k, 4))))) : Math.ceil(t.rows.length / size);
+      const perFile = Math.floor(t.rows.length / count), remainder = t.rows.length % count;
+      let start = 0;
+      groups = Array.from({ length: count }, (_, i) => {
+        const end = start + (parts ? perFile + Number(i < remainder) : size);
+        const rows = t.rows.slice(start, end);
+        start = end;
+        return [`${base}-part${String(i + 1).padStart(String(count).length, "0")}`, rows];
+      });
+    }
+    const used = new Set<string>(), largest = groups.reduce((max, [, rows]) => Math.max(max, rows.length), 0);
+    return { parts: [{ stats: [[km("Files"), groups.length], [km("Rows"), t.rows.length], [km("Largest file"), km("{n|one:# row|other:# rows}", { n: largest })]] }, { files: groups.map(([n, rows]) => ({ name: uniqueCsvName(n, used), blob: csv(rows) })), zip: `${base}-split.zip` }] };
   } }),
   c({ slug: "excel-to-csv", name: "Excel to CSV", desc: "Sheets of an .xlsx file as CSV: all of them or one, with the delimiter and dates you choose", input: "file", accept: ".xlsx", live: true, opts: [tx("sheet", "Sheet (blank = every sheet)", ""), sel("delim", "Delimiter", [[",", "Comma"], [";", "Semicolon"], ["\t", "Tab"]]), tog("skipEmpty", "Skip empty sheets", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: async ({ files, o }) => {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     try { await wb.xlsx.load(await files[0].arrayBuffer()); } catch { return { error: km("That file couldn't be read as .xlsx. Old .xls files: open and save them as .xlsx first.") }; }
-    const out: { name: string; blob: Blob }[] = [], names: string[] = [];
-    let first: Table | null = null;
-    const want = String(o.sheet ?? "").trim();
-    // A number is the sheet's place, as the tabs show it. ExcelJS's sheet id is internal (in a
-    // workbook whose sheets were moved or re-added, id 1 can be a later sheet), and eachSheet
-    // goes in id order; worksheets is in the tabs' order.
-    wb.worksheets.forEach((ws, i) => {
-      names.push(ws.name);
-      if (want && ws.name.toLowerCase() !== want.toLowerCase() && String(i + 1) !== want) return;
+    const out: { name: string; blob: Blob }[] = [], used = new Set<string>();
+    let first: Table | null = null, singleText = "";
+    const want = String(o.sheet ?? "").trim(), names = wb.worksheets.map((ws) => ws.name);
+    // ExcelJS's internal sheet ID isn't its position in the tab order. An
+    // exact name (including a numeric name) selects that tab unambiguously.
+    const selected = names.findIndex((name) => name.toLowerCase() === want.toLowerCase());
+    const index = want ? (selected >= 0 ? selected : /^\d+$/.test(want) ? +want - 1 : -1) : -1;
+    if (want && (index < 0 || index >= names.length)) return { error: km("No sheet called “{name}”. Sheets: {names}", { name: want, names: names.join(", ") }) };
+    for (const [i, ws] of wb.worksheets.entries()) {
+      if (want && i !== index) continue;
       const rows: string[][] = [];
-      ws.eachRow({ includeEmpty: false }, (row) => { rows.push(Array.from((row.values as unknown[]).slice(1), cellText)); /* Array.from: values is sparse where cells are empty */ });
-      if (!rows.length && o.skipEmpty) return;
+      ws.eachRow({ includeEmpty: false }, (row, number) => {
+        // Preserve interior/leading gaps without walking an entirely empty tab.
+        while (rows.length + 1 < number) rows.push([""]);
+        rows.push(Array.from((row.values as unknown[]).slice(1), cellText));
+      });
+      if (!rows.length && o.skipEmpty) continue;
       if (!first && rows.length) first = { head: rows[0], rows: rows.slice(1) };
-      out.push({ name: `${ws.name.replace(/[^\w.-]+/g, "_")}.csv`, blob: new Blob([(o.bom ? "﻿" : "") + toCsv(rows, String(o.delim))], { type: "text/csv" }) });
-    });
-    if (!out.length) return { error: want ? km("No sheet called “{name}”. Sheets: {names}", { name: want, names: names.join(", ") }) : km("Every sheet is empty.") };
-    return { parts: [{ stats: [[km("Sheets"), km("{n} of {total}", { n: out.length, total: names.length })]] }, ...(first ? [{ table: first } as Out] : []), out.length === 1 ? { text: await out[0].blob.text(), name: out[0].name } : { files: out, zip: "sheets.zip" }] };
+      const selectedRows = o.headRow === false ? rows.slice(1) : rows;
+      const exportRows = o.trim ? selectedRows.map((r) => r.map((v) => v.trim())) : selectedRows;
+      const d = String(o.delim), data = o.all
+        ? exportRows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(d)).join("\n")
+        : toCsv(exportRows, d);
+      const content = (o.bom ? "\ufeff" : "") + data;
+      if (!out.length) singleText = content;
+      out.push({ name: uniqueCsvName(ws.name, used), blob: new Blob([content], { type: "text/csv" }) });
+      if (o.firstSheet) break;
+    }
+    if (!out.length) return { error: km("Every sheet is empty.") };
+    return { parts: [{ stats: [[km("Sheets"), km("{n} of {total}", { n: out.length, total: names.length })]] }, ...(first ? [{ table: first } as Out] : []), out.length === 1 ? { text: singleText, name: out[0].name } : { files: out, zip: "sheets.zip" }] };
   } }),
   c({ slug: "csv-to-excel", name: "CSV to Excel", desc: "Turn CSV into a formatted .xlsx with typed numbers", opts: [delimOpt, tx("sheet", "Sheet name", "Sheet1"), tog("bold", "Bold header and freeze it", true)], run: async ({ text, o }) => {
     const t = T(text, { ...o, header: true });
@@ -397,21 +581,25 @@ export const DATA_TOOLS: KitTool[] = [
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(String(o.sheet) || "Sheet1");
     ws.addRow(t.head);
-    for (const r of t.rows) ws.addRow(r.map((v) => (isNum(v) && !/^0\d/.test(v.trim()) ? toNum(v) : v)));
+    for (const r of t.rows) ws.addRow(r.map(excelNumberOrText));
     if (o.bold) { ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }]; }
     ws.columns.forEach((col, i) => { col.width = Math.min(50, [t.head[i], ...t.rows.map((r) => r[i])].reduce((m, x) => Math.max(m, String(x ?? "").length + 2), 8)); });
     const buf = await wb.xlsx.writeBuffer();
     return { files: [{ name: "data.xlsx", blob: new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }) }] };
   } }),
-  c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42, 95", opts: [nm("dp", "Decimal places", 6, 0, 12), { ...tx("pct", "Percentiles", "90, 95", "e.g. 10, 90, 99"), help: "Any numbers from 0 to 100, separated by commas." }, tog("outliers", "List outliers (beyond 1.5 × IQR from the quartiles)", true)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; const dp = Math.min(12, Math.max(0, Math.round(+o.dp || 0))); const pcts = String(o.pct ?? "").split(/[,\s]+/).map(Number).filter((p) => p >= 0 && p <= 100 && String(p) !== "").slice(0, 20); const iqr = s.q3 - s.q1, lo = s.q1 - 1.5 * iqr, hi = s.q3 + 1.5 * iqr, outl = s.sorted.filter((x) => x < lo || x > hi); return { parts: [{ stats: [[km("Count"), s.n], [km("Sum"), fmt(s.sum, dp)], [km("Mean"), fmt(s.mean, dp)], [km("Median"), fmt(s.median, dp)], [km("Mode"), s.mode.length ? s.mode.map((x) => fmt(x, dp)).join(", ") : km("None")], [km("Min"), fmt(s.min, dp)], [km("Max"), fmt(s.max, dp)], [km("Range"), fmt(s.range, dp)], ["Q1", fmt(s.q1, dp)], ["Q3", fmt(s.q3, dp)], ["IQR", fmt(s.q3 - s.q1, dp)], [km("Std dev (sample)"), fmt(s.sd, dp)], [km("Std dev (population)"), fmt(s.psd, dp)], [km("Variance (sample)"), fmt(s.variance, dp)], [km("Geometric mean"), s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), dp) : "—"], [km("Coefficient of variation"), s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"], ...pcts.map((p) => [km("Percentile {p}", { p }), fmt(s.q(p / 100), dp)] as [string, string]), ...(o.outliers ? [[km("Outliers"), outl.length ? `${outl.length}: ${outl.slice(0, 30).map((x) => fmt(x, dp)).join(", ")}${outl.length > 30 ? "…" : ""}` : km("None")] as [string, string]] : [])] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
+  c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42, 95", opts: [nm("dp", "Decimal places", 6, 0, 12), { ...tx("pct", "Percentiles", "90, 95", "e.g. 10, 90, 99"), help: "Any numbers from 0 to 100, separated by commas." }, tog("outliers", "List outliers (beyond 1.5 × IQR from the quartiles)", true)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; const dp = Math.min(12, Math.max(0, Math.round(+o.dp || 0))); const pcts = String(o.pct ?? "").split(/[,\s]+/).filter(Boolean).map(Number).filter((p) => p >= 0 && p <= 100).slice(0, 20); const iqr = s.q3 - s.q1, lo = s.q1 - 1.5 * iqr, hi = s.q3 + 1.5 * iqr, outl = s.sorted.filter((x) => x < lo || x > hi); return { parts: [{ stats: [[km("Count"), s.n], [km("Sum"), fmt(s.sum, dp)], [km("Mean"), fmt(s.mean, dp)], [km("Median"), fmt(s.median, dp)], [km("Mode"), s.mode.length ? s.mode.map((x) => fmt(x, dp)).join(", ") : km("None")], [km("Min"), fmt(s.min, dp)], [km("Max"), fmt(s.max, dp)], [km("Range"), fmt(s.range, dp)], ["Q1", fmt(s.q1, dp)], ["Q3", fmt(s.q3, dp)], ["IQR", fmt(s.q3 - s.q1, dp)], [km("Std dev (sample)"), fmt(s.sd, dp)], [km("Std dev (population)"), fmt(s.psd, dp)], [km("Variance (sample)"), fmt(s.variance, dp)], [km("Geometric mean"), s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), dp) : "—"], [km("Coefficient of variation"), s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"], ...pcts.map((p) => [km("Percentile {p}", { p }), fmt(s.q(p / 100), dp)] as [string, string]), ...(o.outliers ? [[km("Outliers"), outl.length ? `${outl.length}: ${outl.slice(0, 30).map((x) => fmt(x, dp)).join(", ")}${outl.length > 30 ? "…" : ""}` : km("None")] as [string, string]] : [])] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
   c({ slug: "standard-deviation", name: "Standard Deviation Calculator", desc: "Sample and population standard deviation, step by step", sample: "4, 8, 15, 16, 23, 42", run: ({ text }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; return { parts: [{ stats: [[km("Sample SD (s)"), fmt(s.sd, 6)], [km("Population SD (σ)"), fmt(s.psd, 6)], [km("Mean"), fmt(s.mean, 6)], [km("Sample variance"), fmt(s.variance, 6)], [km("Population variance"), fmt(s.pvariance, 6)], [km("Count"), s.n]] }, { table: { head: ["x", km("x − mean"), km("(x − mean)²")], rows: s.sorted.map((x) => [x, fmt(x - s.mean, 4), fmt((x - s.mean) ** 2, 4)]) } }] }; } }),
   c({ slug: "percentile-calculator", name: "Percentile Calculator", desc: "Any percentile of a data set, and a value's percentile rank", sample: "55 61 64 68 70 72 75 78 81 85 88 90 94", opts: [nm("p", "Percentile", 90, 0, 100), nm("v", "Percentile rank of value", 80)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: km("Enter some numbers.") }; const rank = (s.sorted.filter((x) => x < +o.v).length + 0.5 * s.sorted.filter((x) => x === +o.v).length) / s.n * 100; return { parts: [{ stats: [[`P${o.p}`, fmt(s.q(+o.p / 100), 4)], [km("Rank of {v}", { v: String(o.v) }), km("{n}th", { n: fmt(rank, 1) })], ["P25", fmt(s.q1, 4)], [km("P50 (median)"), fmt(s.median, 4)], ["P75", fmt(s.q3, 4)]] }, { table: { head: [km("Percentile"), km("Value")], rows: [1, 5, 10, 25, 50, 75, 90, 95, 99].map((p) => [`P${p}`, fmt(s.q(p / 100), 4)]) } }] }; } }),
   c({ slug: "correlation-calculator", name: "Correlation and Regression", desc: "Pearson and Spearman correlation, R² and the best-fit line for any two columns, with a scatter chart", sample: "x,y\n1,2.1\n2,3.9\n3,6.2\n4,7.8\n5,10.1", opts: [delimOpt, tx("x", "X column (name or number)", "1"), tx("y", "Y column (name or number)", "2"), tog("header", "First row is a header", true), nm("dp", "Decimals", 4, 0, 12)], run: ({ text, o }) => {
     const t = T(text, { ...o, header: o.header !== false });
     const col = (v: unknown) => { const k = String(v ?? "").trim(); return /^\d+$/.test(k) ? +k - 1 : t.head.findIndex((h) => h.toLowerCase() === k.toLowerCase()); };
     const xi = col(o.x), yi = col(o.y);
-    if (xi < 0 || yi < 0) return { error: km("No column “{name}”. Columns: {cols}", { name: String(xi < 0 ? o.x : o.y), cols: t.head.join(", ") }) };
-    const pts = t.rows.map((r) => [toNum(r[xi] ?? ""), toNum(r[yi] ?? "")]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+    const invalid = (index: number) => index < 0 || index >= t.head.length;
+    if (invalid(xi) || invalid(yi)) return { error: km("No column “{name}”. Columns: {cols}", { name: String(invalid(xi) ? o.x : o.y), cols: t.head.join(", ") }) };
+    // A text code like "99px" is not a measurement of 99. Require the full
+    // cell to be numeric, while still accepting grouped numbers and exponents.
+    const strictNumber = (value = "") => isNum(value) ? Number(value.replace(/,/g, "")) : NaN;
+    const pts = t.rows.map((r) => [strictNumber(r[xi]), strictNumber(r[yi])]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
     const n = pts.length; if (n < 2) return { error: km("Need at least two rows where both columns hold numbers.") };
     const dp = Math.round(+o.dp);
     const pear = (P: number[][]) => { const mx = P.reduce((a, p) => a + p[0], 0) / n, my = P.reduce((a, p) => a + p[1], 0) / n; const sxy = P.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0), sxx = P.reduce((a, p) => a + (p[0] - mx) ** 2, 0), syy = P.reduce((a, p) => a + (p[1] - my) ** 2, 0); return { r: sxy / Math.sqrt(sxx * syy), b: sxy / sxx, a: my - (sxy / sxx) * mx, sxx, syy }; };
@@ -461,7 +649,7 @@ const TSV_SAMPLE = "name\tcity\nAda\tLondon\nLin\tOslo, Norway";
 export function sniff(text: string): string {
   const t = text.trim(), first = t.split(/\r?\n/, 1)[0] ?? "";
   // One JSON value a line (JSON Lines), when the whole isn't JSON.
-  if (t.startsWith("{") && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
+  if (/^[{[]/.test(t) && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
   if (/^[[{]/.test(t)) return "json";
   if (/^<(!doctype html|html|table|body|div)\b/i.test(t) || (t.startsWith("<") && /<table[\s>]/i.test(t))) return "html";
   if (t.startsWith("<")) return "xml";
@@ -558,7 +746,8 @@ const convData: KitTool = c({
     sel("from", "From", DFROM, "auto"), sel("to", "Convert to", DTO, "json"),
     { ...delimOpt, ...on("from", ["auto", "csv"]) } as Opt,
     { ...hdr, ...on("to", ["json", "yaml", "xml", "toml", "ndjson"]) } as Opt,
-    { ...tx("sheet", "Sheet (blank = the first)", ""), ...on("from", ["xlsx"]) } as Opt,
+    { ...tx("sheet", "Sheet", ""), ...on("from", ["xlsx"]) } as Opt,
+    { ...tog("skipEmpty", "Skip empty sheets", true), ...on("from", ["xlsx"]) } as Opt,
     { ...tx("attr", "Attribute prefix", "@"), ...on("from", ["xml"]) } as Opt,
     { ...tx("textKey", "Key for mixed text", "#text"), ...on("from", ["xml"]) } as Opt,
     { ...tog("arrays", "Always use arrays for repeated-name elements"), ...on("from", ["xml"]) } as Opt,
@@ -567,7 +756,7 @@ const convData: KitTool = c({
     { ...tog("min", "Minify"), ...on("to", ["json"]) } as Opt,
     { ...tog("sort", "Sort keys A to Z"), ...on("to", ["json", "yaml"]) } as Opt,
     { ...tog("start", "Start with ---"), ...on("to", ["yaml"]) } as Opt,
-    { ...sel("odelim", "Separate with", [[",", "Commas"], [";", "Semicolons (European Excel)"], ["|", "Pipe"]]), ...on("to", ["csv"]) } as Opt,
+    { ...sel("odelim", "Separate with", [[",", "Commas"], [";", "Semicolons (European Excel)"], ["\t", "Tab"], ["|", "Pipe"]]), ...on("to", ["csv"]) } as Opt,
     { ...tog("all", "Quote every cell"), ...on("to", ["csv"]) } as Opt,
     { ...tog("trim", "Trim spaces in cells"), ...on("to", ["csv", "tsv"]) } as Opt,
     { ...tog("flat", "Turn line breaks inside cells into spaces", true), ...on("to", ["tsv"]) } as Opt,
@@ -580,6 +769,7 @@ const convData: KitTool = c({
     { ...tx("sheetName", "Sheet name", "Sheet1"), ...on("to", ["xlsx"]) } as Opt,
     { ...tog("bold", "Bold header and freeze it", true), ...on("to", ["xlsx"]) } as Opt,
     { ...tx("root", "Root element", "root"), ...on("to", ["xml"]) } as Opt,
+    { ...tx("jsonlPath", "Array path (optional)", "", "For example: /data/rows"), ...on("to", ["ndjson"]), help: "Leave blank to write each item in a top-level array as a line, or a whole object as one line. To export a nested array instead, enter its path." } as Opt,
     { ...tx("table", "Table", "people"), ...on("to", ["sql"]) } as Opt,
     { ...tog("create", "Add CREATE TABLE", true), ...on("to", ["sql"]) } as Opt,
     { ...tog("batch", "One multi-row INSERT", true), ...on("to", ["sql"]) } as Opt,
@@ -589,8 +779,12 @@ const convData: KitTool = c({
     let from = String(o.from), text = c0.text, delim = String(o.delim ?? "");
     if (from === "xlsx") {
       if (!c0.files.length) return { error: km("Add an Excel file (.xlsx).") };
-      let r = await call("excel-to-csv", c0, "", { sheet: String(o.sheet ?? "").trim() || "1", delim: ",", skipEmpty: true });
-      if (typeof r === "object" && "error" in r && !String(o.sheet ?? "").trim()) r = await call("excel-to-csv", c0, "", { sheet: "", delim: ",", skipEmpty: true });
+      const sheet = String(o.sheet ?? "").trim();
+      if (to === "csv") return call("excel-to-csv", c0, "", {
+        sheet, delim: o.odelim, skipEmpty: o.skipEmpty, bom: o.bom, all: o.all, trim: o.trim, headRow: o.headRow,
+      });
+      const r = await call("excel-to-csv", c0, "", { sheet, delim: ",", skipEmpty: o.skipEmpty, firstSheet: !sheet });
+      if (typeof r === "object" && "error" in r) return r;
       text = await textOf(r); from = "csv"; delim = ",";
     } else if (!text.trim()) return { error: km("Paste or type some data.") };
     if (from === "auto") from = sniff(text);
@@ -602,7 +796,7 @@ const convData: KitTool = c({
     }
     if (from === "ndjson") {
       const items: unknown[] = [];
-      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: String((e as Error).message) }) }; } }
+      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: jsonProblem(e, l) ?? String((e as Error).message) }) }; } }
       text = JSON.stringify(items); from = "json";
     }
     // Rows straight to a Markdown or HTML table.
@@ -638,10 +832,19 @@ const convData: KitTool = c({
     if (to === "toml" || to === "ndjson") {
       let v: unknown; try { v = JSON.parse(text); } catch (e) { return { error: jsonProblem(e, text) ?? String(e) }; }
       if (to === "toml") return { text: toToml(v), lang: "toml", name: "data.toml" };
-      const list = listIn(v);
-      return { text: `${(Array.isArray(list) ? list : [list]).map((x) => JSON.stringify(x)).join("\n")}\n`, lang: "jsonl", name: "data.jsonl" };
+      const path = String(o.jsonlPath ?? "").trim();
+      if (path) {
+        if (!path.startsWith("/") || /~(?![01])/.test(path)) return { error: km("Use an array path starting with /, for example /data/rows.") };
+        for (const segment of path.slice(1).split("/")) {
+          const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+          v = v && typeof v === "object" && Object.hasOwn(v, key) ? (v as Record<string, unknown>)[key] : undefined;
+        }
+        if (!Array.isArray(v)) return { error: km("No array was found at {path}. Check the path or leave it blank to keep the whole object.", { path }) };
+      }
+      const rows = Array.isArray(v) ? v : [v];
+      return { text: rows.length ? `${rows.map((x) => JSON.stringify(x)).join("\n")}\n` : "", lang: "ndjson", name: "data.jsonl" };
     }
-    const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
+    const flat = to === "csv" ? text : (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
     if (to === "md" || to === "html") {
       const rows = parseCsv((await textOf(await call("json-to-csv", c0, flat, { sep: o.sep, arr: o.arr, joiner: o.joiner, cols: o.cols, header: true, delim: "," }))).replace(/^﻿/, ""), ",");
       return to === "md" ? { text: mdTable(rows), lang: "markdown", name: "table.md" } : { text: htmlTable(rows), lang: "html", name: "table.html" };
@@ -677,5 +880,6 @@ DATA_TOOLS.push(
   { ...pairOf(convData, "csv-to-markdown-table", "CSV to Markdown Table", "Turn CSV, TSV or spreadsheet rows into a Markdown table for READMEs, docs and chats", { from: "csv", to: "md" }, "csv to markdown table convert") },
   { ...pairOf(convData, "csv-to-html-table", "CSV to HTML Table", "Turn CSV rows into a clean HTML <table> with a header row", { from: "csv", to: "html" }, "csv to html table convert") },
   { ...pairOf(convData, "html-table-to-csv", "HTML Table to CSV", "Paste a web page or an HTML <table> and get its rows as CSV, JSON or Excel", { from: "html", to: "csv" }, "html table to csv scrape convert"), sample: "<table>\n  <tr><th>name</th><th>city</th></tr>\n  <tr><td>Ada</td><td>London</td></tr>\n  <tr><td>Lin</td><td>Oslo</td></tr>\n</table>" },
+  { ...pairOf(convData, "json-to-ndjson", "JSON to JSON Lines", "Write JSON values one per line, from a top-level array or a nested array you select", { from: "json", to: "ndjson" }, "json to ndjson jsonl json lines convert"), sample: '[{"name":"Ada","city":"London"},{"name":"Lin","city":"Oslo"}]' },
   { ...pairOf(convData, "ndjson-to-json", "JSON Lines to JSON", "Turn JSON Lines (NDJSON, .jsonl: one JSON value a line) into one JSON list, CSV or Excel", { from: "ndjson", to: "json" }, "ndjson jsonl json lines to json convert"), sample: '{"name":"Ada","city":"London"}\n{"name":"Lin","city":"Oslo"}' },
 );

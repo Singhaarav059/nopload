@@ -125,10 +125,11 @@ for (const engine of engines()) {
   await t("Search opens the command bar and finds a tool", async (page) => {
     await page.goto(`${base}/en`, { waitUntil: "networkidle" });
     await page.locator('nav.app-tabbar:visible [data-tab="search"]').click();
-    const box = page.locator(".cmd").getByRole("combobox");
-    await box.waitFor({ timeout: 5000 });
+    const dialog = page.locator('.cmd[role="dialog"]');
+    const box = dialog.getByRole("combobox");
+    await box.waitFor({ timeout: 10000 });
     await box.fill("merge");
-    await page.getByRole("option").first().waitFor({ timeout: 5000 });
+    await dialog.getByRole("option").first().waitFor({ timeout: 10000 });
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/en\/merge/, { timeout: 15000 });
     return new URL(page.url()).pathname;
@@ -193,19 +194,19 @@ for (const engine of engines()) {
     return "clear of the bar";
   });
 
-  await t("tool tiles two a row on home and a family page", async (page) => {
+  await t("home shows two tool tiles per row; family cards take the full phone width", async (page) => {
     const out = [];
     for (const path of ["/en", "/en/image-tools"]) {
       const res = await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
       if (res.status() >= 400) { out.push(`${path} ${res.status()}`); continue; }
-      const rows = await page.locator("a.tcard:visible, a.tk-o:visible").evaluateAll((els) => {
+      const rows = await page.locator(path === "/en" ? "a.tcard:visible" : ".tk-objs a.tk-o:visible").evaluateAll((els) => {
         const tops = new Map();
         for (const e of els.slice(0, 40)) { const y = Math.round(e.getBoundingClientRect().top); tops.set(y, (tops.get(y) ?? 0) + 1); }
         return [...tops.values()];
       });
       must(rows.length, `${path}: no tool cards`);
-      const two = rows.filter((n) => n === 2).length;
-      must(two >= rows.length / 2, `${path}: cards a row ${rows.join(",")}`);
+      const columns = path === "/en" ? 2 : 1;
+      must(rows.filter((n) => n === columns).length >= rows.length / 2, `${path}: cards a row ${rows.join(",")}`);
       must(await sideways(page) <= 0, `${path} scrolls sideways`);
       out.push(`${path} ${rows.length} rows`);
     }

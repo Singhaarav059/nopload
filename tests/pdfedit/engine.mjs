@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { PDFDocument, PDFName, PDFArray, PDFDict, StandardFonts, rgb } from "pdf-lib";
 import { load, loadLib, nodeCanvas, openPdf, root } from "../lib/load.mjs";
-import { makeCorpus } from "./corpus.mjs";
+import { cffFixtureFont, makeCorpus } from "./corpus.mjs";
 
 process.env.CHROME_PATH ??= "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 globalThis.pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
@@ -826,12 +826,12 @@ await test("Type 1 to CFF: the program's own letters drawn from the converted co
   ok(aa.includes(1) && aa.includes(3), `a: ${aa}`);
   return `${f.n} of ${f.total} px of the first line differ by >25% (${f.any} at all); hints kept (stems on every glyph, "o" with two hintmasks); ${f.notes}`;
 });
-await test("CID-keyed CFF (STIX subset): the copy's own letters match the original", async () => {
+await test("CID-keyed CFF (subset): the copy's own letters match the original", async () => {
   // (no f-ligatures in the line: retyped text is written letter by letter)
   const fontkit = (await import("@pdf-lib/fontkit")).default;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const font = await doc.embedFont(readFileSync("/System/Library/Fonts/Supplemental/STIXGeneral.otf"), { subset: true });
+  const font = await doc.embedFont(readFileSync(cffFixtureFont()), { subset: true });
   const page = doc.addPage([500, 200]);
   page.drawText("The quick brown dog jumps over a lazy cat now", { x: 30, y: 150, size: 14, font });
   page.drawText("and the second line stays where it was", { x: 30, y: 132, size: 14, font });
@@ -843,7 +843,7 @@ await test("CFF: an accented letter made from the subset's own base and accent c
   const fontkit = (await import("@pdf-lib/fontkit")).default;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const f = await doc.embedFont(readFileSync("/System/Library/Fonts/Supplemental/STIXGeneral.otf"), { subset: true });
+  const f = await doc.embedFont(readFileSync(cffFixtureFont()), { subset: true });
   const page = doc.addPage([400, 200]);
   page.drawText("Accents ´ ` ¨ here: cafe U", { x: 30, y: 150, size: 16, font: f });
   const src = await doc.save();

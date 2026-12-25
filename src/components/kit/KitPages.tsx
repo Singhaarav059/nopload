@@ -18,7 +18,6 @@ import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { pagePhrases } from "@/lib/kit/phrases";
 import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolStrings } from "@/lib/kit/i18n";
-import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
 import { rampOf } from "@/lib/ramps";
@@ -31,10 +30,8 @@ export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
 }
 
-// A kit page in a language. The static build has the kit's pages under /en
-// only (a page per tool per language would pass the host's file limit); the
-// server build renders each language's page when it's first asked for.
-export const kitLang = (lang: Locale): Locale => (STATIC ? "en" : lang);
+// Kit pages are served only under /en in both builds (see pageOf).
+export const kitLang = (lang: Locale): Locale => lang === "en" ? lang : "en";
 export const kitHref = (slug: string, lang: Locale = "en") => `/${kitLang(lang)}/${slug}`;
 // A family's name inside a sentence: lower case in English ("More images tools").
 export const famWord = (name: string, lang: Locale) => (lang === "en" ? name.toLowerCase() : name);
@@ -123,8 +120,12 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
   const fam = localizeFamily(en, meta);
   const kit = kitOf(fam.id).map((x) => localizeMeta(kitMeta(x), meta));
   const main = fam.id === "pdf" ? TOOLS.map((x) => ({ key: x.slug, name: t[`tool.${x.id}.name` as DictKey], desc: t[descKey(x) as DictKey], href: pageUrl(lang, `/${x.slug}`) })) : [];
-  const all = [...main, ...kit.map((x) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang) }))];
-  const items: DeskItem[] = all.map((x) => ({ ...x, icon: iconFor(x.key, fam.id), pile: pileOf(x.key, x.name) }));
+  const all = [...main, ...kit.map((x) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang), keywords: x.keywords }))];
+  const canonical = new Map<string, string>([
+    ...kitOf(fam.id).map((x): [string, string] => [x.slug, x.name]),
+    ...(fam.id === "pdf" ? TOOLS.map((x): [string, string] => [x.slug, x.slug.replace(/-/g, " ")]) : []),
+  ]);
+  const items: DeskItem[] = all.map((x) => ({ ...x, icon: iconFor(x.key, fam.id), pile: pileOf(x.key, canonical.get(x.key) ?? x.name) }));
   const piles = PILES.filter((id) => items.some((x) => x.pile === id)).map((id) => ({ id, label: t[`desk.pile.${id}` as DictKey] }));
   const [c, , tc] = FOLDER_COLOUR[fam.id];
   const name = fam.id === "pdf" ? "PDF" : fam.name;
@@ -142,9 +143,9 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
         </div>
       </header>
       <DeskFamily items={items} piles={piles}
-        labels={{ favs: kui(meta, "search.favs", {}, lang), recent: kui(meta, "search.recent", {}, lang),
-          pin: kui(meta, "search.pin", { name: "{name}" }, lang), unpin: kui(meta, "search.unpin", { name: "{name}" }, lang),
-          filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"] }} />
+        labels={{ view: t["gal.view"], grid: t["gal.grid"], list: t["gal.list"], filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"],
+          pinned: kui(meta, "search.favs", undefined, lang), recent: kui(meta, "search.recent", undefined, lang),
+          pin: kui(meta, "search.pin", undefined, lang), unpin: kui(meta, "search.unpin", undefined, lang) }} />
     </div>
   );
 }

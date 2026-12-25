@@ -44,28 +44,28 @@ function PageCard({
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
   const [dx, setDx] = useState(0);
-  const onSwipeDown = (e: React.PointerEvent) => {
-    if (!swipes || e.button !== 0) return;
+  const onSwipeDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!swipes || !e.isPrimary || e.button !== 0) return;
     swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     swiped.current = false;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
-  const onSwipeMove = (e: React.PointerEvent) => {
+  const onSwipeMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const s = swipe.current;
     if (!s || s.id !== e.pointerId) return;
     const x = e.clientX - s.x, y = e.clientY - s.y;
     if (Math.abs(x) > 8 && Math.abs(x) > Math.abs(y)) {
-      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
       setDx(x);
     }
   };
-  const onSwipeUp = (e: React.PointerEvent) => {
+  const onSwipeUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const s = swipe.current;
-    swipe.current = null;
     if (!s || s.id !== e.pointerId) return;
+    swipe.current = null;
     const x = e.clientX - s.x, y = e.clientY - s.y;
     setDx(0);
+    swiped.current = Math.hypot(x, y) > 8;
     if (Math.abs(x) < 48 || Math.abs(x) < Math.abs(y) * 1.5) return;
-    swiped.current = true;
     haptic();
     if (mode === "rotate") onRotate(x > 0 ? 90 : -90);
     else onToggle(false);
@@ -76,16 +76,18 @@ function PageCard({
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
       className={`group relative flex flex-col items-center rounded-xl p-2 ${sortable ? "cursor-grab touch-manipulation active:cursor-grabbing" : ""} ${swipes ? "touch-pan-y" : ""}`}
       {...drag}
-      onPointerDown={swipes ? onSwipeDown : undefined}
-      onPointerMove={swipes ? onSwipeMove : undefined}
-      onPointerUp={swipes ? onSwipeUp : undefined}
-      onPointerCancel={swipes ? () => { swipe.current = null; setDx(0); } : undefined}
     >
       <button
         type="button"
         ref={sortable ? setActivatorNodeRef : undefined}
         {...(sortable ? attributes : {})}
-        onClick={selectable ? (e) => { if (swiped.current) { swiped.current = false; return; } onToggle(e.shiftKey); } : undefined}
+        onPointerDown={swipes ? onSwipeDown : undefined}
+        onPointerMove={swipes ? onSwipeMove : undefined}
+        onPointerUp={swipes ? onSwipeUp : undefined}
+        onPointerCancel={swipes ? () => { swipe.current = null; setDx(0); } : undefined}
+        // A native image drag cancels pointer events before a swipe can finish.
+        onDragStart={swipes ? (event) => event.preventDefault() : undefined}
+        onClick={selectable ? (e) => { const ignore = swiped.current && e.detail > 0; swiped.current = false; if (!ignore) onToggle(e.shiftKey); } : undefined}
         data-swiping={dx ? "" : undefined}
         style={dx ? { translate: `${dx}px 0`, rotate: `${mode === "rotate" ? dx / 6 : dx / 30}deg`, opacity: mode === "remove" ? Math.max(0.35, 1 - Math.abs(dx) / 260) : 1 } : undefined}
         tabIndex={selectable || sortable ? 0 : -1}
@@ -113,13 +115,14 @@ function PageCard({
         )}
       </p>
       {(mode === "rotate" || mode === "organize") && (
-        // Keep the five organize actions inside their own tile. Even an
-        // invisible adjacent hover bar can intercept a tap on Delete.
+        // Organize wraps its five actions inside the card even on desktop. An
+        // invisible toolbar must not intercept clicks on its neighbouring card.
         <div
-          className={mode === "organize"
-            ? "mt-1.5 grid w-full grid-cols-3 justify-items-center gap-0.5 rounded-xl border border-line bg-surface p-0.5"
-            : "mt-1.5 flex gap-1 rounded-full border border-line bg-surface p-1 sm:absolute sm:left-1/2 sm:top-[134px] sm:mt-0 sm:-translate-x-1/2 sm:shadow-card sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"}
-          // Not the start of a drag to reorder; a swipe may start here.
+          className={`absolute left-1/2 flex -translate-x-1/2 justify-center gap-0.5 border border-line bg-surface p-1 shadow-card transition-opacity
+            sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:focus-within:pointer-events-auto sm:focus-within:opacity-100
+            max-sm:static max-sm:mt-1.5 max-sm:grid max-sm:w-full max-sm:translate-x-0 max-sm:justify-items-center max-sm:rounded-xl max-sm:p-0.5 max-sm:shadow-none
+            ${mode === "organize" ? "top-[103px] w-[126px] flex-wrap rounded-xl max-sm:grid-cols-3" : "top-[134px] rounded-full max-sm:grid-cols-2"}`}
+          // The toolbar is separate from the thumbnail's drag and swipe gestures.
           onPointerDown={sortable ? (e) => e.stopPropagation() : undefined}
         >
           <button className="icon-btn h-8 w-8" aria-label={t("ws.rotateLeft")} title={t("ws.rotateLeft")} onClick={() => onRotate(-90)}><RotateCcw size={15} /></button>
@@ -140,9 +143,9 @@ function PageCard({
 // `turn` is added to every page on top of its own rotation (Rotate's "Rotate all by").
 // `original` is the board as the files first listed it, which Reset goes back to.
 export function PageBoard({
-  mode, files, pages, setPages, selected, setSelected, toolbar, turn = 0, original,
+  mode, files, pages, setPages, selected, setSelected, toolbar, turn = 0, original, rangeReady,
 }: {
-  mode: ToolId; files: File[]; pages: PageItem[]; setPages: React.Dispatch<React.SetStateAction<PageItem[]>>; turn?: number;
+  rangeReady: boolean; mode: ToolId; files: File[]; pages: PageItem[]; setPages: React.Dispatch<React.SetStateAction<PageItem[]>>; turn?: number;
   selected: Set<string>; setSelected: React.Dispatch<React.SetStateAction<Set<string>>>; toolbar?: React.ReactNode; original?: PageItem[];
 }) {
   const { t } = useI18n();
@@ -249,6 +252,7 @@ export function PageBoard({
             <input
               className="field h-9 w-40 text-[14px]"
               placeholder="1-3, 7"
+              disabled={!rangeReady}
               aria-label={t("opt.pageRange")}
               value={range}
               onChange={(e) => applyRange(e.target.value)}

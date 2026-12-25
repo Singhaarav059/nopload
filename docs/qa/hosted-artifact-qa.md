@@ -1,0 +1,7 @@
+# Focused hosted artifact QA
+
+Call `.github/workflows/hosted-artifact-qa.yml` from an approved draft QA branch. Pass the full product commit, the immutable Cloudflare Pages preview origin (not a branch alias), its successful Cloudflare Pages check-run ID, and the 12-character vendor revision for that build. Use `contents: read` and `checks: read` in the caller. Do not inherit secrets. Only call against trusted repository commits: the tests and their locked dependencies run from that checkout.
+
+This checks deployment identity before running the existing artifact assertions in Chromium and WebKit. Both workers use the same verified build rather than rebuilding. Independent FFmpeg tools and browser installation remain required. The tested suites cover mixed PDF attachments, PDF bookmark retention/removal, and native HEIC orientation. Other use cases need explicit suite coverage; this is not a release gate or a substitute for local builds, offline/security checks, or physical-device Safari.
+
+In [pilot 50617968859](https://github.com/Singhaarav059/nopload/actions/runs/50617968859), all 18 unchanged assertions passed. The Chromium and WebKit jobs ran for 2:50 and 3:33 respectively (excluding queue time); their assertion steps ran for 36 and 73 seconds. The original full [Kit UI run](https://github.com/Singhaarav059/nopload/actions/runs/50600961674) spent 27m56s of aggregate runner time on ten static builds, not elapsed wall time. This is a narrower suite, so those numbers cannot establish an overall percentage speedup.

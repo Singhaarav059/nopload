@@ -17,7 +17,7 @@ nodeCanvas();
 
 const { split } = await load("organize");
 // Missing before P1-05: its tests fail one by one instead of all at once.
-const { defaultRanges, rangesPreview, sizeFromMb } = await load("split-plan").catch(() => ({}));
+const { defaultRanges, rangesPreview, sizeFromMb, qrSmartPlan, proposedReview, readSplitNames, SPLIT_NAMES_MAX_BYTES } = await load("split-plan").catch(() => ({}));
 const results = { failed: 0 };
 const checked = check(results);
 // A test may return a line to print, such as its time.
@@ -32,6 +32,34 @@ const open = async (blob) => {
 };
 const opts = (o) => ({ splitMode: "ranges", ranges: "", every: 1, maxSize: 5, sizeUnit: "MB", mergeRanges: false, allowCompression: false, bookmarkLevel: 1, ...o });
 const KB = 1024, MB = 1024 * 1024;
+await test("QR split plan keeps every marked page and exports the exact reviewed groups", async () => {
+  const plan = qrSmartPlan([5, 3, 3], 5);
+  eq(JSON.stringify(plan.groups), "[[0,1],[2,3],[4]]");
+  eq(JSON.stringify(proposedReview(plan)), '{"cuts":[2,4],"omit":[]}');
+  for (const bad of [[], [1], [6], ["3"], [3.5]]) eq(qrSmartPlan(bad, 5), null);
+  const input = await PDFDocument.create();
+  for (const width of [301,302,303,304,305]) input.addPage([width,400]);
+  const source = file(await input.save(), "packet.pdf");
+  const widths = async parts => Promise.all(parts.map(async p => (await open(p.blob)).doc.getPages().map(page => page.getWidth())));
+  const plain = await split(source, opts({splitMode:"smart", qrStarts:[3,5]}));
+  eq(JSON.stringify(await widths(plain)), "[[301,302],[303,304],[305]]");
+  const review = await split(source, opts({splitMode:"smart", qrStarts:[3,5], smartReview:{cuts:[4],omit:[]}}));
+  eq(JSON.stringify(await widths(review)), "[[301,302,303,304],[305]]");
+  const rejected = await split(source, opts({splitMode:"smart", qrStarts:[3,5], smartReview:{cuts:[2,4],omit:[2]}}))
+    .then(() => false, () => true);
+  eq(rejected, true, "QR starts cannot be discarded as separator pages");
+});
+
+await test("Split names import: Unicode, BOMs, and all common line endings", async () => {
+  eq(await readSplitNames(new Blob(["\uFEFFRésumé\r\nČást 2\rČást 3"])), "Résumé\nČást 2\nČást 3");
+  eq(await readSplitNames(new Blob([new Uint8Array([0xff, 0xfe, 0x41, 0, 0x0a, 0, 0x42, 0])])), "A\nB");
+  eq(await readSplitNames(new Blob([new Uint8Array([0xfe, 0xff, 0, 0x41, 0, 0x0a, 0, 0x42])])), "A\nB");
+});
+await test("Split names import: empty, malformed, oversized documents are rejected", async () => {
+  for (const invalid of [new Blob(["\r\n"]), new Blob([new Uint8Array([0xc0, 0x80])]), new Blob(["A\0B"]), new Blob([new Uint8Array(SPLIT_NAMES_MAX_BYTES + 1)])]) {
+    eq(await readSplitNames(invalid).then(() => "accepted", () => "rejected"), "rejected");
+  }
+});
 
 let seed = 1;
 const noise = (n) => Uint8Array.from({ length: n }, () => ((seed = (Math.imul(seed, 1103515245) + 12345) | 0) >>> 16) & 0xff);

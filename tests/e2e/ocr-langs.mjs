@@ -21,6 +21,7 @@ await suite(async ({ browser, test }) => {
   await test("every language is listed by name", async () => {
     await open(page, "/en/ocr-pdf");
     await pick(page, ["mixed-script.pdf"]);
+    await list().getByRole("checkbox").first().waitFor();
     const names = await list().getByRole("checkbox").evaluateAll((els) => els.map((e) => e.closest("label").textContent.trim()));
     if (names.length < 100) throw new Error(`${names.length} languages`);
     const raw = names.filter((n) => /^[a-z_]+$/.test(n));
@@ -97,7 +98,10 @@ await suite(async ({ browser, test }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page, "/en/ocr-pdf");
     await pick(page, ["mixed-script.pdf"]);
-    await list().waitFor();
+    const settings = page.locator('button[aria-controls="ws-opts"]');
+    await settings.waitFor();
+    if (await settings.getAttribute("aria-expanded") !== "true") await settings.click();
+    await list().getByRole("checkbox").first().waitFor();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (over > 0) throw new Error(`${over}px overflow`);
     return "no overflow";

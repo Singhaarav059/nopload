@@ -75,9 +75,9 @@ export function PrivacyProof() {
   const [n, unit] = (e.sent === 0 ? "0 B" : humanSize(e.sent)).split(" ");
   const a = angleFor(e.sent);
   return (
-    <section className="b-tile b-proof" data-ramp="teal" aria-labelledby="b-proof-h" data-privacy-proof data-sent={e.sent} data-offsite={e.offsite} data-blocked={e.blocked}>
+    <section className="b-tile b-proof" data-ramp="teal" aria-labelledby="b-proof-h" data-privacy-proof data-sent={e.worker ? e.sent : undefined} data-offsite={e.offsite} data-blocked={e.blocked}>
       <div className="b-tile-h"><h3 id="b-proof-h">{t("home.cloudTitle")}</h3></div>
-      <div className="mc-meter" data-zero={e.sent === 0 || undefined}>
+      <div className="mc-meter" data-zero={e.worker && e.sent === 0 || undefined}>
         <svg viewBox="0 0 200 108" aria-hidden className="mc-dial">
           <path d="M20 100 A80 80 0 0 1 180 100" className="mc-dial-arc" />
           {TICKS.map((i) => {
@@ -89,14 +89,14 @@ export function PrivacyProof() {
             const r = (Math.PI * (180 - (i as number) * 20)) / 180;
             return <text key={l} x={100 + Math.cos(r) * 88} y={103 - Math.sin(r) * 88} className="mc-dial-t">{l}</text>;
           })}
-          <g className="mc-needle" style={{ "--a": `${a}deg` } as React.CSSProperties}>
+          {e.worker && <g className="mc-needle" style={{ "--a": `${a}deg` } as React.CSSProperties}>
             <path d="M98.6 100 L100 30 L101.4 100 Z" />
-          </g>
+          </g>}
           <circle cx="100" cy="100" r="7" className="mc-hub" />
           <circle cx="100" cy="100" r="2" className="mc-hub-pin" />
         </svg>
-        <p className="b-proof-n" aria-live="polite"><b>{n}</b><span>{unit}</span></p>
-        <p className="b-note mc-meter-note">{t("home.proofSent")}</p>
+        <p className="b-proof-n" aria-live="polite">{e.worker ? <><b>{n}</b><span>{unit}</span></> : <b aria-hidden>—</b>}</p>
+        {e.worker && <p className="b-note mc-meter-note">{t("home.proofSent")}</p>}
       </div>
       <div className="mc-rcpt">
         <div><span>{t("home.proofOffsite")}</span><b>{e.offsite}</b></div>

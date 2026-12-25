@@ -7,6 +7,8 @@
 //
 // BASE_URL changes the server (default http://localhost:3202). CHROME_PATH
 // runs the chromium specs in an installed Chrome instead of Playwright's.
+// WEBKIT_PATH can select Playwright's headless WPE launcher directly.
+// E2E_ONLY runs matching case labels for a targeted retest.
 import pw from "playwright-core";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +20,10 @@ export const base = process.env.BASE_URL ?? "http://localhost:3202";
 const engines = process.argv.slice(2).length ? process.argv.slice(2) : ["chromium", "firefox", "webkit"];
 
 export const launch = (name) =>
-  pw[name].launch(name === "chromium" && process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  pw[name].launch(
+    name === "chromium" && process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH }
+      : name === "webkit" && process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {},
+  );
 
 // A language's strings, English filling the gaps (as on the site).
 const parse = (lang) => {
@@ -72,6 +77,7 @@ export const pick = (page, files) => page.locator("input[type=file]").first().se
 // Runs `body` once per browser and prints a PASS/FAIL table, like tests/e2e.mjs.
 export async function suite(body) {
   const results = [];
+  const only = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY) : null;
   for (const name of engines) {
     let browser;
     try {
@@ -81,6 +87,7 @@ export async function suite(body) {
       continue;
     }
     const test = async (label, fn) => {
+      if (only && !only.test(label)) return;
       const t0 = Date.now();
       try {
         results.push({ browser: name, label, ok: true, detail: (await fn()) ?? "" });
@@ -100,5 +107,5 @@ export async function suite(body) {
   }
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
-  process.exit(failed ? 1 : 0);
+  process.exit(failed || !results.length ? 1 : 0);
 }

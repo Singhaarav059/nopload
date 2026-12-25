@@ -289,7 +289,7 @@ export async function markLayer(
     }, onto);
   } else if (tool === "pageNumbers") {
     await pageNumbers(file, {
-      position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt) || 1, pageRange: s(o.pageRange),
+      position: s(o.position), numberFormat: s(o.numberFormat), startAt: o.startAt === undefined ? 1 : n(o.startAt), pageRange: s(o.pageRange),
       skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: !!o.facing,
       template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
       batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), freeMargin: !!o.freeMargin, labels,
@@ -318,7 +318,8 @@ export function numberedPages(total: number, o: { pageRange: string; skipFirst: 
 // A number as the index shows it: the Bates label, or the number in its style.
 export function numberText(n: number, o: { numberFormat: string; numberStyle?: string; batesPrefix?: string; batesDigits?: number }) {
   if (o.numberFormat !== "bates") return formatNumber(n, o.numberStyle ?? "1");
-  const digits = Math.min(12, Math.max(1, Math.round(o.batesDigits ?? 6)));
+  const count = Number(o.batesDigits ?? 6);
+  const digits = Number.isFinite(count) ? Math.min(20, Math.max(1, Math.round(count))) : 6;
   return `${o.batesPrefix ?? ""}${String(n).padStart(digits, "0")}`;
 }
 
@@ -669,9 +670,15 @@ async function watermarkOne(file: File, o: Parameters<typeof watermark>[1], onto
       const [vert, horiz] = o.position.split("-");
       // `inset` mm from the edge (24 pt when not given).
       const inset = o.inset !== undefined && Number.isFinite(o.inset) && o.inset >= 0 ? Math.min((o.inset / 25.4) * 72, Math.min(f.vw, f.vh) / 2) : 24;
-      const pad = inset + Math.max(mw, mh) / 2;
-      const cx = horiz === "left" ? pad : horiz === "right" ? f.vw - pad : f.vw / 2;
-      const cy = vert === "top" ? f.vh - pad : vert === "bottom" ? pad : f.vh / 2;
+      // Inset is from the visible, rotated bounds, not an unrotated square.
+      const boxPad = o.markBox && !image ? Math.max(4, o.fontSize * 0.3) * k : 0;
+      const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+      const halfX = (mw / 2 + boxPad) * c + (mh / 2 + boxPad) * s;
+      const halfY = (mw / 2 + boxPad) * s + (mh / 2 + boxPad) * c;
+      const padX = Math.min(inset + halfX, f.vw / 2);
+      const padY = Math.min(inset + halfY, f.vh / 2);
+      const cx = horiz === "left" ? padX : horiz === "right" ? f.vw - padX : f.vw / 2;
+      const cy = vert === "top" ? f.vh - padY : vert === "bottom" ? padY : f.vh / 2;
       draw(cx, cy);
     }
     if (o.layer === "under") sendLastStreamToBack(page, before);

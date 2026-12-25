@@ -35,9 +35,11 @@
 .pe2-thumb-acts button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--b-line); background: var(--b-glass-raised); color: var(--b-ink-2); cursor: pointer; }
 .pe2-thumb-acts button:disabled { opacity: 0.35; }
 
-.pe2-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: var(--b-r); background: var(--b-sunk); scrollbar-width: thin; touch-action: pan-x pan-y; }
+/* Keep the moving paper on a flat surface. Blurred page shadows and a rounded
+   clip make WebKit repaint the canvas backing layers during a fast scroll. */
+.pe2-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--b-sunk); scrollbar-width: thin; touch-action: pan-x pan-y; }
 .pe2-stage { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px 16px 40px; min-width: min-content; }
-.pe2-page { position: relative; flex: none; background: #fff; box-shadow: 0 0 0 1px rgb(16 24 40 / 0.08), var(--b-sh-2); contain: layout paint; user-select: none; -webkit-user-select: none; }
+.pe2-page { position: relative; flex: none; background: #fff; outline: 1px solid rgb(16 24 40 / 0.12); contain: layout paint; content-visibility: auto; user-select: none; -webkit-user-select: none; }
 .pe2-page[data-tool]:not([data-tool="edit"]) { cursor: crosshair; }
 .pe2-page[data-tool="text"] { cursor: text; }
 .pe2-base, .pe2-live { position: absolute; inset: 0; pointer-events: none; }
@@ -108,7 +110,6 @@
   .pe2-insp { position: absolute; z-index: var(--z-sheet, 70); inset: auto 0 0 0; max-height: 52%; border-radius: var(--b-r-lg) var(--b-r-lg) 0 0; box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.35); transform: translateY(105%); transition: transform var(--b-mid) var(--b-ease); }
   .pe2-insp[data-open] { transform: none; }
   .pe2-stage { padding: 8px 8px 24px; gap: 10px; }
-  .pe2-scroll { border-radius: var(--b-r-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .pe2-rail, .pe2-insp, .pe2-caret { transition: none; animation: none; } }
 :root[data-theme="dark"] .pe2-scroll { background: #0b0e14; }
@@ -151,3 +152,18 @@ html[data-pe2="phone"] .pe2 {
 /* A picture of the page being taken out for the image editor (ImageEdit.tsx). */
 .pe2-imgwait, .shot[data-embedded] { z-index: calc(var(--z-dialog, 80) + 1); }
 .pe2-imgwait { position: fixed; inset: 0; background: color-mix(in oklab, var(--bg, #000) 45%, transparent); cursor: progress; }
+
+/* Find keeps the work area visible and doesn't steal layout width from the toolbar. */
+.pe2-find { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; padding: 4px 6px; background: var(--b-raised); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }
+.pe2-find input[type="search"] { flex: 1 1 9rem; max-width: 29rem; min-width: 0; height: 38px; padding: 0 9px; color: var(--b-ink); background: var(--b-fill); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }
+.pe2-find input[type="search"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pe2-find-status { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--b-ink-2); }
+.pe2[data-phone] .pe2-find input[type="search"] { order: -1; flex: 1 0 100%; max-width: none; font-size: 16px; }
+.pe2[data-phone] .pe2-find .pe2-btn { height: 44px; min-width: 44px; }
+
+.pe2-find-options { position: relative; flex: none; color: var(--b-ink-2); font-size: 13px; }
+.pe2-find-options summary { display: list-item; cursor: pointer; padding: 8px 4px; border-radius: var(--b-r-sm); }
+.pe2-find-options summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pe2-find-options div { position: absolute; inset-inline-start: 0; top: 100%; z-index: var(--z-popover, 60); display: grid; min-width: max-content; padding: 6px 10px; background: var(--b-raised); box-shadow: var(--b-sh-3); border: 1px solid var(--b-line); border-radius: var(--b-r-sm); }
+.pe2-find-options label { display: flex; min-height: 36px; gap: 7px; align-items: center; }
+.pe2-find-options input[type="checkbox"] { flex: none; margin: 0; }

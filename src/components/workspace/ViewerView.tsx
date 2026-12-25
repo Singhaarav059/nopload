@@ -11,6 +11,7 @@ import {
 import { useI18n } from "../I18n";
 import { LoadingOrb } from "../LoadingOrb";
 import { ToolIcon } from "../ToolIcon";
+import { pdfjs } from "@/lib/pdf/common";
 import { docFor, thumbUrl } from "@/lib/pdf/thumbs";
 import { clearOpenedFromOutside, handOffTo, openedFromOutside } from "@/lib/handoff";
 import { toolById, type ToolId } from "@/lib/tools";
@@ -18,7 +19,7 @@ import type { Passage } from "@/lib/ai/speak";
 import { docId, markNoticeSeen, noticeSeen, remember, rememberPage, setRemembering } from "@/lib/library";
 import type { Box, Highlight } from "@/lib/pdf/highlights";
 
-export const prepareViewer = () => Promise.all([import("@/lib/pdf/thumbs"), import("pdfjs-dist"), import("@/lib/ai/speak")]);
+export const prepareViewer = () => Promise.all([import("@/lib/pdf/thumbs"), pdfjs(), import("@/lib/ai/speak")]);
 
 // The PDF viewer: the pages, full screen, and nothing else until it's asked
 // for. The controls fade while you read and come back on a tap, a scroll up
@@ -974,7 +975,7 @@ function PageView({ doc, index, width, ratio, top, left, query, marks, onMark }:
         art.current?.replaceChildren(canvas);
         const holder = words.current;
         if (!holder) return;
-        const { TextLayer } = await import("pdfjs-dist");
+        const { TextLayer } = await pdfjs();
         holder.replaceChildren();
         holder.style.setProperty("--total-scale-factor", String(scale));
         holder.style.setProperty("--scale-factor", String(scale));

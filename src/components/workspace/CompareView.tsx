@@ -30,7 +30,7 @@ const sideOf = (e: unknown, a: File, b: File) => ((e as { side?: string }).side 
 export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: unknown, file: File) => void }) {
   const { t, href } = useI18n();
   // The changed figures first: what moved in money, dates and counts is what most comparisons are for.
-  const [view, setView] = useState<"figures" | "text" | "visual" | "side">("figures");
+  const [view, setView] = useState<"figures" | "text" | "visual" | "side" | "visualChanges">("figures");
   const [rows, setRows] = useState<PageDiff[] | null>(null);
   const [row, setRow] = useState(0);
   const [overlay, setOverlay] = useState<{ key: string; url: string } | null>(null);
@@ -113,23 +113,23 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="m-glide-host flex gap-0.5 rounded-[10px] bg-surface-2 p-0.5" role="tablist">
+        <div className="m-glide-host flex flex-wrap gap-0.5 rounded-[10px] bg-surface-2 p-0.5" role="tablist">
           <Glide className="m-glide-tab rounded-lg" />
-          {(["figures", "text", "visual", "side"] as const).map((k) => (
+          {(["figures", "text", "visual", "side", "visualChanges"] as const).map((k) => (
             <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
               className={`rounded-lg px-3.5 py-1.5 text-[14px] font-medium transition-colors ${view === k ? "text-ink" : "text-muted hover:text-ink"}`}>
               {t(`cmp.${k}`)}
             </button>
           ))}
         </div>
-        {rows && !noText && <span className="tabular text-[14px] text-muted">{t("cmp.changes", { n: changed.length })}</span>}
-        {rows && !noText && changed.length > 0 && (["pdf", "report"] as const).map((kind) => (
+        {view !== "visualChanges" && rows && !noText && <span className="tabular text-[14px] text-muted">{t("cmp.changes", { n: changed.length })}</span>}
+        {view !== "visualChanges" && rows && !noText && changed.length > 0 && (["pdf", "report"] as const).map((kind) => (
           <button key={kind} className="btn btn-quiet btn-sm" disabled={!!exporting} onClick={() => void exportAs(kind)}>
             {exporting === kind ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
             {t(kind === "pdf" ? "cmp.exportPdf" : "cmp.exportReport")}
           </button>
         ))}
-        {rows && !noText && changed.length > 0 && (
+        {view !== "visualChanges" && rows && !noText && changed.length > 0 && (
           // Kept together, so on a phone the toggle wraps with its button.
           <span className="inline-flex items-center gap-2">
             <button className="btn btn-quiet btn-sm" disabled={!!exporting} onClick={() => void exportAs("pages")}>
@@ -149,6 +149,8 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
       </div>
 
       {exportFailed && <p role="alert" className="mb-4 rounded-lg border border-line bg-surface p-3 text-[14px] text-ink-2">{t("cmp.exportFailed")}</p>}
+
+      {view === "visualChanges" && <VisualChanges a={a} b={b} />}
 
       {view === "text" && (
         !rows ? <div className="h-40 animate-pulse rounded-xl bg-surface-2" /> :
@@ -257,5 +259,68 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
         </div>
       )}
     </div>
+  );
+}
+
+
+function VisualChanges({ a, b }: { a: File; b: File }) {
+  const { t } = useI18n();
+  const current = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [issue, setIssue] = useState<"limit" | "error" | null>(null);
+  const [rows, setRows] = useState<PageDiff[] | null>(null);
+  useEffect(() => () => { current.current?.abort(); current.current = null; }, [a, b]);
+
+  const run = async () => {
+    current.current?.abort();
+    const control = new AbortController();
+    current.current = control;
+    setBusy(true); setRows(null); setIssue(null);
+    try {
+      const { visualPageDiff } = await import("@/lib/pdf/compare");
+      if (control.signal.aborted) return;
+      const result = await visualPageDiff(a, b, control.signal);
+      if (control.signal.aborted) return;
+      if (result) setRows(result.filter((row) => row.status !== "same"));
+      else setIssue("limit");
+    } catch {
+      if (!control.signal.aborted) setIssue("error");
+    } finally {
+      if (!control.signal.aborted) setBusy(false);
+    }
+  };
+
+  const download = async () => {
+    if (!rows?.length || exporting) return;
+    const control = current.current;
+    setExporting(true); setIssue(null);
+    try {
+      const { changedPages } = await import("@/lib/pdf/compare-export");
+      const out = await changedPages(a, b, rows, t, true);
+      if (!control?.signal.aborted) save(out.blob, out.name);
+    } catch {
+      if (!control?.signal.aborted) setIssue("error");
+    } finally {
+      if (!control?.signal.aborted) setExporting(false);
+    }
+  };
+
+  return (
+    <section className="card space-y-3 p-4">
+      <p className="text-[14px] text-ink-2">{t("cmp.visualPosition")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-quiet btn-sm" disabled={busy || exporting} onClick={() => void run()}>{t("cmp.visualRun")}</button>
+        {busy && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { current.current?.abort(); setBusy(false); }}>{t("cmp.visualCancel")}</button>}
+        {!!rows?.length && <button type="button" className="btn btn-quiet btn-sm" disabled={exporting} onClick={() => void download()}>{t("cmp.exportPages")}</button>}
+      </div>
+      {issue && <p role="alert" className="text-[14px]">{t(issue === "limit" ? "cmp.visualLimit" : "cmp.visualError")}</p>}
+      {rows && <p role="status" className="text-[14px]">{rows.length ? t("cmp.visualFound", { n: rows.length }) : t("cmp.visualNone")}</p>}
+      {!!rows?.length && <ul className="flex flex-wrap gap-2" aria-label={t("cmp.visualChanges")}>
+        {rows.map((d) => <li key={d.a ?? d.b} className="rounded bg-surface-2 px-2 py-1 text-[13px]">{
+          d.a === null ? t("cmp.pageAdded", { n: d.b! + 1 }) : d.b === null ? t("cmp.pageRemoved", { n: d.a + 1 }) : t("ws.page", { n: d.a + 1 })
+        }</li>)}
+      </ul>}
+    </section>
   );
 }

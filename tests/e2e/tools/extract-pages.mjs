@@ -5,9 +5,16 @@ const spec = {
   slug: "extract-pages",
   files: ["report.pdf"],
   prepare: async (h) => {
-    await h.waitPages(3);
-    await h.thumb(0).click();
-    await h.thumb(2).click();
+    const thumbnails = h.page.locator("main .page-swipe[aria-pressed]");
+    await thumbnails.nth(2).waitFor();
+    // Treat page picks like a real visitor: click an actionable thumbnail and
+    // wait for its pressed state. Forcing clicks during the board's entry
+    // animation can land on a different card.
+    for (const index of [0, 2]) {
+      await thumbnails.nth(index).click();
+      await h.page.waitForFunction((i) => document.querySelectorAll("main .page-swipe[aria-pressed]")[i]?.getAttribute("aria-pressed") === "true", index);
+    }
+    must(await h.page.locator('main .page-swipe[aria-pressed="true"]').count() === 2, "wrong number of selected pages");
   },
   variants: {
     defaults: {

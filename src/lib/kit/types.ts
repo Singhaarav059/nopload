@@ -55,7 +55,7 @@ export type Out =
   | string
   | { text: string; lang?: string; name?: string }
   | { stats: [string, string | number][]; note?: string }
-  | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean }
+  | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean; note?: string }
   | { html: string; name?: string } // shown in a sandboxed frame, scripts off
   | { css: string; preview: string; inner?: string } // a live preview element styled by `preview`
   | { svg: string; name?: string; payload?: string }
@@ -69,7 +69,7 @@ export type Out =
   | { parts: Out[] };
 
 // An input file a batch tool couldn't do, and why (the rest of the batch goes on).
-export type Failure = { name: string; error: string; original?:File };
+export type Failure = { name: string; original: File; error: string };
 // Settings a waveform drives: a part (from + to, or from + len), fades, or Remove Silence's pauses.
 // A box drawn on the first picture (Crop Image, Pixelate's area). `when` shows it only while a setting is on; `noun` names it.
 export type BoxSpec = { x: string; y: string; w: string; h: string; ratio?: string; anchor?: string; when?: { key: string; is: unknown[] }; noun?: string };
@@ -329,7 +329,7 @@ export function batchify(tool: KitTool, zip = `${tool.slug}.zip`): KitTool {
         try { r = await one({ ...c, files: [f], progress: (p) => c.progress((i + p) / c.files.length) }); }
         catch (e) { r = { error: why(e, km("couldn't be done")) }; }
         const got = filesOf(r, f);
-        if ("error" in got) { failed.push({ name: f.name, error: got.error, original:f }); c.onFile?.(f, { state: "failed", error: got.error }); }
+        if ("error" in got) { failed.push({ name: f.name, original: f, error: got.error }); c.onFile?.(f, { state: "failed", error: got.error }); }
         else { out.push(...got.files); c.onFile?.(f, { state: "done", outputs: got.files.length }); }
         c.progress((i + 1) / c.files.length);
       }

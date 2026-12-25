@@ -15,7 +15,6 @@ export type EInv = {
   iban?: string; pay?: string;
 };
 
-const r2 = (n: number) => Math.round((n + Number.EPSILON * Math.sign(n)) * 100) / 100;
 const f2 = (n: number) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
 const f4 = (n: number) => String(+n.toFixed(4));
 const x = (s: unknown) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -26,18 +25,23 @@ const ymd = (iso: string) => iso.replace(/-/g, "");
 // the charge (shipping) is outside the tax, rounding and payments adjust the payable.
 export function einvTotals(e: EInv) {
   const k = e.rate / 100;
+  const units = e.cur === "JPY" ? 1 : 100;
+  const round = (n: number) => {
+    const magnitude = Math.abs(n) * units;
+    return Math.sign(n) * Math.round(magnitude + Math.min(1e-7, Number.EPSILON * magnitude)) / units;
+  };
   const lines = e.lines.map((l) => {
-    const gross = l.qty * l.price, net = r2(e.gross ? gross / (1 + k) : gross);
+    const gross = l.qty * l.price, net = round(e.gross ? gross / (1 + k) : gross);
     return { ...l, net, unitNet: e.gross ? l.price / (1 + k) : l.price };
   });
-  const lineExt = r2(lines.reduce((s, l) => s + l.net, 0));
-  const allowance = Math.min(lineExt, r2(e.gross ? e.discount / (1 + k) : e.discount));
-  const taxable = r2(lineExt - allowance);
-  const tax = r2(taxable * k), charge = r2(e.shipping);
-  const total = r2(taxable + tax + charge);
-  const rounding = e.round ? r2(Math.round(total) - total) : 0;
-  const prepaid = r2(e.prepaid);
-  return { lines, lineExt, allowance, taxable, tax, charge, total: r2(total), rounding, prepaid, payable: r2(total + rounding - prepaid) };
+  const lineExt = round(lines.reduce((s, l) => s + l.net, 0));
+  const allowance = Math.min(lineExt, round(e.gross ? e.discount / (1 + k) : e.discount));
+  const taxable = round(lineExt - allowance);
+  const tax = round(taxable * k), charge = round(e.shipping);
+  const total = round(taxable + tax + charge);
+  const rounding = e.round ? round(Math.round(total) - total) : 0;
+  const prepaid = round(e.prepaid);
+  return { lines, lineExt, allowance, taxable, tax, charge, total: round(total), rounding, prepaid, payable: round(total + rounding - prepaid) };
 }
 
 // What the sender still has to add, in words (an e-invoice without these is refused by the buyer's system).
@@ -69,8 +73,8 @@ export function partyOf(name: string, block: string, country: string): Party {
 }
 
 // ── UBL 2.1, Peppol BIS Billing 3.0
-export function ublInvoice(e: EInv): string {
-  const t = einvTotals(e), cur = e.cur, a = (n: number) => `<cbc:#X currencyID="${cur}">${f2(n)}</cbc:#X>`;
+export function ublInvoice(e: EInv, t = einvTotals(e)): string {
+  const cur = e.cur, a = (n: number) => `<cbc:#X currencyID="${cur}">${f2(n)}</cbc:#X>`;
   const amt = (tag: string, n: number) => a(n).replace(/#X/g, tag);
   const cat = (id: string, pct: number) => `<cac:TaxCategory><cbc:ID>${id}</cbc:ID><cbc:Percent>${f2(pct)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>`;
   const S = e.rate > 0 ? "S" : "Z";
@@ -96,8 +100,8 @@ ${lines}
 }
 
 // ── Cross Industry Invoice (UN/CEFACT), the Factur-X / ZUGFeRD EN 16931 profile
-export function facturxXml(e: EInv): string {
-  const t = einvTotals(e), cur = e.cur;
+export function facturxXml(e: EInv, t = einvTotals(e)): string {
+  const cur = e.cur;
   const S = e.rate > 0 ? "S" : "Z";
   const tax = (cat: string, pct: number) => `<ram:CategoryCode>${cat}</ram:CategoryCode><ram:RateApplicablePercent>${f2(pct)}</ram:RateApplicablePercent>`;
   const party = (p: Party) => `<ram:Name>${x(p.name)}</ram:Name><ram:PostalTradeAddress>${p.addr ? `<ram:LineOne>${x(p.addr)}</ram:LineOne>` : ""}<ram:CountryID>${p.country}</ram:CountryID></ram:PostalTradeAddress>${p.email ? `<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(p.email)}</ram:URIID></ram:URIUniversalCommunication>` : ""}${p.tax ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(p.tax)}</ram:ID></ram:SpecifiedTaxRegistration>` : ""}`;

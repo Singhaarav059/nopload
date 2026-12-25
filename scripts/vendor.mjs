@@ -10,6 +10,7 @@
 // public/vendor/licenses/<hash>/ instead, so updating a library doesn't make
 // browsers download every engine again.
 import { createHash } from "node:crypto";
+import { fetchModel } from "./vendor-model-fetch.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { createRequire } from "node:module";
@@ -40,7 +41,7 @@ const hashOf = (dir) => {
 };
 
 const files = [
-  [join(pkgDir("pdfjs-dist"), "build", "pdf.worker.min.mjs"), "pdf.worker.min.mjs"],
+  [join(pkgDir("pdfjs-dist"), "legacy", "build", "pdf.worker.min.mjs"), "pdf.worker.min.mjs"],
   [join(pkgDir("@neslinesli93/qpdf-wasm"), "dist", "qpdf.wasm"), "qpdf.wasm"],
   // MozJPEG for Compress (src/lib/pdf/jpeg.ts).
   [join(pkgDir("@jsquash/jpeg"), "codec", "enc", "mozjpeg_enc.wasm"), "mozjpeg_enc.wasm"],
@@ -255,21 +256,25 @@ const AI_MODELS = [
   const manifest = { files: {} };
   for (const m of AI_MODELS) {
     const kept = join(cache, m.sha256);
-    if (!existsSync(kept)) {
+    let raw = existsSync(kept) ? readFileSync(kept) : null;
+    if (raw && createHash("sha256").update(raw).digest("hex") !== m.sha256) {
+      console.warn(`vendor: AI model ${m.id} cache checksum mismatch; downloading the pinned model again`);
+      raw = null;
+    }
+    if (!raw) {
       try {
-        const res = await fetch(m.url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const res = await fetchModel(m.url);
         const data = Buffer.from(await res.arrayBuffer());
         const got = createHash("sha256").update(data).digest("hex");
         if (got !== m.sha256) throw new Error(`SHA-256 ${got}, expected ${m.sha256}`);
         writeFileSync(`${kept}.tmp`, data);
         renameSync(`${kept}.tmp`, kept);
+        raw = data;
       } catch (e) {
         console.warn(`vendor: AI model ${m.id} not downloaded (${e.message}); its tool will say this build doesn't have it`);
         continue;
       }
     }
-    const raw = readFileSync(kept);
     const entries = m.unzip ? Object.entries(unzipSync(raw)).filter(([n]) => m.unzip[n]).map(([n, d]) => [m.unzip[n], Buffer.from(d)]) : [[m.file, raw]];
     for (const [name, data] of entries) {
       const parts = [];

@@ -28,6 +28,7 @@ import type { RunEgress } from "@/lib/egress";
 export const prepareResults = () => import("@/lib/zipstream");
 
 const NEXT: ToolId[] = ["compress", "merge", "split", "pageNumbers", "watermark", "protect", "sign", "organize", "rotate", "pdfToWord", "ocr", "edit"];
+const AFTER_EDIT: ToolId[] = ["ocr", "redact", "forms", "sign"];
 
 function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -56,6 +57,13 @@ export function Results({ tool, outputs, onReset, egress, originals,mergeOptions
   const first = outputs[0];
   // Summaries are read on the page; downloading is the user's choice.
   const summary = tool.id === "summarize";
+  const overSplitLimit = tool.id === "split" ? outputs.filter(
+    (o): o is Output & { splitLimit: number } => typeof o.splitLimit === "number" && Number.isFinite(o.splitLimit) && o.blob.size > o.splitLimit
+  ) : [];
+  // Human-readable size plus exact bytes: a rounded KB value can hide an overage.
+  const splitSize = (bytes: number) => bytes >= 1024
+    ? `${humanSize(bytes)} (${bytes.toLocaleString(locale, { maximumFractionDigits: 6 })} B)`
+    : humanSize(bytes);
 
   // Focus moves to the heading, so keyboard and screen-reader users land on the result.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -107,7 +115,8 @@ export function Results({ tool, outputs, onReset, egress, originals,mergeOptions
   }, [outputs, summary]);
 
   const next = useMemo(
-    () => NEXT.filter((id) => id !== tool.id).map((id) => TOOLS.find((x) => x.id === id)!).slice(0, 8),
+    () => [...new Set(tool.id === "edit" ? [...AFTER_EDIT, ...NEXT] : NEXT)]
+      .filter((id) => id !== tool.id).slice(0, 8).map((id) => TOOLS.find((x) => x.id === id)!),
     [tool.id],
   );
 
@@ -170,6 +179,19 @@ export function Results({ tool, outputs, onReset, egress, originals,mergeOptions
       <h2 ref={heading} tabIndex={-1} data-result className={`font-(family-name:--display-family) font-bold tracking-[-0.04em] outline-none ${first?.proof ? "mt-2 text-[1.4rem]" : "mt-5 text-[1.9rem]"}`}>
         {summary ? t(outputs.length > 1 ? "res.summaryTitlePlural" : "res.summaryTitle") : outputs.length > 1 ? t("res.doneTitlePlural") : t("res.doneTitle")}
       </h2>
+      {overSplitLimit.length > 0 && (
+        <div data-split-oversize className="mx-auto mt-3 max-w-[520px] rounded-lg border border-line bg-surface-2 p-3 text-start text-[14px] text-ink-2">
+          <p className="font-medium">{t("res.splitOverLimit")}</p>
+          <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+            {overSplitLimit.map((o, i) => (
+              <li key={i} data-split-size={o.blob.size} data-split-limit={o.splitLimit} className="flex flex-wrap items-baseline gap-x-2">
+                <bdi className="break-all font-medium">{o.name}</bdi>
+                <span className="tabular">{t("res.splitOverLimitSizes", { size: splitSize(o.blob.size), limit: splitSize(o.splitLimit) })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {saved && (
         <p className="tabular mt-2 text-[15px] text-ink-2" data-saved>
           {t("res.saved", { pct: Math.round((1 - saved[2] / saved[1]) * 100), from: humanSize(saved[1]), to: humanSize(saved[2]) })}
@@ -404,24 +426,30 @@ export function Results({ tool, outputs, onReset, egress, originals,mergeOptions
 // One summary, readable on the page, to copy or save as Markdown or text.
 function Summary({ output, named }: { output: Output; named: boolean }) {
   const { t } = useI18n();
-  const [md, setMd] = useState("");
+  const [parsed, setParsed] = useState<{ blob: Blob; md: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     let live = true;
-    output.blob.text().then((s) => live && setMd(s));
+    const blob = output.blob;
+    blob.text().then((md) => { if (live) setParsed({ blob, md }); }, () => { if (live) setParsed({ blob, md: null }); });
     return () => {
       live = false;
     };
-  }, [output]);
+  }, [output.blob]);
+  const current = parsed?.blob === output.blob ? parsed : null;
+  const md = current?.md ?? "";
+  const readable = current?.md != null;
   const text = useMemo(() => markdownToText(md), [md]);
   const blocks = useMemo(() => blocksOf(md, []), [md]);
   const base = output.name.replace(/\.md$/i, "");
   return (
     <section className="mx-auto mt-6 max-w-[640px] rounded-xl border border-line bg-surface text-start">
       {named && <h3 className="truncate border-b border-line px-4 py-2.5 text-[14px] font-medium">{base}</h3>}
-      <div data-summary className="max-h-[60dvh] overflow-auto overscroll-contain px-5 py-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]"><Blocks blocks={blocks} /></div>
+      <div data-summary aria-busy={!current} className="max-h-[60dvh] overflow-auto overscroll-contain px-5 py-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
+        {!current ? <p className="text-muted">{t("ws.processing")}</p> : readable ? <Blocks blocks={blocks} /> : <p role="alert">{t("res.error")}</p>}
+      </div>
       <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2.5">
-        <button className="btn btn-quiet" onClick={async () => {
+        <button className="btn btn-quiet" disabled={!readable} onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);
             setCopied(true);
@@ -433,7 +461,7 @@ function Summary({ output, named }: { output: Output; named: boolean }) {
           {copied ? <Check size={17} /> : <Copy size={17} />} <span aria-live="polite">{t(copied ? "res.copied" : "res.copy")}</span>
         </button>
         <button className="btn btn-quiet" onClick={() => save(output.blob, output.name)}><Download size={17} /> {t("res.downloadMd")}</button>
-        <button className="btn btn-quiet" onClick={() => save(new Blob([text + "\n"], { type: "text/plain" }), `${base}.txt`)}><Download size={17} /> {t("res.downloadTxt")}</button>
+        <button className="btn btn-quiet" disabled={!readable} onClick={() => save(new Blob([text + "\n"], { type: "text/plain" }), `${base}.txt`)}><Download size={17} /> {t("res.downloadTxt")}</button>
       </div>
     </section>
   );

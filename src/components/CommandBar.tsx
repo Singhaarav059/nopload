@@ -2,12 +2,15 @@
 
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Search, Moon, Sun, Monitor, CornerDownLeft, Clock, Sparkles } from "lucide-react";
+import { Search, Moon, Sun, Monitor, CornerDownLeft, Clock, Sparkles, Wrench } from "lucide-react";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
 import { useTheme } from "./ThemeMenu";
-import { TOOLS, type Tool } from "@/lib/tools";
-import { rankTools } from "@/lib/sayings";
+import { TOOLS, descKey, type Tool } from "@/lib/tools";
+import { exampleIntent, rankTools } from "@/lib/sayings";
+import { rankCatalog } from "@/lib/kit/search";
+import { loadKitCatalog } from "@/lib/kit/catalog-client";
+import type { KitMeta } from "@/lib/kit";
 import { haptic, modKey } from "@/lib/device";
 import { usePresence } from "@/lib/presence";
 
@@ -33,7 +36,7 @@ const readRecent = (): string[] => {
 type Row = { id: string; label: string; hint?: string; tool?: Tool; icon?: React.ReactNode; run: () => void };
 
 export function CommandBar() {
-  const { t, href } = useI18n();
+  const { t, href, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -43,8 +46,22 @@ export function CommandBar() {
   const [shown, closing] = usePresence(open, instant ? 0 : 150);
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
+  const [kitIndex, setKitIndex] = useState<{ locale: string; items?: KitMeta[] }>();
+  const [retry, setRetry] = useState(0);
+  const wantsKit = open && !!q.trim();
+  const currentIndex = kitIndex?.locale === locale ? kitIndex : undefined;
+  useEffect(() => {
+    if (!wantsKit) return;
+    let live = true;
+    loadKitCatalog(`/kit-index/${locale}.json`).then(
+      (items) => { if (live) setKitIndex({ locale, items }); },
+      () => { if (live) setKitIndex({ locale }); },
+    );
+    return () => { live = false; };
+  }, [wantsKit, locale, retry]);
   const [, setTheme] = useTheme();
   const input = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const key = useSyncExternalStore(() => () => {}, modKey, () => "Ctrl");
 
@@ -106,24 +123,43 @@ export function CommandBar() {
         { title: t("cmd.suggested"), rows: popular.map(toolRow) },
       ];
     }
-    const found = rankTools(s, t).map(toolRow);
+    const main = TOOLS.map((tool) => ({
+      slug: tool.slug, family: "pdf", name: t(`tool.${tool.id}.name`),
+      desc: t(descKey(tool)), keywords: `${tool.id} ${tool.accept.join(" ")}`, tool,
+    }));
+    const seen = new Set(main.map((m) => m.slug));
+    const extra = (currentIndex?.items ?? []).filter((item) => !seen.has(item.slug)).map((item) => ({ ...item, tool: undefined }));
+    const ranked = rankCatalog(s, [...main, ...extra], locale, 9).map((item): Row => item.tool ? toolRow(item.tool) : ({
+      id: `kit-${item.slug}`, label: item.name, icon: <Wrench size={16} aria-hidden />,
+      run: () => { haptic(); close(); router.push(`/en/${item.slug}`); },
+    }));
+    const primary = exampleIntent(s);
+    const front = primary ? [toolRow(primary), ...ranked.filter((row) => row.id !== primary.id)] : ranked;
+    const ids = new Set(front.map((row) => row.id));
+    const found = [...front, ...rankTools(s, t).filter((tool) => !ids.has(tool.id)).map(toolRow)].slice(0, 9);
     const acts = actions.filter((a) => a.label.toLowerCase().includes(s) || t("theme.label").toLowerCase().includes(s));
     return [
       ...(found.length ? [{ title: t("app.tools"), rows: found }] : []),
       ...(acts.length ? [{ title: t("theme.label"), rows: acts }] : []),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, q, t, href]);
+  }, [shown, q, t, href, locale, currentIndex]);
 
   const flat = rows.flatMap((g) => g.rows);
   const current = Math.min(at, Math.max(0, flat.length - 1));
 
   useEffect(() => {
     if (!open) return;
+    const trigger = document.activeElement;
+    const modal = dialog.current;
     document.documentElement.dataset.sheet = "";
-    requestAnimationFrame(() => input.current?.focus());
+    const frame = requestAnimationFrame(() => input.current?.focus());
     return () => {
+      cancelAnimationFrame(frame);
       delete document.documentElement.dataset.sheet;
+      if (trigger instanceof HTMLElement && trigger.isConnected && (modal?.contains(document.activeElement) || document.activeElement === document.body)) {
+        trigger.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
@@ -134,7 +170,15 @@ export function CommandBar() {
   if (!shown) return null;
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
+    if (e.nativeEvent.isComposing || e.target instanceof HTMLButtonElement && e.key === "Enter") return;
+    if (e.key === "Tab") {
+      const stops = [...(dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled), a[href]') ?? [])].filter((el) => el.tabIndex >= 0 && el.getClientRects().length);
+      const first = stops[0], last = stops.at(-1);
+      if (first && (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setAt((current + 1) % Math.max(1, flat.length));
     } else if (e.key === "ArrowUp") {
@@ -153,7 +197,7 @@ export function CommandBar() {
   return (
     <div className="cmd-wrap" onKeyDown={onKey} data-closing={closing || undefined} data-instant={instant || undefined}>
       <button type="button" aria-label={t("nav.close")} tabIndex={-1} className="cmd-scrim" onClick={close} />
-      <div role="dialog" aria-modal aria-label={t("cmd.label")} className="cmd">
+      <div ref={dialog} role="dialog" aria-modal aria-label={t("cmd.label")} className="cmd">
         <label className="cmd-field">
           <Search size={19} strokeWidth={1.8} className="shrink-0 text-muted" />
           <input
@@ -202,8 +246,13 @@ export function CommandBar() {
               </ul>
             </li>
           ))}
-          {!flat.length && <li className="px-4 py-8 text-center text-[14px] text-muted">{t("cmd.none")}</li>}
+          {!flat.length && currentIndex?.items && <li className="px-4 py-8 text-center text-[14px] text-muted">{t("cmd.none")}</li>}
+
         </ul>
+        {wantsKit && !currentIndex?.items && <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-muted">
+          <span role="status">{t(currentIndex ? "res.error" : "viewer.loading")}</span>
+          {currentIndex && <button className="btn btn-quiet btn-sm" type="button" onClick={() => { setKitIndex(undefined); setRetry((n) => n + 1); input.current?.focus(); }}>{t("res.retry")}</button>}
+        </div>}
         <p className="cmd-foot">{t("cmd.hint", { key })}</p>
       </div>
     </div>

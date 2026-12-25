@@ -7,7 +7,7 @@ import { runKitTool, type Out, type Vals } from "@/lib/kit/types";
 import { PDFDocument } from "pdf-lib";
 import { readExif } from "@/lib/kit/lib/exif";
 
-type Spec = { text?: string; text2?: string; files?: string[]; o?: Vals; full?: boolean };
+type Spec = { text?: string; text2?: string; files?: string[]; o?: Vals; full?: boolean; abortOnFrame?: boolean };
 
 let FULL = false;
 const fxCache = new Map<string, Promise<File>>();
@@ -107,6 +107,40 @@ async function describeBlob(blob: Blob, name: string) {
       } else if (blob.type === "image/tiff" || ext === "tif" || ext === "tiff") {
         const b = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
         if (!((b[0] === 0x49 && b[1] === 0x49) || (b[0] === 0x4d && b[1] === 0x4d))) d.problem = "bad TIFF header";
+      } else if (ext === "tga") {
+        // Check the entire BGRA payload, including the encoder's RLE packets.
+        // Chromium doesn't read the TGA container natively.
+        const b = new DataView(await blob.arrayBuffer());
+        const w = b.getUint16(12, true), h = b.getUint16(14, true), kind = b.getUint8(2);
+        if (!w || !h || b.getUint8(1) !== 0 || ![2, 10].includes(kind) || b.getUint8(16) !== 32) throw new Error("invalid BGRA TGA");
+        const footer = new TextDecoder().decode(new Uint8Array(b.buffer).slice(-18)) === "TRUEVISION-XFILE.\0";
+        const end = b.byteLength - (footer ? 26 : 0);
+        let at = 18 + b.getUint8(0), pixels = 0;
+        if (kind === 2) { pixels = w * h; at += pixels * 4; }
+        while (kind === 10 && at < end && pixels < w * h) {
+          const packet = b.getUint8(at++), count = (packet & 127) + 1;
+          pixels += count;
+          at += (packet & 128 ? 1 : count) * 4;
+        }
+        if (at !== end || pixels !== w * h) throw new Error("truncated or oversized TGA image data");
+        Object.assign(d, { w, h });
+      } else if (ext === "icns") {
+        // Verify each enclosed PNG with the actual browser decoder. Valid
+        // icon wrappers aren't themselves an image type Chromium understands.
+        const b = new DataView(await blob.arrayBuffer());
+        if (b.getUint32(0) !== 0x69636e73 || b.getUint32(4) !== b.byteLength) throw new Error("bad ICNS header");
+        const sizes = new Map([[0x69637034, 16], [0x69637035, 32], [0x69637036, 64], [0x69633037, 128], [0x69633038, 256], [0x69633039, 512], [0x69633130, 1024]]);
+        const frames: number[] = [];
+        for (let at = 8; at < b.byteLength;) {
+          const size = sizes.get(b.getUint32(at)), chunk = b.getUint32(at + 4);
+          if (!size || chunk <= 8 || at + chunk > b.byteLength || frames.includes(size)) throw new Error("bad ICNS icon record");
+          const image = await decodeImage(blob.slice(at + 8, at + chunk, "image/png"));
+          if (image.w !== size || image.h !== size) throw new Error("ICNS icon dimensions do not match the record type");
+          frames.push(size);
+          at += chunk;
+        }
+        if (!frames.length) throw new Error("empty ICNS");
+        Object.assign(d, { w: Math.max(...frames), h: Math.max(...frames), frames });
       } else {
         Object.assign(d, await decodeImage(blob));
         if (!d.w || !d.h) d.problem = "image decodes to 0×0";
@@ -133,6 +167,19 @@ async function describeBlob(blob: Blob, name: string) {
       const t = await blob.text();
       d.head = t.slice(0, 200);
       if (!t.trim()) d.problem = "empty text file";
+    } else if (ext === "epub") {
+      const { unzipSync, strFromU8 } = await import("fflate");
+      const bytes = new Uint8Array(await blob.arrayBuffer()), h = new DataView(bytes.buffer);
+      if (h.getUint32(0, true) !== 0x04034b50 || h.getUint16(8, true) !== 0
+        || h.getUint16(26, true) !== 8 || h.getUint16(28, true) !== 0 || strFromU8(bytes.subarray(30, 38)) !== "mimetype") {
+        throw new Error("EPUB mimetype isn't the first uncompressed ZIP entry");
+      }
+      const entries = unzipSync(bytes);
+      const read = (path: string) => entries[path] ? strFromU8(entries[path]) : "";
+      if (read("mimetype") !== "application/epub+zip" || !read("META-INF/container.xml").includes("OEBPS/content.opf")) throw new Error("bad EPUB package");
+      const opf = read("OEBPS/content.opf"), nav = read("OEBPS/nav.xhtml"), chapter = read("OEBPS/chapter.xhtml");
+      if (!opf.includes("chapter.xhtml") || !nav.includes('epub:type="toc"') || !chapter.includes("http://www.w3.org/1999/xhtml")) throw new Error("missing EPUB content or navigation");
+      d.epub = { title: /<dc:title>([^<]*)<\/dc:title>/.exec(opf)?.[1], nav, chapter };
     } else if (ext === "zip") {
       const b = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
       if (!(b[0] === 0x50 && b[1] === 0x4b)) d.problem = "bad ZIP header";
@@ -258,7 +305,8 @@ async function blobs(slug: string, spec: Spec) {
   const files = await Promise.all((spec.files ?? []).map(fx));
   const t0 = performance.now();
   let out: Out;
-  try { out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => {} }); }
+  const controller = spec.abortOnFrame ? new AbortController() : undefined;
+  try { out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, signal: controller?.signal, progress: (p) => { if (p > 0) controller?.abort(); } }); }
   catch (e) { return { error: String((e as Error)?.message ?? e).slice(0, 400) }; }
   const ms = Math.round(performance.now() - t0);
   const o = out as Record<string, unknown>;
@@ -279,7 +327,7 @@ const startsOnFile = (t: (typeof KIT)[number]) => {
   return typeof start === "string" && !!t.convert?.files?.includes(start) ? start : null;
 };
 const meta = KIT.map((t) => ({
-  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live,
+  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live, convert: t.convert, under: t.under,
   sample: t.sample, sample2: t.sample2,
   opts: (t.opts ?? []).map((o) => ({ ...o, choices: "choices" in o ? o.choices.map((c) => (Array.isArray(c) ? c[0] : c)) : undefined })),
 }));

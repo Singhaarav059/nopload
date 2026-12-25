@@ -8,7 +8,7 @@ export async function docxOf(html: string, title: string): Promise<Blob> {
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   host.style.cssText = "position:fixed;left:-20000px;top:0;width:700px;font:11pt/1.4 Calibri,Carlito,Arial,sans-serif;color:#000;background:#fff";
-  host.innerHTML = clean(html);
+  host.innerHTML = clean(html, true);
   document.body.append(host);
   try { return await toDocx(host, { size: "a4", land: false, margin: 25 }, title); }
   finally { host.remove(); }
@@ -78,14 +78,15 @@ export async function epubOf(html: string, title: string, lang = "en"): Promise<
   const id = `urn:uuid:${crypto.randomUUID()}`, now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const page = (head: string, inner: string) => `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${x(lang)}" xml:lang="${x(lang)}">\n<head><meta charset="utf-8"/><title>${x(head)}</title><style>body{font-family:serif;line-height:1.5}pre,code{font-family:monospace}table{border-collapse:collapse}td,th{border:1px solid #999;padding:2px 6px}</style></head>\n<body>\n${inner}\n</body>\n</html>\n`;
   const nav = `<nav epub:type="toc" id="toc"><h1>${x(title)}</h1><ol>${(heads.length ? heads : [null]).map((h) => `<li><a href="chapter.xhtml${h ? `#${h.id}` : ""}">${x(h ? h.textContent?.trim() || title : title)}</a></li>`).join("")}</ol></nav>`;
-  // EPUB readers require an uncompressed mimetype as the first entry.
-  const zip: import("fflate").Zippable = { mimetype: [strToU8("application/epub+zip"), { level: 0 }] };
-  const file = (name: string, contents: string) => { zip[name] = strToU8(contents); };
-  file("META-INF/container.xml", `<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>\n`);
-  file("OEBPS/content.opf", `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${x(lang)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title>${x(title)}</dc:title><dc:language>${x(lang)}</dc:language><meta property="dcterms:modified">${now}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ch1" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch1"/></spine></package>\n`);
-  file("OEBPS/nav.xhtml", page(title, nav));
-  file("OEBPS/chapter.xhtml", page(title, body));
-  return new Blob([zipSync(zip).slice()], { type: "application/epub+zip" });
+  const zip = zipSync({
+    // EPUB requires this to be the first entry, without compression or extras.
+    mimetype: [strToU8("application/epub+zip"), { level: 0 }],
+    "META-INF/container.xml": strToU8(`<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>\n`),
+    "OEBPS/content.opf": strToU8(`<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${x(lang)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title>${x(title)}</dc:title><dc:language>${x(lang)}</dc:language><meta property="dcterms:modified">${now}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ch1" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch1"/></spine></package>\n`),
+    "OEBPS/nav.xhtml": strToU8(page(title, nav)),
+    "OEBPS/chapter.xhtml": strToU8(page(title, body)),
+  });
+  return new Blob([new Uint8Array(zip)], { type: "application/epub+zip" });
 }
 
 // The first heading's words, for a title.

@@ -10,7 +10,6 @@ import { join } from "node:path";
 import { base, dict, fixture, suite } from "./kit.mjs";
 import { corpus } from "../lib/corpus.mjs";
 
-const vendor = readFileSync(fixture("../../src/lib/vendor.ts"), "utf8").match(/VENDOR = "([^"]+)"/)[1];
 const downloads = mkdtempSync(join(tmpdir(), "offline-"));
 
 // Every URL the service worker has cached, as paths.
@@ -76,13 +75,17 @@ await suite(async ({ name, browser, test }) => {
       try {
         await page.goto(base + "/fr");
         await controlled(page);
+        // A deployed preview can use a different engine build from this
+        // checkout. Follow the version its own worker registered.
+        const version = await page.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get("v"));
+        if (!/^[a-f0-9]{12}$/.test(version ?? "")) throw new Error(`Unexpected service-worker version: ${version}`);
         await go(page);
         await hydrated(page);
         // The tool's engines are fetched once the page settles.
         await until(page, async (wasm) => {
           for (const name of await caches.keys()) if (await (await caches.open(name)).match(wasm)) return true;
           return false;
-        }, `${vendor}qpdf.wasm`, "the engines to be cached");
+        }, `/vendor/${version}/qpdf.wasm`, "the engines to be cached");
         // A page reached by a link is loaded once more in a hidden frame,
         // which is removed when it has cached what a reload needs.
         await until(page, async () => !document.querySelector("iframe") && !!(await caches.match(location.pathname)),
@@ -117,6 +120,10 @@ await suite(async ({ name, browser, test }) => {
         await page.locator("input[type=file]").first().setInputFiles(fixture("scanned.pdf"));
         await page.getByRole("button", { name: t["tool.compress.action"], exact: true }).click();
         await page.getByText(t["res.doneTitle"]).waitFor({ timeout: 60000 });
+        // When the original is the smaller file it is kept but isn't
+        // auto-downloaded. Exercise the explicit Download action.
+        await page.getByRole("button", { name: t["res.download"], exact: true }).click();
+        await page.waitForFunction(() => window.__pdfs.length > 0, null, { timeout: 10000 });
         const bytes = await page.evaluate(async () => [...new Uint8Array(await window.__pdfs.at(-1).arrayBuffer())]);
         const path = join(downloads, `${name}-${how.replace(/\W+/g, "-")}-compressed.pdf`);
         writeFileSync(path, Buffer.from(bytes));

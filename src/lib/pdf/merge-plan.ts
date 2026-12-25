@@ -3,8 +3,8 @@ export function mergePlan(counts: number[], o: Record<string, unknown>) {
   const ranges = String(o.mergePages ?? "").split(/\r?\n/);
   return counts.flatMap((total, i) => {
     const typed = ranges[i]?.trim();
-    const pages =
-      typed && typed.toLowerCase() !== "all"
+    const pages = o.mergeFirstPages ? (total ? [0] : [])
+      : typed && typed.toLowerCase() !== "all"
         ? parseRanges(typed, total).flat()
         : Array.from({ length: total }, (_, p) => p);
     if (!pages.length) throw Error("Check ranges");

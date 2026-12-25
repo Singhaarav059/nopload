@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root, fixtures } from "../kit.mjs";
+import { cropMixedFixture, cropSecondFixture, resizeNavigationFixture } from "../../lib/pdf-option-fixtures.mjs";
 
 // The workspace helpers one spec gets. `fx` resolves a fixture name: the
 // checked-in ones in tests/fixtures, or the ones makeFixtures() writes.
@@ -61,12 +62,10 @@ export const helpers = (page, fx) => ({
     const box = await this.stage().boundingBox();
     await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
   },
-  // Page thumbnails (pages mode), drawn; in Extract and Remove each has a select button with aria-pressed.
-  waitPages: (n) => page.waitForFunction((n) => {
-    const imgs = [...document.querySelectorAll("main ul li img")];
-    return imgs.length >= n && imgs.every((i) => i.naturalWidth > 0);
-  }, n, { timeout: 30000 }),
-  thumb: (i) => page.locator("main ul li button[aria-pressed]").nth(i),
+  // Wait for interactive page cards, not their lazy images: page operations
+  // remain available while thumbnails render. Image readiness has its own tests.
+  waitPages: (n) => page.waitForFunction((n) => document.querySelectorAll("main [data-page-board] > li").length === n, n, { timeout: 30000 }),
+  thumb: (i) => page.locator("main [data-page-board] .page-swipe[aria-pressed]").nth(i),
   waitStage: () => page.waitForFunction(() => !!document.querySelector("main [data-stage] img"), null, { timeout: 30000 }),
 });
 
@@ -243,8 +242,34 @@ export async function makeFixtures(browser, dir) {
   cp.drawImage(await colour.embedJpg(readFileSync(join(dir, "photo.jpg"))), { x: 60, y: 200, width: 400, height: 533 });
   writeFileSync(join(dir, "photo-page.pdf"), await colour.save());
 
+  // Unique text is the oracle for the order and physical side of exported pages.
+  for (const [name, count] of [["A", 4], ["B", 3], ["C", 4], ["Book", 6]]) {
+    const source = await PDFDocument.create();
+    const f = await source.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= count; n++) source.addPage([400, 620]).drawText(`${name}${n}`, { x: 30, y: 550, size: 18, font: f });
+    writeFileSync(join(dir, `organize-${name}.pdf`), await source.save());
+  }
+  // Widths distinguish a regular page, pale ink, a small dark mark, a note
+  // inside the outer scan band, and a truly blank page without adding ink.
+  const blank = await PDFDocument.create();
+  blank.addPage([500, 700]).drawRectangle({ x: 130, y: 130, width: 120, height: 80 });
+  blank.addPage([510, 700]).drawRectangle({ x: 130, y: 130, width: 16, height: 16, color: rgb(0.82, 0.82, 0.82) });
+  blank.addPage([520, 700]).drawRectangle({ x: 130, y: 130, width: 8, height: 8 });
+  blank.addPage([530, 700]).drawRectangle({ x: 3, y: 130, width: 9, height: 90 });
+  blank.addPage([540, 700]);
+  writeFileSync(join(dir, "organize-blank-presets.pdf"), await blank.save());
+
+  writeFileSync(join(dir, "organize-resize-navigation.pdf"), await resizeNavigationFixture());
+
+  writeFileSync(join(dir, "organize-crop-mixed.pdf"), await cropMixedFixture());
+  writeFileSync(join(dir, "organize-crop-second.pdf"), await cropSecondFixture());
+
   const report = readFileSync(join(fixtures, "report.pdf"));
   writeFileSync(join(dir, "truncated.pdf"), report.subarray(0, Math.floor(report.length * 0.6)));
+  const plainPdf = Buffer.from(await (await PDFDocument.load(report)).save({ useObjectStreams: false }));
+  const xref = plainPdf.lastIndexOf("\nxref\n");
+  if (xref < 0) throw new Error("expected a plain cross-reference table for the repair fixture");
+  writeFileSync(join(dir, "missing-xref.pdf"), plainPdf.subarray(0, xref + 1));
   writeFileSync(join(dir, "page.html"), `<!doctype html><html><head><meta charset="utf-8"><title>Test page</title></head><body><h1>Hello HTML fixture</h1><p>Paragraph with <b>bold</b> text.</p><table border=1><tr><td>A</td><td>B</td></tr></table><script>document.body.insertAdjacentHTML('beforeend','<p id=ran>SCRIPT RAN</p>')</script></body></html>`);
 }
 

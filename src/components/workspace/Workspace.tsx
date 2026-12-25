@@ -9,6 +9,7 @@ import { addTransitionType, startTransition, useCallback, useEffect, useEffectEv
 // change sets goes inside fn, so the page never shows a half-changed step.
 const morph = (fn: () => void) => startTransition(() => { addTransitionType("ws-step"); fn(); });
 import { trackRun } from "@/lib/stats";
+import { rememberRecent } from "@/lib/kit/tool-history";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, RotateCcw, X } from "lucide-react";
 import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
@@ -24,7 +25,8 @@ import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { PdfConvertBar, PDF_CONVERTERS } from "./PdfConvertBar";
 import { useSplitHints } from "./splitHints";
-import { MergePlan, MergeRepeats, SplitPreview } from "./SplitPreview";
+import { COMPUTED_SPLITS, ComputedSplit, MergePlan, MergeRepeats, SplitPreview } from "./SplitPreview";
+import type { SmartReview } from "@/lib/pdf/split-plan";
 import { ImagePicker } from "./ImagePicker";
 import type { ImageChoice } from "@/lib/pdf/optimize";
 import type { PageItem } from "./PageBoard";
@@ -115,6 +117,13 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const handed = () => (peekHandoff() ?? []).filter((f) => tool.accept.includes(fileExt(f.name)));
   const [items, setItems] = useState<Item[]>(() => handed().map((file) => ({ id: uid(), file })));
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
+  useEffect(() => { rememberRecent(tool.slug); }, [tool.slug]);
+  const [qrReview, setQrReview] = useState<{ file: File; id: string; starts: number[]; review?: SmartReview } | null>(null);
+  const [qrSession, setQrSession] = useState(0);
+  const [qrBusy, setQrBusy] = useState<File | null>(null);
+  const onQrBusy = useCallback((file: File, busy: boolean) => setQrBusy(current => busy ? file : current === file ? null : current), []);
+  const [savedReview, setSavedReview] = useState<{ file: File; keep: boolean; value: SmartReview } | null>(null);
+  const [savedNames, setSavedNames] = useState<{ file: File; mode: string; value: string } | null>(null);
   // The settings this tool was last used with on this device (src/lib/settings.ts), once the
   // page is up (storage isn't there while the server renders). A landing page's preset wins.
   const [fromSaved, setFromSaved] = useState(false);
@@ -133,8 +142,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     remember.current = false;
     saveSettings(tool.id, tool.options, options);
   }, [tool, options]);
-  const setOpt = (k: string, v: unknown) => { remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
-  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setOptions({ ...defaultOptions(tool), ...preset }); };
+  const setOpt = (k: string, v: unknown) => { if (k === "splitMode") setQrReview(null); remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
+  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setQrSession((n) => n + 1); setQrReview(null); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
   const changedOpts = tool.options.some((d) => "default" in d && d.key in options && String(options[d.key]) !== String(d.default));
   const savedLine = (fromSaved || changedOpts) && (
     <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -155,6 +164,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [pages, setPages] = useState<PageItem[]>([]);
   // The pages as the files list them, for the board's Reset.
   const [original, setOriginal] = useState<PageItem[]>([]);
+  // A new intake can briefly render beside the old plan. Never export until
+  // the plan was built for this exact file list, including any just-added files.
+  const [plannedItems, setPlannedItems] = useState<Item[] | null>(null);
+  const pagePlanReady = tool.mode !== "pages" || plannedItems === items;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [url, setUrl] = useState("");
   const [caps, setCaps] = useState<Caps | null>(null);
@@ -194,12 +207,20 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     return () => clearTimeout(id);
   }, [stage]);
   const files = useMemo(() => items.map((i) => i.file), [items]);
+  const keepDividers = options.dropBlank === false;
+  const splitMode = String(options.splitMode ?? "ranges");
+  const qrScope = tool.id === "split" && splitMode === "smart" && files.length === 1;
+  const qr = qrScope && qrReview && qrReview.file === files[0] && qrReview.id === items[0]?.id ? qrReview : null;
+  const scanningQr = qrScope && qrBusy === files[0];
+  const textReview = tool.id === "split" && files.length === 1 && savedReview && savedReview.file === files[0] && savedReview.keep === keepDividers ? savedReview.value : undefined;
+  const smartReview = qr ? qr.review : textReview;
+  const splitOutputNames = tool.id === "split" && files.length === 1 && savedNames?.file === files[0] && savedNames.mode === splitMode ? savedNames.value : "";
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
   // Office → PDF in the static build, which has a fidelity choice.
   // Office files converted in this browser: always in the static build; in the server build when chosen.
   const office = tool.options.some((o) => o.key === "fidelity") && options.officeWhere !== "server";
-  const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions);
+  const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions, !!qr || scanningQr);
   // More than this device comfortably holds at once (src/lib/budget.ts): a warning, never a refusal.
   // Tools that draw every page as a picture count the pages first; that's where phones run out.
   const bytes = useMemo(() => files.reduce((n, f) => n + f.size, 0), [files]);
@@ -225,6 +246,42 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     fetch("/api/capabilities").then((r) => r.json()).then(setCaps).catch(() => setCaps(null));
   }, [tool.runtime]);
 
+  // Open a file for Sign as soon as it is picked, while the editor code and
+  // step transition load in parallel. Password exceptions need neither the
+  // editor nor a thumbnail. pageCount and the editor share the same pdf.js
+  // document through docFor; never guess from an /Encrypt marker.
+  const signOpening = useRef<{ file: File; result: Promise<PdfError | null> } | null>(null);
+  const [signReady, setSignReady] = useState<string | null>(null);
+  const openForSign = useCallback((file: File) => {
+    if (signOpening.current?.file === file) return signOpening.current.result;
+    const result = pageCount(file).then((count) => {
+      if (!count) throw new PdfError("no_pages", file.name);
+      return null;
+    }).catch((e: unknown) => fileError(e, file));
+    signOpening.current = { file, result };
+    void load.Editor().catch(() => {});
+    return result;
+  }, []);
+  const signInput = tool.id === "sign" ? items[0] : undefined;
+  useEffect(() => {
+    if (!signInput) {
+      signOpening.current = null;
+      return;
+    }
+    const { id, file } = signInput;
+    let live = true;
+    void openForSign(file).then((failure) => {
+      if (!live || signOpening.current?.file !== file) return;
+      if (failure) {
+        setError(problem(failure));
+        setItems((list) => list.filter((item) => item.id !== id));
+      } else {
+        setSignReady(id);
+      }
+    });
+    return () => { live = false; };
+  }, [signInput, openForSign, problem]);
+
   const addFiles = useCallback(async (incoming: File[], base?: Item[]) => {
     setError(null);
     const ok: File[] = [];
@@ -249,10 +306,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       setError({ text: t("ws.tooMany", { n: maxFiles }) });
       next.length = maxFiles;
     }
+    if (tool.id === "sign") void openForSign(next[0].file);
     // Files arriving on the drop step: the step morphs into the list (one commit, see morph).
     if (stage === "work") setItems(next);
     else morph(() => { setItems(next); setStage("work"); });
-  }, [items, t, tool, stage]);
+  }, [items, t, tool, stage, openForSign]);
 
   // Files handed over before a full page load (from /{lang}/open, offline)
   // come from storage once the page is up.
@@ -360,6 +418,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         const byKey = new Map([...prev, ...kept].map((p) => [p.key, p]));
         return [...order.map((k) => byKey.get(k)!), ...fresh];
       });
+      setPlannedItems(items);
     })();
     return () => {
       live = false;
@@ -371,7 +430,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     void forgetSession();
     setResumedEdits(null);
     setItems([]);
+    setQrReview(null);
+    setSavedReview(null);
+    setSavedNames(null);
     setPages([]);
+    setPlannedItems(null);
     setSelected(new Set());
     setOutputs([]);
     setError(null);
@@ -533,6 +596,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }, [resumed]);
 
   const start = () => {
+    if (!pagePlanReady || scanningQr) return;
     const problem = validate();
     if (problem) {
       setError({ text: problem });
@@ -564,8 +628,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       return;
     }
     void execute(async (progress, signal, track) => {
-      const { runTool } = await import("@/lib/pdf/run");
-      return runTool(tool.id, files, { ...options, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
+      const { runTool, QR_SPLIT_STARTS_OPTION } = await import("@/lib/pdf/run");
+      return runTool(tool.id, files, { ...options, smartReview, [QR_SPLIT_STARTS_OPTION]: qr?.starts, splitOutputNames, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
         page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}"),
         index: { title: tOr("pn.indexTitle", "Exhibit index"), file: tOr("pn.indexFile", "File"), numbers: tOr("pn.indexNumbers", "Numbers"), pages: tOr("pn.indexPages", "Pages") },
         say: t, locale,
@@ -833,7 +897,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           </ul>
         )}
         {heavyNote}
-        {tool.id === "edit" ? (
+        {signInput && signInput.id !== signReady ? <EditorShell /> : tool.id === "edit" ? (
           <PdfEditor key={items[0].id} file={files[0]} actionLabel={t("tool.edit.action")} onRun={execute} resume={keptEdits}
             onCancel={() => {
               if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
@@ -856,7 +920,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
 
   const board =
     tool.mode === "pages" ? (
-      <PageBoard mode={tool.id} files={files} pages={pages} setPages={setPages} selected={selected} setSelected={setSelected} turn={turn} original={original}
+      <PageBoard mode={tool.id} files={files} pages={pages} setPages={setPages} selected={selected} setSelected={setSelected} turn={turn} original={original} rangeReady={pagePlanReady}
         toolbar={tool.multiple ? <Dropzone tool={tool} onFiles={addFiles} compact /> : null} />
     ) : tool.mode === "url" ? (
       <div className="card flex items-center gap-3 p-5">
@@ -882,9 +946,14 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <div className="min-w-0">
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
-          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} />}
-          {tool.id==="merge"&&files.length>1&&<MergePlan files={files} options={options}/>}
-          {tool.id === "merge" && files.length > 1 && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
+          {tool.id === "split" && files.length === 1 && <SplitPreview key={`${items[0].id}:${qrSession}`} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
+            qrStarts={qr?.starts} qrBusy={scanningQr} onQrBusy={onQrBusy}
+            onQrStarts={(file, starts) => setQrReview({ file, id: items[0].id, starts })} onQrReset={() => setQrReview(null)}
+            onReview={(value) => qr ? setQrReview({ ...qr, review: value ?? undefined }) : setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
+            namesInput={splitOutputNames} onNames={(value) => setSavedNames({ value, file: files[0], mode: splitMode })} />}
+          {tool.id === "split" && files.length === 1 && COMPUTED_SPLITS.includes(String(options.splitMode)) && <ComputedSplit key={`${items[0].id}:${JSON.stringify(options)}`} file={files[0]} options={options} />}
+          {tool.id === "merge" && files.length > 1 && <MergePlan files={files} options={options} />}
+          {tool.id === "merge" && files.length > 1 && !options.mergeFirstPages && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />
           )}
@@ -903,9 +972,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <span aria-hidden className="tk-grab-bar" />{t("ws.options")}<span aria-hidden className="tk-grab-chev" />
           </button>
         )}
+        {!pagePlanReady && <p id="ws-plan-status" role="status" className="mb-2 text-sm text-muted">{t("listen.loading")}</p>}
         {/* becomes the progress bar while it works, then Download (Processing.tsx, Results.tsx) */}
         <ViewTransition name="ws-act" share="m-morph" default="none">
-          <button className="btn btn-primary btn-lg w-full" onClick={start}>
+          <button className="btn btn-primary btn-lg w-full" disabled={!pagePlanReady || scanningQr} aria-describedby={!pagePlanReady ? "ws-plan-status" : undefined} onClick={start}>
             {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
           </button>
         </ViewTransition>

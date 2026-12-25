@@ -34,15 +34,15 @@ await test("passwords and files never go into a link", () => {
 });
 
 await test("every link made opens again; one too long isn't made", () => {
-  // Just under and well over the size the reader takes (the audit's case: 6,300 characters of watermark text).
-  for (const n of [1000, 1900, 2000, 2100, 2600]) {
-    const r = { name: "Long", steps: [{ tool: "watermark", options: { text: "QA ".repeat(n) } }] };
+  // The limit applies to the encoded bytes, not the number of typed characters.
+  for (const [name, text] of [["Long", "QA ".repeat(2100)], ["Near the cap", "Q".repeat(47000)], ["Multibyte", "日本語".repeat(5000)]]) {
+    const r = { name, steps: [{ tool: "watermark", options: { text } }] };
     const hash = recipeHash(r);
-    if (hash === null) continue;
+    ok(hash, `${name}: expected a shareable link`);
     const back = readRecipe(hash);
-    ok(back !== "bad" && back?.steps[0].options.text === r.steps[0].options.text, `${n}: a link made here was refused`);
+    ok(back !== "bad" && back?.steps[0].options.text === text, `${name}: a link made here was refused`);
   }
-  eq(recipeHash({ name: "Long", steps: [{ tool: "watermark", options: { text: "QA ".repeat(2100) } }] }), null, "6,300 characters: no link");
+  eq(recipeHash({ name: "Long", steps: [{ tool: "watermark", options: { text: "Q".repeat(48000) } }] }), null, "encoded link exceeds 64,000");
 });
 
 await test("no fragment, or another fragment, is no recipe", () => {
@@ -58,7 +58,7 @@ await test("a damaged, foreign or oversized link loads nothing", () => {
   eq(readRecipe(enc({ v: 1, name: "x", steps: [{ tool: "edit", options: {} }] })), "bad", "a tool that can't be a step");
   eq(readRecipe(enc({ v: 1, name: "x", steps: [] })), "bad", "no steps");
   eq(readRecipe(enc({ v: 1, name: "x", steps: [{ tool: "compress", options: [] }] })), "bad", "options not an object");
-  eq(readRecipe(`#recipe=${"A".repeat(9000)}`), "bad", "too long");
+  eq(readRecipe(enc({ v: 1, name: "Long", steps: [{ tool: "watermark", options: { text: "Q".repeat(48000) } }] })), "bad", "valid JSON, but too long");
 });
 
 await test("saved steps keep only plain values", () => {

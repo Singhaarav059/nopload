@@ -31,6 +31,8 @@ const MESSAGES: Record<ErrorCode, [key: string, fix?: Fix]> = {
   cloud_failed: ["err.cloudFailed"],
   no_images: ["err.noImages"],
   bad_ranges: ["err.badRanges"],
+  bad_split_names: ["split.names.error"],
+  bad_creep: ["err.badCreep"],
   bad_sheets: ["err.badSheets"],
   no_bookmarks: ["err.noBookmarks"],
   no_attachments: ["err.noAttachments"],

@@ -146,15 +146,15 @@ export function stripJpeg(buf: ArrayBuffer, keepIcc = true): Uint8Array {
   return r;
 }
 
-// PNG without text, time and EXIF chunks.
-export function stripPng(buf: ArrayBuffer): Uint8Array {
+// PNG without text, time and EXIF chunks, and optionally the embedded ICC profile.
+export function stripPng(buf: ArrayBuffer, keepIcc = true): Uint8Array {
   const b = new Uint8Array(buf), dv = new DataView(buf);
   const out: Uint8Array[] = [b.subarray(0, 8)];
   let o = 8;
   while (o + 8 <= b.length) {
     const len = dv.getUint32(o);
     const type = String.fromCharCode(...b.subarray(o + 4, o + 8));
-    if (!["tEXt", "zTXt", "iTXt", "eXIf", "tIME"].includes(type)) out.push(b.subarray(o, o + 12 + len));
+    if (!["tEXt", "zTXt", "iTXt", "eXIf", "tIME"].includes(type) && (keepIcc || type !== "iCCP")) out.push(b.subarray(o, o + 12 + len));
     o += 12 + len;
   }
   const r = new Uint8Array(out.reduce((a, x) => a + x.length, 0));
@@ -163,9 +163,9 @@ export function stripPng(buf: ArrayBuffer): Uint8Array {
   return r;
 }
 
-// WebP without its EXIF and XMP chunks, the picture untouched. Returns null
-// for a file that isn't a well-formed RIFF WebP.
-export function stripWebp(buf: ArrayBuffer): Uint8Array | null {
+// WebP without its EXIF and XMP chunks, and optionally the embedded ICC profile.
+// The picture is untouched. Returns null for a file that isn't a well-formed RIFF WebP.
+export function stripWebp(buf: ArrayBuffer, keepIcc = true): Uint8Array | null {
   const b = new Uint8Array(buf), dv = new DataView(buf);
   const tag = (o: number) => String.fromCharCode(...b.subarray(o, o + 4));
   if (b.length < 20 || tag(0) !== "RIFF" || tag(8) !== "WEBP") return null;
@@ -180,8 +180,9 @@ export function stripWebp(buf: ArrayBuffer): Uint8Array | null {
     if (type === "VP8X") {
       const c = b.slice(o, Math.min(next, end));
       c[8] &= ~0x0c; // the EXIF and XMP flags
+      if (!keepIcc) c[8] &= ~0x20; // no ICCP chunk any more
       out.push(c);
-    } else if (type !== "EXIF" && type !== "XMP ") out.push(b.subarray(o, Math.min(next, end)));
+    } else if (type !== "EXIF" && type !== "XMP " && (keepIcc || type !== "ICCP")) out.push(b.subarray(o, Math.min(next, end)));
     o = next;
   }
   const size = out.reduce((a, x) => a + x.length, 0);

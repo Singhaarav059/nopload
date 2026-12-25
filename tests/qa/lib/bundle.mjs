@@ -37,7 +37,10 @@ async function build(entry, out, format, platform) {
     define: STATIC_DEFINES, loader: { ".wasm": "file" }, minify: false,
     // Emscripten builds (qpdf-wasm) mention Node built-ins behind a Node-only
     // branch; in the page they are never required, as in the site's bundle.
-    external: platform === "browser" ? NODE_BUILTINS : [],
+    // unzipper 0.12.5 has a lazy AWS SDK require inside its unused S3-v3
+    // reader. Keep only that optional runtime import external in the Node
+    // harness; ordinary ExcelJS workbook/ZIP code is still fully bundled.
+    external: platform === "browser" ? NODE_BUILTINS : ["@aws-sdk/client-s3"],
     // Next gives the site a `process`; Emscripten builds (qpdf) look for one.
     // Emscripten and wasm-bindgen glue resolve their files against import.meta.url, which an
     // IIFE doesn't have: give it the page's address (the files are passed in compiled anyway).

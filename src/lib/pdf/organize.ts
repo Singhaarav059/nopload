@@ -6,7 +6,7 @@ import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } f
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { fileNames, rangeLabel, readSignatures, smartSplit } from "./split-plan";
+import { defaultPartNames, fileNames, namedSplitMode, rangeLabel, readSignatures, qrSmartPlan, reviewPartNames, reviewedSmartPlan, smartPartNames, smartSplit, uniquePartNames } from "./split-plan";
 import type { Family } from "./fonts";
 import type { FaceSample } from "./stamplayout";
 
@@ -117,12 +117,28 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
     const kids = src.context.lookupMaybe(obj, PDFDict)?.lookupMaybe(N("Kids"), PDFArray);
     return !!kids?.asArray().some((k) => fieldKept(k, seen));
   };
-  // The page a link jumps to, when it names one directly.
+  // Resolve each file's own named local destinations before copying. A name
+  // is private to its source document; two input files can use the same name.
+  const destOf = destinations(src);
+  const namedLinkDest = (raw: PDFObject | undefined): PDFArray | undefined => {
+    try {
+      const value = raw && src.context.lookup(raw);
+      if (!(value instanceof PDFName || value instanceof PDFString || value instanceof PDFHexString)) return undefined;
+      const dest = destOf(value);
+      const target = dest?.get(0);
+      return target instanceof PDFRef && allPages.has(target) ? dest : undefined;
+    } catch {
+      // Malformed destination dictionaries or trees are unresolved names,
+      // not a reason to lose otherwise readable pages and annotations.
+      return undefined;
+    }
+  };
+  // The page a link jumps to, by an explicit array or a local named destination.
   const linkTarget = (annot: PDFDict) => {
     const action = annot.lookupMaybe(N("A"), PDFDict);
     const dest = annot.get(N("Dest")) ?? (action?.get(N("S")) === N("GoTo") ? action.get(N("D")) : undefined);
     const first = dest && src.context.lookup(dest);
-    return first instanceof PDFArray ? first.get(0) : undefined;
+    return first instanceof PDFArray ? first.get(0) : namedLinkDest(dest)?.get(0);
   };
 
   // Direct objects are copied each time they're reached; indirect ones once.
@@ -145,6 +161,29 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
       const used = drawnResources(src, obj);
       for (const [k, v] of obj.entries()) {
         out.set(k, field && k === N("Kids") ? ctx.obj(kids.asArray().filter((kid) => fieldKept(kid)).map(copy)) : copy(used && k === N("Resources") ? used : v));
+      }
+      if (obj.get(N("Subtype")) === N("Link")) {
+        // The output has a new document catalogue. Replace a resolved local
+        // name with an explicit destination; copy() remaps the source page ref.
+        // Unresolved names and non-local actions keep their original form.
+        const raw = obj.get(N("Dest"));
+        if (raw) {
+          const dest = namedLinkDest(raw);
+          if (dest && copies.has(dest.get(0) as PDFRef)) out.set(N("Dest"), copy(dest));
+        } else {
+          const action = obj.lookupMaybe(N("A"), PDFDict);
+          if (action?.get(N("S")) === N("GoTo")) {
+            const dest = namedLinkDest(action.get(N("D")));
+            const copiedAction = ctx.lookup(out.get(N("A")));
+            if (dest && copies.has(dest.get(0) as PDFRef) && copiedAction instanceof PDFDict) {
+              // A copied indirect action may also be used by earlier links
+              // (or by another annotation). Resolve only this link's own copy.
+              const ownAction = copiedAction.clone(ctx);
+              ownAction.set(N("D"), copy(dest));
+              out.set(N("A"), out.get(N("A")) instanceof PDFRef ? ctx.register(ownAction) : ownAction);
+            }
+          }
+        }
       }
       return out;
     }
@@ -360,7 +399,7 @@ function streamNames(s: PDFStream): Set<string> | undefined {
 // separator: a blank page between files, the size of the page before it.
 // `turns`: degrees each file is turned clockwise (on top of how its pages already show).
 // `contents`: a linked contents page first, from the file names or the files' bookmarks too.
-export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean; turns?: number[]; contents?: "names" | "bookmarks"; contentsTitle?: string }, progress?: Progress): Promise<Output[]> {
+export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; firstPages?: boolean; separator?: boolean; turns?: number[]; contents?: "names" | "bookmarks"; contentsTitle?: string }, progress?: Progress): Promise<Output[]> {
   const out = await PDFDocument.create();
   const sources: Source[] = [];
   let decrypted = false;
@@ -369,7 +408,7 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
     const src = opened.doc;
     decrypted ||= opened.decrypted;
     const start = out.getPageCount();
-    const typed = opts.ranges?.[i]?.trim();
+    const typed = opts.firstPages ? "1" : opts.ranges?.[i]?.trim();
     const keep = typed && typed.toLowerCase() !== "all" ? parseRanges(typed, src.getPageCount()).flat() : src.getPageIndices();
     if (!keep.length) throw new PdfError("bad_ranges", `${files[i].name}: ${typed}`);
     const take = pageCopier(src, out, keep);
@@ -381,7 +420,15 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
       if (turn) page.setRotation(degrees((shownRotation(page) + turn) % 360));
       out.addPage(page);
     });
-    const blank = () => { const last = out.getPage(out.getPageCount() - 1); out.addPage([last.getWidth(), last.getHeight()]); };
+    const blank = () => {
+      const last = out.getPage(out.getPageCount() - 1);
+      const media = last.getMediaBox(), crop = last.getCropBox();
+      const filler = out.addPage([media.width, media.height]);
+      // Match the sheet and the visible viewport, including a selected turn.
+      filler.setMediaBox(media.x, media.y, media.width, media.height);
+      filler.setCropBox(crop.x, crop.y, crop.width, crop.height);
+      filler.setRotation(degrees(shownRotation(last)));
+    };
     // A blank back for an odd-length file, the size of its last page.
     if (opts.duplex && i < files.length - 1 && keep.length % 2) blank();
     if (opts.separator && i < files.length - 1) blank();
@@ -434,7 +481,9 @@ async function addContents(out: PDFDocument, sources: Source[], first: File, fro
     entries.push({ title: s.title, page: s.first, depth: 0 });
     if (from === "bookmarks") for (const b of outlineOf(s)) if (b.page !== undefined && b.title.trim()) entries.push({ title: b.title.trim(), page: b.page, depth: 1 });
   }
-  const { width: W, height: H } = out.getPage(0).getSize();
+  const { width, height } = out.getPage(0).getSize();
+  // Generated contents must fit the heading, entries, page numbers and links even when the first source is a label or receipt.
+  const W = Math.max(260, width), H = Math.max(260, height);
   const rows = contentsRows(entries.length, H, size);
   const c = rows.pages;
   for (let k = 0; k < c; k++) out.insertPage(k, [W, H]);
@@ -446,11 +495,21 @@ async function addContents(out: PDFDocument, sources: Source[], first: File, fro
   }
   const margin = 56, row = size * 1.9, ink = rgb(0.1, 0.1, 0.1), grey = rgb(0.45, 0.45, 0.45);
   const draw = async (page: PDFPage, text: string, x: number, y: number, sz: number, bold: boolean, maxWidth: number, color = ink) => {
-    let t = text;
-    let laid = await layoutText(out, t, sz, bold, family);
-    while (laid && laid.width > maxWidth && t.length > 1) {
-      t = `${t.slice(0, Math.max(1, t.length - Math.ceil((laid.width - maxWidth) / (sz * 0.5)) - 1)).trimEnd()}…`;
-      laid = await layoutText(out, t, sz, bold, family);
+    let laid = await layoutText(out, text, sz, bold, family);
+    if (laid && laid.width > maxWidth) {
+      const chars = typeof Intl.Segmenter === "function"
+        ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+        : Array.from(text);
+      let lo = 0, hi = chars.length - 1;
+      let best = await layoutText(out, "…", sz, bold, family);
+      if (!best || best.width > maxWidth) return 0;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        const candidate = await layoutText(out, chars.slice(0, mid).join("").trimEnd() + "…", sz, bold, family);
+        if (candidate && candidate.width <= maxWidth) { best = candidate; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      laid = best;
     }
     if (!laid) return 0;
     for (const r of laid.runs) page.drawText(r.text, { x: x + r.x, y, size: sz, font: r.font, color });
@@ -740,6 +799,12 @@ export type SplitOptions = {
   counts?: string;
   // "blank": blank pages (at Remove Blank Pages' normal level) end a file; dropBlank leaves them out.
   dropBlank?: boolean;
+  // One explicitly reviewed Smart Split plan, scoped to a single source file.
+  smartReview?: unknown;
+  // Only supplied for an explicitly scanned, single source PDF.
+  qrStarts?: unknown;
+  // Optional local filename list, scoped to one source and a previewable mode.
+  outputNames?: string;
   // "text": a page with this text on it (any case, spaces loose) starts a file; textNames names it after that line.
   textPattern?: string;
   textNames?: boolean;
@@ -771,16 +836,16 @@ export function countGroups(mode: string, total: number, o: { parts?: number; co
   return null;
 }
 
+// Where a split falls and what its parts are called: the preview and the split itself both use it.
 async function prepareSplit(file: File, opts: SplitOptions, progress?: Progress) {
   const { doc: src, note } = await loadNoting(file);
   const total = src.getPageCount();
   const stem = baseName(file.name);
-  const partName = (pages: number[]) => `${stem}-${rangeLabel(pages)}.pdf`;
   if (opts.splitMode === "size") {
     const unit = opts.maxSize === undefined ? 1024 * 1024 : opts.sizeUnit === "KB" ? 1024 : 1024 * 1024;
     const limit = Math.max(1024, (opts.maxSize ?? opts.maxMb ?? 5) * unit);
     const parts = await sizeParts(src, limit, progress);
-    return { src, note, limit, parts: parts.map(part => ({ ...part, name: partName(part.pages) })) };
+    return { src, note, limit, parts: parts.map((part) => ({ ...part, name: `${stem}-${rangeLabel(part.pages)}.pdf` })) };
   }
 
   let groups: number[][];
@@ -829,10 +894,14 @@ async function prepareSplit(file: File, opts: SplitOptions, progress?: Progress)
     if (opts.textNames) names = fileNames(bounds.map((b) => b.title)).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
   } else if (opts.splitMode === "smart") {
     // Where the document changes: page numbers starting again, a new invoice number, separator sheets or a new letterhead.
-    const plan = smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
-    if (!plan) throw new PdfError("no_boundary", file.name);
+    const proposed = opts.qrStarts !== undefined
+      ? qrSmartPlan(opts.qrStarts, total)
+      : smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
+    if (!proposed) throw new PdfError("no_boundary", file.name);
+    const plan = opts.smartReview === undefined ? proposed : reviewedSmartPlan(proposed, opts.smartReview, total);
+    if (!plan) throw new PdfError("bad_ranges", file.name);
     groups = plan.groups;
-    names = fileNames(plan.names).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
+    names = smartPartNames(file.name, plan, opts.prefix);
   } else if (opts.splitMode === "bookmarks") {
     const starts = bookmarkStarts(src, Math.max(1, Math.floor(opts.bookmarkLevel ?? 1)));
     if (!starts.length) throw new PdfError("no_bookmarks", file.name);
@@ -844,15 +913,17 @@ async function prepareSplit(file: File, opts: SplitOptions, progress?: Progress)
     if (!groups.length) throw new PdfError("bad_ranges", file.name);
   }
 
-  if (opts.splitMode === "ranges" && opts.mergeRanges) {
-    groups = [groups.flat()];
-    names = [stem + "-pages.pdf"];
-  }
-  return { src, note, limit: 0, parts: groups.map((pages, i) => ({ pages, name: names[i] ?? partName(pages), blob: undefined })) };
+  const merge = opts.splitMode === "ranges" && opts.mergeRanges;
+  if (merge) groups = [groups.flat()];
+  const defaults = defaultPartNames(file.name, opts.splitMode, groups, merge);
+  const proposedNames = uniquePartNames(defaults.map((name, i) => names[i] ?? name));
+  const reviewedNames = reviewPartNames(proposedNames, namedSplitMode(opts.splitMode) && !opts.prefix ? opts.outputNames ?? "" : "");
+  if (reviewedNames.error) throw new PdfError("bad_split_names", file.name);
+  return { src, note, limit: 0, parts: groups.map((pages, g) => ({ pages, name: reviewedNames.names[g], blob: undefined })) };
 }
 
-// Both paths use the same boundaries and filenames. Size-based splitting needs
-// trial serialization, but the preview drops the blobs and skips final compression.
+// The parts a split would make, without making them. Splitting by size has to weigh trial parts,
+// but the preview drops them and skips the final compression.
 export async function previewSplit(file: File, opts: SplitOptions) {
   const { parts } = await prepareSplit(file, opts);
   return parts.map(({ pages, name }) => ({ pages, name }));
@@ -861,10 +932,11 @@ export async function previewSplit(file: File, opts: SplitOptions) {
 export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
   const { src, note, limit, parts } = await prepareSplit(file, opts, progress);
   const outputs: Output[] = [];
-  for (const part of parts) {
-    let blob = await sweep(part.blob ?? await save(await subset(src, part.pages)));
+  for (const { pages, name, blob: weighed } of parts) {
+    let blob = await sweep(weighed ?? await save(await subset(src, pages)));
     if (limit && blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
-    outputs.push({ name: part.name, blob });
+    // Keep the selected limit with the final output, after sweep and optional squeeze.
+    outputs.push(limit ? { name, blob, splitLimit: limit } : { name, blob });
     if (!limit) progress?.(outputs.length, parts.length);
   }
   return note(outputs);

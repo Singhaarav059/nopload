@@ -105,7 +105,13 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
   async function present(from = page) {
     back.current = document.activeElement as HTMLElement | null;
     setPage(from); setBlank(""); setPresenting(true); setStarted(Date.now()); setNow(Date.now());
-    try { await stage.current?.requestFullscreen?.(); setFull(true); } catch { /* the page fills the window instead */ }
+    setFull(false);
+    try {
+      if (document.fullscreenEnabled && stage.current?.requestFullscreen) {
+        await stage.current.requestFullscreen();
+        setFull(document.fullscreenElement === stage.current);
+      }
+    } catch { /* the page fills the window instead */ }
   }
   const exit = useCallback(() => { setPresenting(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }, []);
 
@@ -113,6 +119,8 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
     if (!presenting) return;
     const key = (e: KeyboardEvent) => {
       const k = e.key;
+      // Let native button activation win over slide navigation for focused controls.
+      if (e.defaultPrevented || ((k === " " || k === "Enter") && e.target instanceof Element && e.target.closest("[data-controls] button"))) return;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter", "n"].includes(k)) { e.preventDefault(); setBlank(""); go(1); }
       else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p"].includes(k)) { e.preventDefault(); setBlank(""); go(-1); }
       else if (k === "Home") setPage(1);
@@ -183,13 +191,13 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
           <>
             <canvas ref={screen} className="max-h-full max-w-full" aria-label={t("Page {n} of {total}", { n: page, total })} style={{ width: "auto", height: "auto", maxWidth: "100vw", maxHeight: "100vh" }} />
             {blank && <div className={`absolute inset-0 ${blank === "black" ? "bg-black" : "bg-white"}`} aria-hidden />}
-            <div data-controls className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 p-3 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100">
+            <div data-controls className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 p-3 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">
               <div className="flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-[14px] text-white">
                 <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Previous page")} onClick={() => go(-1)}><ChevronLeft size={18} /></button>
                 <span className="tabular min-w-[64px] text-center">{page} / {total}</span>
                 <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Next page")} onClick={() => go(1)}><ChevronRight size={18} /></button>
                 <span className="tabular px-2 text-white/70">{fmtTime(Math.max(0, now - started) / 1000)}</span>
-                {!full && <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Full screen")} onClick={() => void stage.current?.requestFullscreen().catch(() => {})}><Maximize size={16} /></button>}
+                {!full && document.fullscreenEnabled && typeof HTMLElement.prototype.requestFullscreen === "function" && <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Full screen")} onClick={() => void stage.current?.requestFullscreen().catch(() => {})}><Maximize size={16} /></button>}
                 <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("End the slideshow")} onClick={exit}><X size={18} /></button>
               </div>
             </div>

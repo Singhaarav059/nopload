@@ -217,6 +217,7 @@
 .kw-panel {
   display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
 }
+.kw-panel-body { display: grid; min-width: 0; gap: 14px; }
 .kw-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kw-panel-title { margin: 0; font-size: 14px; font-weight: 650; color: var(--ink); }
 .kw-reset { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 6px; border-radius: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
@@ -263,7 +264,7 @@
 /* Phones: the Run button stays in reach while the settings scroll, and every
    control in a tool is at least 44 px to tap. */
 @media (max-width: 859px) {
-  .kw-panel .kw-go { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; box-shadow: var(--shadow); }
+  .kw-panel .kw-go { box-shadow: var(--shadow); }
 }
 @media (pointer: coarse) {
   :is(.kw, [data-result-gallery], [data-tray], [data-vframes]) :is(.pill, .icon-btn, .kw-reset, .kw-reset-one) { min-height: 44px; min-width: 44px; }
@@ -496,6 +497,13 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 /* The workspace box around a full editor fills its column, so the editor's width never follows
    what's in it (a long toolbar, a wide page). */
 .kw-slot > :has(> .ed){ width: 100%; min-width: 0; }
+/* The standalone editor lives in the tactile flex column, not .kw-slot.
+   On a phone its centered child must take the column's width instead of the
+   editor's intrinsic width, or the header can be clipped even when the
+   document reports no horizontal overflow. Keep the desktop sizing. */
+@media (max-width: 767px) {
+  .tk-bare .tk-work > :has(> .ed) { width: 100%; min-width: 0; }
+}
 /* (inline-size containment: however long the row, it never widens the column around the editor.) */
 .ed-bar { flex: none; position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; contain: inline-size; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .ed-bar-row { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; }
@@ -588,6 +596,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .ed-side[data-open] { transform: none; visibility: visible; transition: transform 300ms var(--ease-out, ease); }
   .ed-side-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin-inline: -16px; padding: 10px 10px 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .ed-pop, .ed-pop-wide { position: fixed; z-index: 61; inset-inline: 0; top: auto; bottom: 0; width: auto; max-height: 62dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  /* The result sheet already scrolls. A sticky gallery footer here can cover its own file controls. */
+  .ed-out [data-gallery-bar] { position: static; }
   .ed-hide-phone { display: none !important; }
 }
 
@@ -733,8 +743,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .shot-grab { display: none; }
 
 /* Export. */
-.shot-scrim { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(10 14 24 / .42); }
-.shot-dialog { display: grid; gap: 12px; width: min(400px, 100%); padding: 18px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--b-sh-3); }
+.shot-scrim { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgb(10 14 24 / .42); }
+.shot-dialog { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(400px, 100%); min-width: 0; padding: 18px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--b-sh-3); }
 .shot-dialog-top { display: flex; align-items: center; justify-content: space-between; } .shot-dialog-top h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .shot-fmts button { min-width: 60px; }
 .shot-resume { display: inline-flex; align-items: center; gap: 8px; }
@@ -759,8 +769,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .shot-tools .shot-rule { display: none; }
   .shot-tools .shot-tool { flex: none; width: var(--sh-tw, 46px); height: 46px; scroll-snap-align: start; }
   .shot-opts { flex: none; width: 52px; height: 46px; margin-inline-start: 2px; border-left: 1px solid var(--line); border-radius: 0; }
-  .shot-side { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; height: 44vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -12px rgb(0 0 0 / .3); transform: translateY(calc(100% + 70px)); transition: transform var(--b-mid) var(--b-ease); }
-  .shot[data-sheet="open"] .shot-side { transform: none; }
+  .shot-side { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; height: 44vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -12px rgb(0 0 0 / .3); visibility: hidden; transform: translateY(calc(100% + 70px)); transition: transform var(--b-mid) var(--b-ease); }
+  .shot[data-sheet="open"] .shot-side { visibility: visible; transform: none; }
   .shot-grab { display: block !important; width: 100%; height: 18px; position: sticky; top: 0; background: var(--surface); }
   .shot-grab::after { content: ""; display: block; width: 40px; height: 4px; margin: 7px auto; border-radius: 4px; background: var(--line-strong); }
   .shot-sec { padding: 10px 16px; }

@@ -12,6 +12,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AlertTriangle, Check, FileText, FileUp, FolderOpen, GripVertical, Loader2, Music, Film, RotateCcw, X } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
+import { archiveInputs, rememberSourcePath, sourceFolder, sourcePath } from "@/lib/kit/source-path";
 import { accepts } from "./handoff";
 import { PdfThumb } from "../PdfThumb";
 import { useKitWords } from "./words";
@@ -29,7 +30,7 @@ const isZip = (f: File) => /\.zip$/i.test(f.name) || f.type === "application/zip
 async function walk(entry: FileSystemEntry, out: File[]): Promise<void> {
   if (entry.isFile) {
     const f = await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej));
-    out.push(f);
+    out.push(rememberSourcePath(f, entry.fullPath.replace(/^\//, "")));
     return;
   }
   const reader = (entry as FileSystemDirectoryEntry).createReader();
@@ -41,14 +42,15 @@ async function walk(entry: FileSystemEntry, out: File[]): Promise<void> {
   }
 }
 
-// A ZIP's files (folders flattened, hidden and system files left out).
+// A ZIP's ordinary files: preserve relative folders, omit hidden and unsafe paths.
 async function unzip(f: File): Promise<File[]> {
   const { unzipSync } = await import("fflate");
   const all = unzipSync(new Uint8Array(await f.arrayBuffer()));
   const mime: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif", bmp: "image/bmp", svg: "image/svg+xml", tif: "image/tiff", tiff: "image/tiff", heic: "image/heic", pdf: "application/pdf", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", ogg: "audio/ogg", flac: "audio/flac", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", txt: "text/plain", csv: "text/csv", json: "application/json", md: "text/markdown" };
-  return Object.entries(all)
-    .filter(([p, d]) => !p.endsWith("/") && !/(^|\/)(__MACOSX|\.)/.test(p) && d.length)
-    .map(([p, d]) => { const name = p.split("/").pop()!; return new File([d as BlobPart], name, { type: mime[name.split(".").pop()!.toLowerCase()] ?? "" }); });
+  return archiveInputs(all).map(({ path, bytes }) => {
+    const name = path.split("/").at(-1)!;
+    return rememberSourcePath(new File([bytes as BlobPart], name, { type: mime[name.split(".").at(-1)!.toLowerCase()] ?? "" }), path);
+  });
 }
 
 type Sort = "name" | "name-desc" | "size" | "size-desc" | "new" | "old" | "type";
@@ -88,17 +90,19 @@ function Thumb({ file }: { file: File }) {
 function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status?: FileState; onRemove: () => void; onRetry?: () => void; sortable: boolean }) {
   const w = useKitWords();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: idOf(file), disabled: !sortable });
+  const path = sourcePath(file) ?? file.name, folder = sourceFolder(file);
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-tray-item={file.name}
       className={`flex min-w-0 items-center gap-2 rounded-lg border border-line bg-bg p-1.5 pe-1 ${isDragging ? "z-10 shadow-lg" : ""}`}>
       {sortable && (
-        <button type="button" className="icon-btn h-11 w-7 shrink-0 cursor-grab touch-none text-muted" aria-label={w("ws.move", { x: file.name })} {...attributes} {...listeners}>
+        <button type="button" className="icon-btn h-11 w-7 shrink-0 cursor-grab touch-none text-muted" aria-label={w("ws.move", { x: path })} {...attributes} {...listeners}>
           <GripVertical size={16} />
         </button>
       )}
       <Thumb file={file} />
       <div className="grid min-w-0 flex-1 gap-0.5 text-[13px]">
-        <span className="truncate font-medium" title={file.name}>{file.name}</span>
+        <span className="truncate font-medium" title={path}>{file.name}</span>
+        {folder && <span className="truncate text-[11px] text-muted" title={folder} data-tray-folder>{folder}</span>}
         <span className="flex items-center gap-1.5 text-muted tabular" data-tray-status={status?.state ?? "ready"}>
           {bytes(file.size)}
           {status?.state === "waiting" && <> · Waiting</>}
@@ -110,7 +114,7 @@ function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status
       {status?.state === "failed" && onRetry && (
         <button type="button" className="btn btn-sm h-11 shrink-0" onClick={onRetry} data-tray-retry><RotateCcw size={14} /> Retry</button>
       )}
-      <button type="button" aria-label={w("ws.remove", { x: file.name })} className="icon-btn h-11 w-11 shrink-0" onClick={onRemove}><X size={14} /></button>
+      <button type="button" aria-label={w("ws.remove", { x: path })} className="icon-btn h-11 w-11 shrink-0" onClick={onRemove}><X size={14} /></button>
     </li>
   );
 }

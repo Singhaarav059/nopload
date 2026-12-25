@@ -8,11 +8,14 @@
 // are made only when they scroll into view, so hundreds of frames or pages stay
 // light; there is no cap on how many are shown.
 
+import { sourceFolder } from "@/lib/kit/source-path";
+import { useDialog } from "@/lib/useDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FileArchive, FileText, Film, Grid2x2, List, Music, Pencil, Share2, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "./I18n";
 import { PdfThumb, useFitWidth } from "./PdfThumb";
+import { displayBlob, rasterPreviewFormat, useDisplayUrl } from "./useDisplayUrl";
 import { NameTemplate, useNaming } from "./NameTemplate";
 import { DEFAULT_NAMING, makeName, unique, type Naming } from "@/lib/naming";
 
@@ -46,7 +49,7 @@ function size(n: number, locale: string) {
 
 const kindOf = (it: GalleryItem) => {
   const t = it.blob.type, n = it.name.toLowerCase();
-  if (t.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp|ico|svg)$/.test(n)) return "image";
+  if (t.startsWith("image/") || rasterPreviewFormat(it.blob, it.name) || /\.(png|jpe?g|webp|avif|gif|bmp|ico|svg)$/.test(n)) return "image";
   if (t === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (t.startsWith("video/") || /\.(mp4|webm|mov|mkv)$/.test(n)) return "video";
   if (t.startsWith("audio/") || /\.(wav|mp3|m4a|ogg|opus|flac|aiff?)$/.test(n)) return "audio";
@@ -61,7 +64,7 @@ async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
   const sized = /\{[wh]\}/.test(nm.template);
   const dims = await Promise.all(items.map(async (it) => {
     if (!sized || kindOf(it) !== "image") return null;
-    try { const b = await createImageBitmap(await displayBlob(it.blob, it.name)); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
+    try { const picture = await displayBlob(it.blob, it.name); if (!picture) return null; const b = await createImageBitmap(picture); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
   }));
   return unique(items.map((it, i) => {
     const from = it.original instanceof File ? it.original.name : it.from ?? it.name;
@@ -69,58 +72,10 @@ async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
   }));
 }
 
-// Keep downloads in the requested format. Only the preview and clipboard
-// need a browser-readable bitmap for formats an HTML image cannot display.
-const previews = new WeakMap<Blob, Promise<Blob>>();
-async function displayBlob(blob: Blob, name: string): Promise<Blob> {
-  if (!/\.(icns|tga|pcx|qoi|ppm|pgm|pbm|pam|xbm|cur|tiff?|jxl|heic|heif)$/i.test(name)) return blob;
-  let preview = previews.get(blob);
-  if (!preview) {
-    preview = import("@/lib/kit/lib/img").then(async ({ decode, canvas, ctx }) => {
-      const bitmap = await decode(new File([blob], name, { type: blob.type }));
-      try {
-        const c = canvas(bitmap.width, bitmap.height);
-        ctx(c).drawImage(bitmap, 0, 0);
-        return await c.convertToBlob({ type: "image/png" });
-      } finally { bitmap.close(); }
-    });
-    previews.set(blob, preview);
-  }
-  return preview;
-}
-
-function useUrl(blob: Blob | null | undefined, name: string, ref?: React.RefObject<Element | null>) {
-  const [view, setView] = useState<{ source: Blob; url: string } | null>(null);
-  useEffect(() => {
-    if (!blob) return;
-    let disposed = false, url = "";
-    const show = () => {
-      void displayBlob(blob, name).then((image) => {
-        if (disposed) return;
-        url = URL.createObjectURL(image);
-        setView({ source: blob, url });
-      }).catch(() => previews.delete(blob));
-    };
-    const observer = ref?.current ? new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      observer?.disconnect();
-      show();
-    }, { rootMargin: "600px" }) : null;
-    if (observer && ref?.current) observer.observe(ref.current);
-    else show();
-    return () => {
-      disposed = true;
-      observer?.disconnect();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [blob, name, ref]);
-  return view && view.source === blob ? view.url : null;
-}
-
 function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const kind = kindOf(item);
-  const url = useUrl(item.blob, item.name, ref);
+  const { url } = useDisplayUrl(item.blob, item.name, ref);
   const icon = kind === "video" ? <Film size={big ? 28 : 22} /> : kind === "audio" ? <Music size={big ? 28 : 22} /> : <FileText size={big ? 28 : 22} />;
   return (
     <div ref={ref} className={`checker grid h-full w-full place-items-center overflow-hidden ${big ? "" : "rounded-lg"}`}>
@@ -160,6 +115,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   }
   const [view, setView] = useState<"grid" | "list">(() => (items.some((i) => ["image", "pdf", "video"].includes(kindOf(i))) ? "grid" : "list"));
   const [open, setOpen] = useState<number | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [removed, setRemoved] = useState<Item[] | null>(null);
   const [nth, setNth] = useState(2);
@@ -189,7 +145,8 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   const chosen = useMemo(() => list.filter((i) => sel.has(i.id)), [list, sel]);
   const chosenBytes = chosen.reduce((a, i) => a + i.blob.size, 0);
   const tooBig = chosen.length > ZIP_FILES || chosenBytes > ZIP_BYTES;
-  const hasFolders = list.some((i) => i.folder);
+  const folderOf = (item: GalleryItem) => item.folder ?? sourceFolder(item.original);
+  const hasFolders = list.some((i) => folderOf(i));
   const images = chosen.filter((i) => kindOf(i) === "image");
   const canShare = typeof navigator !== "undefined" && !!navigator.canShare && chosen.length > 0 && (() => { try { return navigator.canShare({ files: chosen.map((i) => new File([i.blob], i.name, { type: i.blob.type })) }); } catch { return false; } })();
 
@@ -212,7 +169,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
     try {
       const { zipBlob } = await import("@/lib/zipstream");
       const text = /\.(md|txt|csv|tsv|html?|json|xml|svg|css|js|srt|vtt)$/i;
-      save(await zipBlob(chosen.map((i) => ({ name: folders && i.folder ? `${i.folder}/${i.name}` : i.name, blob: i.blob, level: squeeze || text.test(i.name) ? 6 : 0 })), (f) => setZipping(f)), `${name.trim() || "files"}.zip`);
+      save(await zipBlob(chosen.map((i) => ({ name: folders && folderOf(i) ? `${folderOf(i)}/${i.name}` : i.name, blob: i.blob, level: squeeze || text.test(i.name) ? 6 : 0 })), (f) => setZipping(f)), `${name.trim() || "files"}.zip`);
     } finally {
       setZipping(null);
     }
@@ -226,6 +183,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   async function copyImage(it: GalleryItem) {
     try {
       let png = await displayBlob(it.blob, it.name);
+      if (!png) return;
       if (png.type !== "image/png") {
         const bmp = await createImageBitmap(png);
         const c = new OffscreenCanvas(bmp.width, bmp.height);
@@ -287,7 +245,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {list.map((it) => (
             <li key={it.id} data-gallery-item={it.name} className={`group relative grid grid-cols-1 gap-1 rounded-xl border p-1.5 ${sel.has(it.id) ? "border-ink" : "border-line"}`}>
-              <button type="button" className="aspect-square w-full" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
+              <button type="button" className="aspect-square w-full" onClick={(e) => { previewTrigger.current = e.currentTarget; setOpen(it.id); }} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
               <label className="absolute start-2.5 top-2.5 grid h-7 w-7 cursor-pointer place-items-center rounded-md bg-surface/90 shadow-sm">
                 <input type="checkbox" data-gallery-check className="h-4 w-4" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} />
               </label>
@@ -301,7 +259,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
             <li key={it.id} data-gallery-item={it.name} className="flex items-center gap-2 px-2 py-1.5">
               {/* The label is the finger's target: the box itself is 16px. */}
               <label className="-mx-1 grid h-10 w-7 shrink-0 cursor-pointer place-items-center pointer-coarse:h-11"><input type="checkbox" data-gallery-check className="h-4 w-4" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} /></label>
-              <button type="button" className="h-10 w-10 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
+              <button type="button" className="h-10 w-10 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11" onClick={(e) => { previewTrigger.current = e.currentTarget; setOpen(it.id); }} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
               <ItemRow item={it} renaming={renaming === it.id} onRename={(v) => rename(it.id, v)} onStartRename={() => setRenaming(it.id)} onRemove={() => remove([it.id])} locale={locale} t={t} />
             </li>
           ))}
@@ -343,7 +301,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         {tooBig && <p className="text-[12.5px] text-danger" role="alert">{t("gal.zipOver")}</p>}
       </div>
 
-      {idx >= 0 && typeof document !== "undefined" && createPortal(<Lightbox items={list} index={idx} onIndex={(k) => setOpen(list[k].id)} onClose={() => setOpen(null)} selected={sel.has(list[idx].id)} onSelect={() => toggle(list[idx].id, false)} locale={locale} t={t} />, document.body)}
+      {idx >= 0 && typeof document !== "undefined" && createPortal(<Lightbox trigger={previewTrigger} items={list} index={idx} onIndex={(k) => setOpen(list[k].id)} onClose={() => setOpen(null)} selected={sel.has(list[idx].id)} onSelect={() => toggle(list[idx].id, false)} locale={locale} t={t} />, document.body)}
     </section>
   );
 }
@@ -360,6 +318,7 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
       ) : (
         <span className={`min-w-0 flex-1 ${compact ? "basis-full px-0.5" : ""}`} title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
           <span className="block truncate font-mono">{item.name}</span>
+          {(item.folder ?? sourceFolder(item.original)) && <span className="block truncate text-[11px] text-muted" data-result-folder title={item.folder ?? sourceFolder(item.original)}>{item.folder ?? sourceFolder(item.original)}</span>}
           {item.detail && <span className={`block text-muted ${compact ? "truncate text-[12px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
         </span>
       )}
@@ -371,11 +330,11 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
   );
 }
 
-function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, t }: { items: Item[]; index: number; onIndex: (k: number) => void; onClose: () => void; selected: boolean; onSelect: () => void; locale: string; t: T }) {
+function Lightbox({ trigger, items, index, onIndex, onClose, selected, onSelect, locale, t }: { trigger: React.RefObject<HTMLButtonElement | null>; items: Item[]; index: number; onIndex: (k: number) => void; onClose: () => void; selected: boolean; onSelect: () => void; locale: string; t: T }) {
   const it = items[index];
   const kind = kindOf(it);
-  const url = useUrl(it.blob, it.name);
-  const before = useUrl(it.original, it.original instanceof File ? it.original.name : "");
+  const { url, unavailable } = useDisplayUrl(it.blob, it.name);
+  const { url: before } = useDisplayUrl(kind === "image" ? it.original : null);
   const [zoom, setZoom] = useState(0); // 0 = fit
   const pdfFit = useFitWidth(900);
   const [dim, setDim] = useState<[number, number] | null>(null);
@@ -384,24 +343,11 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const [mode, setMode] = useState<"slider" | "side" | "result">("slider");
   const [text, setText] = useState<string | null>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const dialog = useDialog<HTMLDivElement>(true, onClose, { initialFocus: close, trigger, portal: true });
   const touch = useRef<number | null>(null);
   const fingers = useRef(0);
   const go = useCallback((d: number) => { const k = index + d; if (k >= 0 && k < items.length) { onIndex(k); setZoom(0); setDim(null); } }, [index, items.length, onIndex]);
 
-  useEffect(() => { close.current?.focus(); const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight") go(1);
-      else if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(8, (z || 1) * 1.5));
-      else if (e.key === "-") setZoom((z) => (z <= 1 ? 0 : z / 1.5));
-      else if (e.key === "0") setZoom(0);
-      else if (e.key === " " && (e.target as HTMLElement)?.tagName !== "INPUT") { e.preventDefault(); onSelect(); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [go, onClose, onSelect]);
   useEffect(() => {
     let live = true;
     if (kind === "text" && it.blob.size < 2_000_000) it.blob.text().then((s) => live && setText(s));
@@ -410,13 +356,27 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
 
   const imgStyle = zoom && dim ? { width: dim[0] * zoom, maxWidth: "none", maxHeight: "none" } : undefined;
   return (
-    <div role="dialog" aria-modal="true" aria-label={it.name} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr_auto] bg-black/95 text-white"
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label={it.name} tabIndex={-1} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr_auto] bg-black/95 text-white"
+      onKeyDown={(e) => {
+        const target = e.target instanceof HTMLElement ? e.target : null;
+        // Let range sliders, media and other inputs use their own shortcuts.
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || target?.closest("input, select, textarea, audio, video, [contenteditable]")) return;
+        const rtl = e.currentTarget.closest("[dir=rtl]") !== null;
+        if (e.key === "ArrowRight") go(rtl ? -1 : 1);
+        else if (e.key === "ArrowLeft") go(rtl ? 1 : -1);
+        else if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(8, (z || 1) * 1.5));
+        else if (e.key === "-") setZoom((z) => (z <= 1 ? 0 : z / 1.5));
+        else if (e.key === "0") setZoom(0);
+        else if (e.key === " " && !target?.closest("button, a[href]")) onSelect();
+        else return;
+        e.preventDefault();
+      }}
       onPointerDown={(e) => { fingers.current++; touch.current = fingers.current > 1 || (e.target as HTMLElement).closest("input, button, select, label") ? null : e.clientX; }}
       onPointerUp={(e) => {
         fingers.current = Math.max(0, fingers.current - 1);
         // A swipe steps; a pinch, or a swipe while pinch-zoomed in, only moves the picture.
         const pinched = (window.visualViewport?.scale ?? 1) > 1.01;
-        if (touch.current !== null && !zoom && !pinched && Math.abs(e.clientX - touch.current) > 60) go(e.clientX < touch.current ? 1 : -1);
+        if (touch.current !== null && !zoom && !pinched && Math.abs(e.clientX - touch.current) > 60) go((e.clientX < touch.current) !== (document.dir === "rtl") ? 1 : -1);
         touch.current = null;
       }}
       onPointerCancel={() => { fingers.current = 0; touch.current = null; }}>
@@ -458,7 +418,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
         {kind === "video" && url && <video src={url} controls className="max-h-[78dvh] max-w-full" />}
         {kind === "audio" && url && <audio src={url} controls className="w-[min(560px,90vw)]" />}
         {kind === "text" && <pre className="max-h-[78dvh] w-[min(900px,92vw)] overflow-auto whitespace-pre-wrap rounded-lg bg-white/5 p-4 text-[13px]">{text ?? ""}</pre>}
-        {kind === "file" && <p className="text-white/70">{extOf(it.name).slice(1).toUpperCase() || "File"} · {size(it.blob.size, locale)}</p>}
+        {(kind === "file" || unavailable) && <p className="text-white/70">{extOf(it.name).slice(1).toUpperCase() || "File"} · {size(it.blob.size, locale)}</p>}
         <button type="button" className="absolute start-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30" aria-label={t("gal.prev")} disabled={index === 0} onClick={() => go(-1)}><ChevronLeft className="rtl:rotate-180" /></button>
         <button type="button" className="absolute end-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30" aria-label={t("gal.next")} disabled={index === items.length - 1} onClick={() => go(1)}><ChevronRight className="rtl:rotate-180" /></button>
       </div>
@@ -466,19 +426,19 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
         <span className="tabular text-white/70">{dim ? `${dim[0]} × ${dim[1]} px · ` : ""}{size(it.blob.size, locale)}{before && it.original ? ` (${t("gal.before").toLowerCase()} ${size(it.original.size, locale)})` : ""}</span>
         {(kind==="audio"||kind==="video")&&<Playback key={it.id} blob={it.blob}/>}
         {kind === "image" && <ImageCheck key={it.id} blob={it.blob} before={it.original}/>}
-        {kind === "image" && before && it.original && (
+        {kind === "image" && url && before && it.original && (
           <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-sky-500/20 text-sky-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
             {it.blob.size <= it.original.size ? t("gal.smaller", { pct: Math.floor((1 - it.blob.size / it.original.size) * 100) }) : t("gal.larger", { pct: Math.ceil((it.blob.size / it.original.size - 1) * 100) })}
           </span>
         )}
-        {kind === "image" && before && (
+        {kind === "image" && url && before && (
           <span className="flex items-center rounded-lg bg-white/10 p-0.5" role="group" aria-label={t("gal.compare")}>
             {([["slider", t("gal.modeSlider")], ["side", t("gal.modeSide")], ["result", t("gal.modeResult")]] as const).map(([m, label]) => (
               <button key={m} type="button" aria-pressed={mode === m} className={`h-9 rounded-md px-2.5 ${mode === m ? "bg-white text-black" : "hover:bg-white/10"}`} onClick={() => setMode(m)} data-compare-mode={m}>{label}</button>
             ))}
           </span>
         )}
-        {kind === "image" && (
+        {kind === "image" && url && (
           <>
             <button type="button" className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10" aria-label={t("gal.zoomOut")} onClick={() => setZoom((z) => (z <= 1 ? 0 : z / 1.5))}><ZoomOut size={18} /></button>
             <button type="button" className="h-10 rounded-lg px-2 tabular hover:bg-white/10" onClick={() => setZoom((z) => (z ? 0 : 1))}>{zoom ? `${Math.round(zoom * 100)}%` : t("gal.fit")}</button>

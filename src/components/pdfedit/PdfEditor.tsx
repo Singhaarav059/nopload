@@ -13,7 +13,7 @@ import { StudioShell } from "@/components/editor/StudioShell";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   MousePointer2, Type, ImagePlus, Pencil, Highlighter, Square, Circle, Minus, ArrowUpRight, Eraser, Link2, Signature as SignatureIcon,
-  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2, Italic, MoreHorizontal, ChevronsLeft,
+  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2, Italic, MoreHorizontal, ChevronsLeft, Search,
 } from "lucide-react";
 
 const SIMPLE_TOOLS = new Set<Tool>(["edit", "text", "image", "whiteout", "sign"]);
@@ -43,6 +43,8 @@ import { textOfKey } from "@/lib/pdf/edit/shape";
 import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
 import { PageView, ellipsePath, rectPath, type Drawn, type Pick, type Tool } from "./PageView";
+import { Find } from "./Find";
+import { uniqueEditableMatch } from "@/lib/pdf/edit/find-editable";
 import { TextBox, indexAt, laidOut, typeAhead, type Editing } from "./TextBox";
 import { sizeOf, toScreen, type View } from "./geometry";
 import { fileKey, forget, keep, kept, tidy, type Kept } from "./autosave";
@@ -86,6 +88,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const [blanks, setBlanks] = useState<number[]>([]);
   const [doc, setDoc] = useState<{ pdf: PDFDocumentProxy; version: number } | null>(null);
   const [changedAt, setChangedAt] = useState<Record<number, number>>({});
+  const [allChangedAt, setAllChangedAt] = useState(0);
   const [models, setModels] = useState<Record<number, { model: PageModel; metrics: FontMetrics[] }>>({});
   const [standins, setStandins] = useState<Record<string, Record<string, number>>>({});
   const [ops, setOps] = useState<Op[]>([]);
@@ -98,7 +101,16 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [restore, setRestore] = useState<Kept | null>(null);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const closeFind = () => { setFindOpen(false); findButton.current?.focus(); };
+  const goToFoundPage = useCallback((pos: number) => {
+    const scroll = scroller.current;
+    const page = scroll?.querySelectorAll<HTMLElement>(".pe2-page")[pos];
+    if (scroll && page) scroll.scrollTop += page.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+  }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [ink, setInk] = useState<{ color: Color; width: number; fill: Color | null }>({ color: SWATCHES[2], width: 2, fill: null });
   const [linkDraft, setLinkDraft] = useState<{ page: number; rect: [number, number, number, number] } | null>(null);
@@ -130,10 +142,10 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     const pdf = await openPdf(bytes);
     const v = ++version.current;
     setDoc((old) => { if (old) setTimeout(() => void import("@/lib/pdf/common").then((c) => c.closePdf(old.pdf)).catch(() => {}), 4000); return { pdf, version: v }; });
-    setChangedAt((c) => {
+    if (changed === "all") setAllChangedAt(v);
+    else setChangedAt((c) => {
       const n = { ...c };
-      if (changed === "all") for (const k of Object.keys(n)) n[+k] = v;
-      else for (const id of changed) n[id] = v;
+      for (const id of changed) n[id] = v;
       return n;
     });
     return v;
@@ -147,16 +159,44 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       if (gone) return;
       keyRef.current = key;
       void tidy();
-      const info = await client.open(raw.slice());
+      let info = await client.open(raw.slice());
       if (gone) return;
-      setPages(info.pages);
+      let resumedOps = resume?.items as Op[] | undefined;
+      let bytes = info.bytes ?? raw;
+      // Replay the tab's carried edits before mounting PageView. Otherwise the
+      // first visible pages can cache models and canvases from the original.
+      if (resumedOps?.length) {
+        try {
+          bytes = (await client.replay(resumedOps)).bytes;
+        } catch {
+          if (gone) return;
+          // Replay can have applied part of the draft. Reset the worker to
+          // the original and leave the exact tab draft available for retry.
+          const draft = { key, name: file.name, ops: resumedOps, at: Date.now() };
+          info = await client.open(raw.slice());
+          if (gone) return;
+          resumedOps = undefined;
+          bytes = info.bytes ?? raw;
+          setRestore(draft);
+          setRestoreFailed(true);
+        }
+      }
+      if (gone) return;
       origCount.current = info.pages.length;
-      setOrder(info.order);
+      await showBytes(bytes, "all");
+      if (gone) return;
+      const last = resumedOps?.findLast((op): op is Extract<Op, { k: "pages" }> => op.k === "pages");
+      const maxId = last ? Math.max(...last.order, info.pages.length - 1) : info.pages.length - 1;
+      setPages([...info.pages, ...Array.from({ length: maxId + 1 - info.pages.length }, (_, i) => ({ ...info.pages[0], id: info.pages.length + i, rotate: 0 }))]);
+      setOrder(last?.order ?? info.order);
+      setTurns(last?.rotate ?? {});
+      setBlanks(last?.blank ?? []);
       setDecrypted(info.decrypted);
-      await showBytes(info.bytes ?? raw, "all");
-      if (resume?.items?.length && !gone) { setRestore({ key, name: file.name, ops: resume.items as Op[], at: 0, auto: true }); return; }
-      const k = await kept(key);
-      if (k && k.ops.length && !gone) setRestore(k);
+      if (resumedOps?.length) setOps(resumedOps);
+      if (!resume?.items.length) {
+        const k = await kept(key);
+        if (k && k.ops.length && !gone) setRestore(k);
+      }
     })().catch((e) => !gone && onError(e));
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -345,10 +385,22 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   };
 
   const doRestore = async (k: Kept) => {
-    setRestore(null);
+    if (busy) return;
     setBusy(true);
     try {
-      const r = await client.replay(k.ops);
+      let r: Awaited<ReturnType<EditClient["replay"]>>;
+      try {
+        r = await client.replay(k.ops);
+      } catch {
+        // The worker may have partially applied the draft. Restore the edits
+        // represented by the currently displayed document before allowing edits.
+        setRestore(k);
+        setRestoreFailed(true);
+        await client.replay(ops);
+        return;
+      }
+      setRestore(null);
+      setRestoreFailed(false);
       setOps(k.ops);
       const last = [...k.ops].reverse().find((x) => x.k === "pages") as Extract<Op, { k: "pages" }> | undefined;
       if (last) {
@@ -357,20 +409,17 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         setOrder(last.order); setTurns(last.rotate); setBlanks(last.blank);
       }
       await showBytes(r.bytes, "all");
-      refresh(Object.keys(models).map(Number));
+      refresh([...new Set([...Object.keys(models).map(Number), ...visible.current])]);
+    } catch (e) {
+      onError(e);
     } finally {
       setBusy(false);
     }
   };
 
-  useEffect(() => {
-    if (restore?.auto && pages.length) { const k = restore; queueMicrotask(() => void doRestore(k)); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restore, pages.length]);
-
   // ---- text editing ----
   const styleOf = useCallback((p: Para | null): TextStyle => p?.styles[p.lines[0]?.styles[0] ?? 0] ?? { font: "plain:arimo:r:n", size: 12, color: { space: "g", c: [0] }, mode: 0, tc: 0, tw: 0, tz: 1, rise: 0 }, []);
-  const startEditing = useCallback((page: number, para: Para, at: Pt | null) => {
+  const startEditing = useCallback((page: number, para: Para, at: Pt | null, range?: { from: number; to: number }) => {
     const chars: RichChar[] = paraChars(para);
     const left: Pt = [para.lines[0].origin[0] + para.dir[0] * para.left, para.lines[0].origin[1] + para.dir[1] * para.left];
     const e: Editing = {
@@ -379,6 +428,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       caret: chars.length, anchor: chars.length, changed: false, undo: [], redo: [],
     };
     if (at) { const i = indexAt(e, laidOut(e, measure), at); e.caret = e.anchor = i; }
+    if (range) { e.anchor = range.from; e.caret = range.to; }
     typeAhead.on = true;
     typeAhead.buf = "";
     setEditing(e);
@@ -644,11 +694,22 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     const onKey = (ev: KeyboardEvent) => {
       // A picture open in the image editor: its keys are its own (its undo isn't the PDF's).
       if (editingImage) return;
-      const target = ev.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable]") && !target.matches("[data-pe-input]")) return;
-      if (target.matches("[data-pe-input]")) return; // the text box handles its own keys
+      const target = ev.target instanceof HTMLElement ? ev.target : null;
+      const inFind = !!target?.closest(".pe2-find");
+      const inInput = !!target?.closest("input, textarea, select, [contenteditable]");
       const mod = ev.metaKey || ev.ctrlKey;
       const k = ev.key.toLowerCase();
+      if (doc && mod && k === "f" && !ev.shiftKey && !ev.altKey && (inFind || !inInput)) {
+        ev.preventDefault();
+        if (findOpen) {
+          const field = shell.current?.querySelector<HTMLInputElement>('.pe2-find input[type="search"]');
+          field?.focus();
+          field?.select();
+        } else setFindOpen(true);
+        return;
+      }
+      // Search controls and query undo must never change the document.
+      if (inFind || inInput) return;
       if (mod && k === "z" && !ev.shiftKey) { ev.preventDefault(); void undo(); }
       else if (mod && (k === "y" || (k === "z" && ev.shiftKey))) { ev.preventDefault(); void redo(); }
       else if (mod && k === "s") { ev.preventDefault(); void save(); }
@@ -798,6 +859,13 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
             <input type="range" min={20} max={Math.max(40, (viewOf(editing.page)?.box[2] ?? 600) - (viewOf(editing.page)?.box[0] ?? 0))} step={1} value={editing.layout.width}
               onChange={(ev) => relayout({ width: parseFloat(ev.target.value) })} />
           </label>
+          {/* Late font and line-layout notes must not move a pressed action
+              in the scrollable phone inspector. */}
+          <div className="pe2-row">
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
+            {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
+            <button type="button" className="btn btn-sm" onClick={() => void finishEditing(true)}>{t("pe2.done")}</button>
+          </div>
           {borrowedHere.length > 0 && <p className="pe2-note" data-borrowed>{t("pe2.borrowed", { chars: borrowedHere.join(" "), font: fontLabel(editStyle?.font) })}</p>}
           {cantDraw.length > 0 && <p className="pe2-note pe2-warn" role="status">{t("pe2.cantDraw", { chars: cantDraw.join(" ") })}</p>}
           {editing.para && laidOut(editing, measure).length > editing.para.lines.length && (
@@ -806,11 +874,6 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               <button type="button" className="btn btn-sm" data-push onClick={() => void finishEditing(true, true)}>{t("pe2.pushBelow")}</button>
             </div>
           )}
-          <div className="pe2-row">
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
-            {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
-            <button type="button" className="btn btn-sm" onClick={() => void finishEditing(true)}>{t("pe2.done")}</button>
-          </div>
         </section>
       ) : pickedImage ? (
         <section aria-label={t("pe2.objImage")}>
@@ -908,7 +971,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const pageCount = order.length;
   const ui = (
     <StudioShell mode="pdf" ref={shell} className="ed pe2" data-phone={phone || undefined} data-busy={busy || undefined}
-      header={
+      header={<>
       <div className="pe2-bar" role="toolbar" aria-label={t("pe2.tools")}>
         {phone && <button type="button" className="pe2-btn" aria-label={t("pe2.pages")} aria-pressed={railOpen} onClick={() => setRailOpen((o) => !o)}><PanelLeft size={18} /></button>}
         <div className="pe2-tools">
@@ -922,6 +985,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           </button>
         </div>
         <div className="pe2-sep" />
+        <button ref={findButton} type="button" className="pe2-btn" aria-label={t("viewer.searchPlaceholder")} title={t("viewer.searchPlaceholder")} aria-expanded={findOpen} disabled={!doc} onClick={() => findOpen ? closeFind() : setFindOpen(true)}><Search size={18} aria-hidden /></button>
         <button type="button" className="pe2-btn" aria-label={t("pe2.undo")} title={`${t("pe2.undo")} (Ctrl+Z)`} disabled={!ops.length || busy} onClick={() => void undo()}><Undo2 size={18} /></button>
         <button type="button" className="pe2-btn" aria-label={t("pe2.redo")} title={`${t("pe2.redo")} (Ctrl+Shift+Z)`} disabled={!redoOps.length || busy} onClick={() => void redo()}><Redo2 size={18} /></button>
         {!phone && <>
@@ -937,7 +1001,19 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           : <button type="button" className="btn btn-quiet btn-sm pe2-cancel" onClick={onCancel}><X size={15} aria-hidden /> <span>{t("pe2.close")}</span></button>}
         <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} aria-hidden /> {actionLabel}</button>
         {phone && <button type="button" className="pe2-btn pe2-options" aria-pressed={sheetOpen || !!editing || !!pick} onClick={() => setSheetOpen((o) => !o)}><SlidersHorizontal size={18} aria-hidden /><span>{t("pe2.options")}</span></button>}
-      </div>}
+      </div>
+      {findOpen && doc && <Find doc={doc.pdf} go={goToFoundPage} close={closeFind} editAction={(position, query, matchCase, wholeWords) => {
+        const page = order[position], model = models[page]?.model;
+        if (busy || editing || !model) return null;
+        const match = uniqueEditableMatch(model.paras, paraChars, query, matchCase, wholeWords);
+        if (!match) return null;
+        return () => {
+          setFindOpen(false);
+          startEditing(page, match.para, null, match);
+          requestAnimationFrame(() => scroller.current?.querySelector(".pe2-caret")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+        };
+      }} />}
+      </>}
       pages={
         <nav className="pe2-rail" aria-label={t("pe2.pages")} inert={phone && !railOpen} data-open={railOpen || undefined}>
           <ol>
@@ -945,7 +1021,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               <li key={id} draggable onDragStart={(ev) => ev.dataTransfer.setData("text/x-page", String(id))}
                 onDragOver={(ev) => ev.preventDefault()} onDrop={(ev) => { ev.preventDefault(); const from = +ev.dataTransfer.getData("text/x-page"); if (from !== id) movePage(from, i); }}>
                 <button type="button" className="pe2-thumb" aria-label={`${t("pe2.page")} ${i + 1}`} onClick={() => { document.querySelector(`[data-page="${id}"]`)?.scrollIntoView({ block: "start" }); setRailOpen(false); }}>
-                  <Thumb doc={doc?.pdf ?? null} pos={i + 1} version={changedAt[id] ?? 0} ratio={(() => { const p = pages[id]; const r = ((p?.rotate ?? 0) + (turns[id] ?? 0)) % 180; return p ? (r ? p.w / p.h : p.h / p.w) : 1.3; })()} />
+                  <Thumb doc={doc?.pdf ?? null} pos={i + 1} version={Math.max(allChangedAt, changedAt[id] ?? 0)} ratio={(() => { const p = pages[id]; const r = ((p?.rotate ?? 0) + (turns[id] ?? 0)) % 180; return p ? (r ? p.w / p.h : p.h / p.w) : 1.3; })()} />
                   <span className="pe2-num">{i + 1}</span>
                 </button>
                 <span className="pe2-thumb-acts">
@@ -967,7 +1043,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
               if (!v) return null;
               const e = editing?.page === id ? editing : null;
               return (
-                <PageView key={id} id={id} pos={i + 1} view={v} doc={doc?.pdf ?? null} version={doc?.version ?? 0} changedAt={changedAt[id] ?? 0}
+                <PageView key={id} id={id} pos={i + 1} view={v} doc={doc?.pdf ?? null} version={doc?.version ?? 0} changedAt={Math.max(allChangedAt, changedAt[id] ?? 0)}
                   model={models[id]?.model} tool={tool} pick={pick} editingPara={e?.para?.id ?? null}
                   preview={preview && preview.page === id ? preview : null} labels={labels}
                   onPick={onPick} onDraw={onDraw} onTransform={onTransform} onVisible={onVisible}
@@ -1004,11 +1080,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           {inspector}
         </aside>}
       overlays={<>
-      {restore && !restore.auto && (
+      {restore && (
         <div className="pe2-banner" role="status">
-          <span>{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
-          <button type="button" className="btn btn-sm" onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={() => { void forget(restore.key); setRestore(null); }}>{t("pe2.startFresh")}</button>
+          <span>{restoreFailed && <strong>{t("res.error")}. </strong>}{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
+          <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => { void forget(restore.key); setRestore(null); setRestoreFailed(false); }}>{t("pe2.startFresh")}</button>
         </div>
       )}
       <input ref={imageInput} type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) await placeImage(await imageFrom(f)); }} />

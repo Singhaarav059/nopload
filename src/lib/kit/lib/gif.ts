@@ -65,10 +65,19 @@ export function encodeGif(frames: Frame[], o: { loop?: number; dither?: boolean;
   const colors = Math.min(256, Math.max(2, o.colors ?? 256));
   let shared: number[][] | null = null;
   if (o.shared !== false && frames.length > 1) {
-    const sample = new Uint8ClampedArray(Math.min(frames.length, 12) * 4 * 4000);
+    const frameCount = Math.min(frames.length, 12), pixelsPerFrame = Math.min(w * h, 4000);
+    const sample = new Uint8ClampedArray(frameCount * pixelsPerFrame * 4);
     let p = 0;
-    for (let f = 0; f < Math.min(frames.length, 12); f++) { const d = frames[Math.floor((f * frames.length) / Math.min(frames.length, 12))].data; const st = Math.max(1, Math.floor(d.length / 4 / 4000)); for (let i = 0; i < d.length && p < sample.length; i += 4 * st) { sample[p++] = d[i]; sample[p++] = d[i + 1]; sample[p++] = d[i + 2]; sample[p++] = d[i + 3]; } }
-    shared = medianCut(sample.subarray(0, p), colors, hasAlpha);
+    // Give each selected frame the same pixel budget. With a floored stride,
+    // small frames could fill the entire buffer before late colours were seen.
+    for (let f = 0; f < frameCount; f++) {
+      const d = frames[Math.round(f * (frames.length - 1) / (frameCount - 1))].data;
+      for (let i = 0; i < pixelsPerFrame; i++) {
+        const offset = 4 * Math.floor(i * (w * h) / pixelsPerFrame);
+        sample[p++] = d[offset]; sample[p++] = d[offset + 1]; sample[p++] = d[offset + 2]; sample[p++] = d[offset + 3];
+      }
+    }
+    shared = medianCut(sample, colors, hasAlpha);
   }
   str("GIF89a"); u16(w); u16(h); out.push(0x70, 0, 0); // no global table
   if (frames.length > 1) { out.push(0x21, 0xff, 11); str("NETSCAPE2.0"); out.push(3, 1); u16(o.loop ?? 0); out.push(0); }

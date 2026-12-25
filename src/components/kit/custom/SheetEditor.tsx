@@ -203,7 +203,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const [edit, setEdit] = useState<Edit | null>(null);
   const [view, setView] = useState({ top: 0, left: 0, w: 800, h: 480, scrolled: false });
   const [panel, setPanel] = useState<"" | "find" | "new" | "chart">("");
-  const [find, setFind] = useState({ q: "", r: "", n: -1 });
+  const [find, setFind] = useState({ q: "", r: "", n: -1, mode: "contents" as "contents" | "formulas" | "shown", matchCase: false, whole: false, replaced: false });
   const [chartKind, setChartKind] = useState("bar");
   const [rename, setRename] = useState<number | null>(null);
   const [save, setSave] = useState("xlsx");
@@ -951,9 +951,42 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const tabShift = (k: number) => { if (!tabMove || k === tabMove.i) return tabMove?.i === k ? tabMove.dx : 0; const { i, to, w } = tabMove; return i < k && k <= to ? -w : to <= k && k < i ? w : 0; };
 
   // ---------- find and replace ----------
-  const hits = () => { const ql = find.q.toLowerCase(); if (!ql) return []; return Object.keys(sheet.cells).filter((a) => sheet.cells[a].v.toLowerCase().includes(ql) || shown(parseAddr(a)!.c, parseAddr(a)!.r).text.toLowerCase().includes(ql)).map((a) => parseAddr(a)!).sort((x, y) => x.r - y.r || x.c - y.c); };
-  const findNext = () => { const h = hits(); if (!h.length) { setFind({ ...find, n: 0 }); return; } const i = h.findIndex((p) => p.r > act.r || (p.r === act.r && p.c > act.c)); const p = h[i < 0 ? 0 : i]; go(p.c, p.r); setFind({ ...find, n: h.length }); };
-  const replaceAll = () => { const ql = find.q; if (!ql) return; const re = new RegExp(ql.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"); let n = 0; withSheet((cells) => { for (const a of Object.keys(cells)) { const v = cells[a].v; if (re.test(v)) { re.lastIndex = 0; cells[a] = { ...cells[a], v: v.replace(re, () => { n++; return find.r; }) }; } re.lastIndex = 0; } }); setFind({ ...find, n }); };
+  const findPattern = (global = false) => {
+    const escaped = find.q.replace(/[.*+?^$\u007b\u007d()|[\]\\]/g, "\\$&");
+    return new RegExp(find.whole ? "^(?:" + escaped + ")(?![\\s\\S])" : escaped, (global ? "g" : "") + (find.matchCase ? "" : "i"));
+  };
+  const hits = () => {
+    if (!find.q) return [];
+    const re = findPattern();
+    return Object.keys(sheet.cells).filter((a) => {
+      const v = sheet.cells[a].v;
+      if (find.mode === "shown") {
+        const p = parseAddr(a)!;
+        return re.test(shown(p.c, p.r).text);
+      }
+      return (find.mode === "formulas" || !v.startsWith("=")) && re.test(v);
+    }).map((a) => parseAddr(a)!).sort((x, y) => x.r - y.r || x.c - y.c);
+  };
+  const findNext = () => {
+    const h = hits();
+    if (!h.length) { setFind({ ...find, n: 0, replaced: false }); return; }
+    const i = h.findIndex((p) => p.r > act.r || (p.r === act.r && p.c > act.c));
+    const p = h[i < 0 ? 0 : i]; go(p.c, p.r);
+    setFind({ ...find, n: h.length, replaced: false });
+  };
+  const replaceAll = () => {
+    if (!find.q || find.mode === "shown") return;
+    const re = findPattern(true), cells = { ...sheet.cells };
+    let n = 0, changed = false;
+    for (const a of Object.keys(cells)) {
+      const cell = cells[a];
+      if (find.mode === "contents" && cell.v.startsWith("=")) continue;
+      const v = cell.v.replace(re, (matched) => { if (matched !== find.r) n++; return find.r; });
+      if (v !== cell.v) { cells[a] = { ...cell, v }; changed = true; }
+    }
+    if (changed) commit({ sheets: book.sheets.map((s, i) => i === si ? { ...s, cells } : s) });
+    setFind({ ...find, n, replaced: true });
+  };
 
   // ---------- charts ----------
   // A new chart's id: one past the highest in the workbook (plus k, for several at once).
@@ -1230,7 +1263,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       </EdBar>
       <div className="sx-fx">
         <input className="sx-name" aria-label={t("Name box")} title={t("Go to a cell or range, such as B5 or A1:C10")} spellCheck={false} autoComplete="off" value={nameBox ?? selName}
-          onFocus={(e) => { setNameBox(selName); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
+          onFocus={(e) => { setNameBox(selName); const el = e.currentTarget; requestAnimationFrame(() => { if (el.ownerDocument.activeElement === el) el.select(); }); }}
           onChange={(e) => setNameBox(e.target.value)} onBlur={() => setNameBox(null)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); jump(nameBox ?? ""); setNameBox(null); focusKeys(); } else if (e.key === "Escape") { e.preventDefault(); setNameBox(null); focusKeys(); } }} />
         <button type="button" className="sx-fxb ed-hide-phone" aria-label={t("Cancel")} title={`${t("Cancel")} (Esc)`} disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={() => { setEdit(null); focusKeys(); }}><X size={15} /></button>
@@ -1339,12 +1372,21 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
           </div>
         </Pop>
         <Pop open={panel === "find"} title={t("Find and replace")} onClose={() => { setPanel(""); focusKeys(); }}>
-          <input className="field h-9" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: -1 })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
-          <input className="field h-9" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
+          <input className="field h-9" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: -1, replaced: false })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
+          <input className="field h-9" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} disabled={find.mode === "shown"} onChange={(e) => setFind({ ...find, r: e.target.value })} />
+          <label className="grid min-w-0 gap-1 text-[13px]">{t("Search in")}
+            <select className="field h-9 min-w-0 w-full" value={find.mode} onChange={(e) => setFind({ ...find, mode: e.target.value as typeof find.mode, n: -1, replaced: false })}>
+              <option value="contents">{t("Cell contents (exclude formulas)")}</option>
+              <option value="formulas">{t("Cell contents (include formulas)")}</option>
+              <option value="shown">{t("Displayed values (find only)")}</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.matchCase} onChange={(e) => setFind({ ...find, matchCase: e.target.checked, n: -1, replaced: false })} />{t("Match case")}</label>
+          <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.whole} onChange={(e) => setFind({ ...find, whole: e.target.checked, n: -1, replaced: false })} />{t("Match entire cell contents")}</label>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
-            <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
-            <span className="text-[13px] text-muted" aria-live="polite">{find.n >= 0 ? t("{n} found", { n: find.n }) : ""}</span>
+            <button type="button" className="btn h-9" disabled={!find.q} onClick={findNext}><Search size={15} />{t("Next")}</button>
+            <button type="button" className="btn h-9" disabled={!find.q || find.mode === "shown"} onClick={replaceAll}>{t("Replace all")}</button>
+            <span className="text-[13px] text-muted" aria-live="polite">{find.n < 0 ? "" : find.replaced ? t("{n} replaced", { n: find.n }) : t("{n} found", { n: find.n })}</span>
           </div>
         </Pop>
         <Pop open={panel === "chart"} title={t("Insert chart")} onClose={() => setPanel("")}>

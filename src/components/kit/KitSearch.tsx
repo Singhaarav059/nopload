@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { IntentLink } from "@/components/IntentLink";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { Search, Star, X } from "lucide-react";
 import { FAMILY_TINT, type Family, type FamilyId } from "@/lib/kit/types";
 import type { KitMeta } from "@/lib/kit";
@@ -12,38 +12,16 @@ import { Glyph } from "@/components/Glyph";
 import { DropAnything } from "./DropAnything";
 import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
 import type { Locale } from "@/lib/i18n/locales";
-
-const FAV_KEY = "kit-favorites";
-const RECENT_KEY = "kit-recent";
-const read = (k: string): string[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
-const listeners = new Set<() => void>();
-const write = (k: string, v: string[]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } listeners.forEach((l) => l()); };
-const subscribe = (l: () => void) => { listeners.add(l); window.addEventListener("storage", l); return () => { listeners.delete(l); window.removeEventListener("storage", l); }; };
-const raw = (k: string) => { try { return localStorage.getItem(k) ?? "[]"; } catch { return "[]"; } };
-// The stored list, read without an effect; "[]" on the server.
-function useStored(k: string): string[] {
-  const s = useSyncExternalStore(subscribe, () => raw(k), () => "[]");
-  return useMemo(() => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }, [s]);
-}
-
-export function useToolHistory() {
-  const favs = useStored(FAV_KEY);
-  const recent = useStored(RECENT_KEY);
-  const toggleFav = (slug: string) => write(FAV_KEY, favs.includes(slug) ? favs.filter((s) => s !== slug) : [slug, ...favs]);
-  return { favs, recent, toggleFav };
-}
-
-// Remember a tool as recently opened (called from the tool page).
-export function rememberRecent(slug: string) {
-  write(RECENT_KEY, [slug, ...read(RECENT_KEY).filter((s) => s !== slug)].slice(0, 12));
-}
+import { FAVORITES, RECENT, toggleFavorite, useToolHistory } from "@/lib/kit/tool-history";
 
 // `lang`: where the tools' pages are (kitLang); `ui`: the "@search." wording in the page's language.
 export function KitSearch({ tools, families, compact, lang, ui }: { tools: KitMeta[]; families: Family[]; compact?: boolean; lang: Locale; ui: KitStrings }) {
   const w = (k: KitUiKey, v?: Record<string, string | number>) => kui(ui, k, v, lang);
   const [q, setQ] = useState("");
   const [fam, setFam] = useState<FamilyId | "all">("all");
-  const { favs, recent, toggleFav } = useToolHistory();
+  const favs = useToolHistory(FAVORITES);
+  const recent = useToolHistory(RECENT);
+  const toggleFav = toggleFavorite;
 
   const bySlug = useMemo(() => new Map(tools.map((t) => [t.slug, t])), [tools]);
   const needle = q.trim().toLowerCase();

@@ -30,7 +30,7 @@ const fmt = (v: number) => String(Math.round(v * 1000) / 1000);
 
 // What sc/scn mean in the current colour space: how many operands and how to
 // turn them into a grey; null when the space is kept (grey, palette, pattern).
-type Space = { n: number; toGray: ((v: number[]) => number) | null; pattern?: Space | null };
+type Space = { n: number; toGray: ((v: number[]) => number) | null; pattern?: Space | null; initial?: number };
 const DEVICE: Record<string, Space> = {
   DeviceGray: { n: 1, toGray: null },
   DeviceRGB: { n: 3, toGray: (v) => rgbToGray(v[0], v[1], v[2]) },
@@ -68,7 +68,22 @@ class Greyer {
       return n === 1 ? DEVICE.DeviceGray : n === 3 ? DEVICE.DeviceRGB : n === 4 ? DEVICE.DeviceCMYK : null;
     }
     if (kind === "Lab") return { n: 3, toGray: (v) => clamp(v[0] / 100) };
-    if (kind === "Indexed") return { n: 1, toGray: null };
+    if (kind === "Indexed") {
+      // Pictures can share a named palette with vector objects (or use that
+      // name in an inline image). In "keep pictures" mode, convert the vector
+      // colour operators instead of rewriting the shared palette.
+      if (!this.keepImages) return { n: 1, toGray: null };
+      const base = this.space(cs.get(1), depth + 1);
+      const palette = colourOf(this.ctx, cs, false)?.palette;
+      const convert = base?.toGray;
+      if (!base || !convert || !palette) return { n: 1, toGray: null };
+      const { hival, lookup } = palette;
+      const toGray = ([value]: number[]) => {
+        const k = Math.min(hival, Math.max(0, Math.round(value))) * base.n;
+        return convert(Array.from({ length: base.n }, (_, c) => (lookup[k + c] ?? 0) / 255));
+      };
+      return { n: 1, toGray, initial: toGray([0]) };
+    }
     if (kind === "Pattern") return { n: 0, toGray: null, pattern: cs.size() > 1 ? this.space(cs.get(1), depth + 1) : null };
     if (kind === "Separation" || kind === "DeviceN") {
       const fn = this.look(cs.get(3));
@@ -121,7 +136,7 @@ class Greyer {
     const cs = this.look(v);
     if (!(cs instanceof PDFArray) || !this.once(cs)) return;
     const kind = String(cs.get(0));
-    if (kind === "/Indexed") this.palette(cs);
+    if (kind === "/Indexed" && !this.keepImages) this.palette(cs);
     if (kind === "/Pattern" && cs.size() > 1) {
       const base = this.space(cs.get(1));
       if (base?.toGray || base?.n === 1) cs.set(1, GRAY);
@@ -163,6 +178,7 @@ class Greyer {
 
   // A transparency group's blending space.
   group(d: PDFDict) {
+    if (this.keepImages) return; // images should not enter a grey blending space
     const g = this.look(d.get(N("Group")));
     if (g instanceof PDFDict && g.has(N("CS"))) g.set(N("CS"), GRAY);
   }
@@ -276,6 +292,7 @@ class Greyer {
   // ── Images
   image(ref: PDFRef, x: PDFRawStream) {
     this.done.add(x);
+    if (this.keepImages) return;
     const d = x.dict;
     if (d.get(N("ImageMask"))?.toString() === "true") return;
     const csObj = d.get(N("ColorSpace"));
@@ -377,7 +394,10 @@ class Greyer {
           const last = operands.at(-1);
           const sp = last && "name" in last.t ? named(last.t.name) : null;
           // A space whose colours turn grey is replaced; sc then writes g.
-          if (sp?.toGray) edits.push([from(), at.end, `/DeviceGray ${t.op}`]);
+          if (sp?.toGray) {
+            const initial = sp.initial;
+            edits.push([from(), at.end, initial === undefined ? `/DeviceGray ${t.op}` : `${fmt(initial)} ${t.op === "cs" ? "g" : "G"}`]);
+          }
           if (sp && !sp.toGray && sp.pattern === undefined && sp.n !== 1) this.left++;
           // sc and SC that follow still give colours in the old space.
           if (t.op === "cs") fill = sp; else stroke = sp;
@@ -509,8 +529,9 @@ export async function grayscale(file: File, progress?: Progress, o: { images?: b
     };
     if (fields instanceof PDFArray) for (const f of fields.asArray()) walk(f);
   }
-  // Output intents name a colour printer profile; a grey file has no use for it.
-  doc.catalog.delete(N("OutputIntents"));
+  // A fully grey file has no use for a colour printer profile. Retain it
+  // when the user asks for the photos' existing colour appearance.
+  if (!g.keepImages) doc.catalog.delete(N("OutputIntents"));
   // Pictures stay in colour when asked: only text and drawings turn grey.
   if (!g.keepImages) await g.convertImages(progress);
   let bytes = await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });

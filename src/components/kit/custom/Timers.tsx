@@ -212,27 +212,34 @@ function KitchenTimer() {
   const [left, setLeft] = useState<number | null>(null); // ms left while paused
   const [end, setEnd] = useState<number | null>(null); // performance.now() deadline while running
   const [done, setDone] = useState(false);
-  const tick = useNow(end !== null, 100);
+  const [tick, setTick] = useState(0);
   const from = left && left > 0 ? left : total;
   const remaining = end !== null ? Math.min(from, end - tick) : left ?? total;
   useEffect(() => {
     if (end === null) return;
-    const h0 = setInterval(() => {
-      if (tnow() < end) return;
+    const timer = setInterval(() => {
+      const now = tnow();
+      if (now < end) { setTick(now); return; }
+      // Update expiry and the display in one callback so repeat never renders
+      // the old deadline with a newer display clock.
+      clearInterval(timer);
+      setTick(now);
+      if (repeat && total) { setEnd(now + total); setLeft(null); } else { setEnd(null); setLeft(0); setDone(true); }
       beep(4); notify(label || t("Timer"), t("Time's up."));
-      if (repeat && total) { setEnd(end + (Math.floor((tnow()-end)/total)+1)*total); setLeft(null); } else { setEnd(null); setLeft(0); setDone(true); }
     }, 100);
-    return () => clearInterval(h0);
+    return () => clearInterval(timer);
   }, [end, repeat, total, label, t]);
-  useEffect(() => { setTitle(done ? `⏰ ${t("Time's up")}` : end !== null ? t("{time} · Timer", { time: clock(remaining, false) }) : t("Timer")); });
-  const start = () => { if (!total && left === null) return; setDone(false); audio(); setEnd(tnow() + from); };
+  // Show a partial remaining second until it has actually elapsed.
+  const time = clock(Math.ceil(Math.max(0, remaining) / 1000) * 1000, false);
+  useEffect(() => { setTitle(done ? `⏰ ${t("Time's up")}` : end !== null ? t("{time} · Timer", { time }) : t("Timer")); });
+  const start = () => { if (!total && left === null) return; setDone(false); audio(); const now = tnow(); setTick(now); setEnd(now + from); };
   const pause = () => { if (end === null) return; setLeft(end - tnow()); setEnd(null); };
   const reset = () => { setEnd(null); setLeft(null); setDone(false); };
   const preset = (min: number) => { reset(); setH(Math.floor(min / 60)); setM(min % 60); setS(0); };
   useKeys({ Space: () => (end === null ? start() : pause()), r: reset });
   return (
     <div className="grid gap-4">
-      <Face text={clock(Math.max(0, remaining), false)} sub={done ? (label ? t("{label}: Time's up", { label }) : t("Time's up")) : end ? (label ? t("{label} · Running · Space to pause", { label }) : t("Running · Space to pause")) : t("Set a time, then Start")} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
+      <Face text={time} sub={done ? (label ? t("{label}: Time's up", { label }) : t("Time's up")) : end ? (label ? t("{label} · Running · Space to pause", { label }) : t("Running · Space to pause")) : t("Set a time, then Start")} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
       <div className="card flex flex-wrap items-end gap-3 p-4">
         <NumIn label={t("Hours")} value={h} set={(n) => { reset(); setH(n); }} max={9999} />
         <NumIn label={t("Minutes")} value={m} set={(n) => { reset(); setM(n); }} max={9999} />
@@ -279,7 +286,8 @@ export function Pomodoro() {
     }, 250);
     return () => clearInterval(h);
   }, [end, phase, count, auto, len, next, sound, t]);
-  useEffect(() => { setTitle(end !== null ? (phase === "focus" ? t("{time} · Focus", { time: clock(remaining, false) }) : t("{time} · Break", { time: clock(remaining, false) })) : t("Pomodoro")); });
+  const time = clock(Math.ceil(Math.max(0, remaining) / 1000) * 1000, false);
+  useEffect(() => { setTitle(end !== null ? (phase === "focus" ? t("{time} · Focus", { time }) : t("{time} · Break", { time })) : t("Pomodoro")); });
   const go = (p: Phase) => { setPhase(p); setEnd(null); setLeft(null); };
   const start = () => { audio(); setEnd(tnow() + (left ?? total)); };
   const pause = () => { if (end !== null) { setLeft(end - tnow()); setEnd(null); } };
@@ -288,7 +296,7 @@ export function Pomodoro() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2" role="tablist">{(Object.keys(names) as Phase[]).map((p) => <button key={p} role="tab" aria-selected={phase === p} type="button" className={`pill h-9 px-4 ${phase === p ? "bg-brand text-brand-ink" : ""}`} onClick={() => go(p)}>{names[p]}</button>)}</div>
-      <Face text={clock(Math.max(0, remaining), false)} sub={t("{phase} · {n|one:# focus session|other:# focus sessions} done today", { phase: names[phase], n: count })} ratio={1 - Math.max(0, remaining) / total} />
+      <Face text={time} sub={t("{phase} · {n|one:# focus session|other:# focus sessions} done today", { phase: names[phase], n: count })} ratio={1 - Math.max(0, remaining) / total} />
       <div className="flex flex-wrap gap-2">
         {end === null ? <button type="button" className="btn btn-primary" onClick={start}><Play size={16} />{left !== null ? t("Resume") : t("Start")}</button> : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />{t("Pause")}</button>}
         <button type="button" className="btn" onClick={() => go(phase)}><RotateCcw size={16} />{t("Reset")}</button>
@@ -317,7 +325,9 @@ export function Metronome() {
     if (!on) return;
     const ac = audio(); void ac.resume();
     const s = st.current; s.next = ac.currentTime + 0.06; s.n = 0;
-    const timers: number[] = [];
+    const output = ac.createGain();
+    output.connect(ac.destination);
+    const timers = new Set<number>();
     // Look-ahead scheduler: precise audio timing, loose JS timing.
     const h = setInterval(() => {
       while (s.next < ac.currentTime + 0.12) {
@@ -325,12 +335,15 @@ export function Metronome() {
         const o = ac.createOscillator(), g = ac.createGain();
         o.frequency.value = isBeat ? (b === 0 && s.accent ? 1600 : 1000) : 700;
         g.gain.setValueAtTime(isBeat ? 0.6 : 0.25, s.next); g.gain.exponentialRampToValueAtTime(0.0001, s.next + 0.05);
-        o.connect(g).connect(ac.destination); o.start(s.next); o.stop(s.next + 0.06);
-        if (isBeat) timers.push(window.setTimeout(() => setBeat(b), Math.max(0, (s.next - ac.currentTime) * 1000)));
+        o.connect(g).connect(output); o.start(s.next); o.stop(s.next + 0.06);
+        if (isBeat) {
+          const id = window.setTimeout(() => { timers.delete(id); setBeat(b); }, Math.max(0, (s.next - ac.currentTime) * 1000));
+          timers.add(id);
+        }
         s.next += 60 / s.bpm / per; s.n++;
       }
     }, 25);
-    return () => { clearInterval(h); timers.forEach(clearTimeout); setBeat(-1); };
+    return () => { clearInterval(h); timers.forEach(clearTimeout); output.disconnect(); setBeat(-1); };
   }, [on]);
   const taps = useRef<number[]>([]);
   const tap = () => {
@@ -341,11 +354,11 @@ export function Metronome() {
   // Tempo markings are Italian in every language.
   const name = bpm < 60 ? "Largo" : bpm < 76 ? "Adagio" : bpm < 108 ? "Andante / Moderato" : bpm < 120 ? "Allegretto" : bpm < 168 ? "Allegro" : bpm < 200 ? "Presto" : "Prestissimo";
   return (
-    <div className="grid gap-4">
-      <div className="card grid place-items-center gap-4 p-8">
+    <div className="grid min-w-0 gap-4">
+      <div className="card grid min-w-0 place-items-center gap-4 p-4 sm:p-8">
         <div className="tabular text-[clamp(56px,12vw,104px)] font-semibold leading-none">{bpm}<span className="ms-2 text-[20px] font-medium text-muted">BPM</span></div>
         <div className="text-muted">{name}</div>
-        <div className="flex gap-3" aria-hidden>{Array.from({ length: beats }, (_, i) => <span key={i} className={`h-5 w-5 rounded-full transition-colors duration-75 ${beat === i ? (i === 0 && accent ? "bg-brand scale-125" : "bg-ink") : "bg-surface-2"}`} />)}</div>
+        <div className="flex max-w-full flex-wrap justify-center gap-3" aria-hidden>{Array.from({ length: beats }, (_, i) => <span key={i} className={`h-5 w-5 rounded-full transition-colors duration-75 ${beat === i ? (i === 0 && accent ? "bg-brand scale-125" : "bg-ink") : "bg-surface-2"}`} />)}</div>
         <input type="range" min={20} max={300} value={bpm} onChange={(e) => setBpm(+e.target.value)} className="w-full max-w-[520px]" aria-label={t("Tempo")} />
       </div>
       <div className="flex flex-wrap gap-2">

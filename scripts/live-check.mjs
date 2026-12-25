@@ -19,6 +19,7 @@ if (!site) {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const vendorTs = readFileSync(join(root, "src/lib/vendor.ts"), "utf8");
 const VENDOR = vendorTs.match(/VENDOR = "([^"]+)"/)[1];
+const vendorVersion = vendorTs.match(/VENDOR_VERSION = "([^"]+)"/)[1];
 const hostHeaders = process.env.HOST_HEADERS !== "none";
 // Once this checkout's build writes a sitemap (a Next sitemap route, a file in
 // public/, or the static-extras step), the site must serve it.
@@ -52,11 +53,31 @@ await check("/en is cross-origin isolated", async () => {
   expectHeader(header(res, "x-content-type-options") === "nosniff", `X-Content-Type-Options ${header(res, "x-content-type-options")}`);
   return headerResult("COOP same-origin, COEP require-corp");
 });
-await check("/sw.js is revalidated", async () => {
-  const res = await get("/sw.js");
+const isRevalidated = (res) => /(?:^|,\s*)(?:no-cache|no-store|max-age=0)(?:,|$)/i.test(header(res, "cache-control"));
+const workerPath = `/sw.js?v=${encodeURIComponent(vendorVersion)}`;
+let workerBuild;
+for (const path of [workerPath, "/sw.js"]) {
+  await check(`${path} is revalidated`, async () => {
+    const res = await get(path);
+    expect(res.status === 200, `status ${res.status}`);
+    expect(/javascript|ecmascript/i.test(header(res, "content-type")), `expected JavaScript, got ${header(res, "content-type")}`);
+    const build = (await res.text()).match(/const BUILD = "([a-f0-9]{12})";/)?.[1];
+    expect(build, "worker is not stamped with a static build identifier");
+    if (workerBuild) expect(workerBuild === build, `registered and unversioned worker builds differ: ${workerBuild} vs ${build}`);
+    else workerBuild = build;
+    expectHeader(isRevalidated(res), `Cache-Control ${header(res, "cache-control")}; check the custom domain's cache rules`);
+    return headerResult(`${build}, ${header(res, "cache-control")}`);
+  });
+}
+await check("Worker manifest matches its build", async () => {
+  expect(workerBuild, "no readable worker build identifier");
+  const res = await get(`/sw-manifest.json?b=${workerBuild}`);
   expect(res.status === 200, `status ${res.status}`);
-  expectHeader(/no-cache/.test(header(res, "cache-control")), `Cache-Control ${header(res, "cache-control")}`);
-  return headerResult(header(res, "cache-control"));
+  const manifest = await res.json();
+  expect(manifest.build === workerBuild, `worker ${workerBuild}, manifest ${manifest.build}`);
+  expect(Array.isArray(manifest.shell) && manifest.shell.length, "manifest has no app shell");
+  expectHeader(isRevalidated(res), `Cache-Control ${header(res, "cache-control")}`);
+  return headerResult(`${workerBuild}; ${manifest.shell.length} shell assets`);
 });
 await check("vendor files are immutable", async () => {
   const res = await get(`${VENDOR}pdf.worker.min.mjs`);

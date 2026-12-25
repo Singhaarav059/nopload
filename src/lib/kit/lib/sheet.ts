@@ -177,29 +177,13 @@ export function fmtGeneral(n: number): string {
 }
 
 // ---------- the engine ----------
-// A RangeError so IFERROR and IFNA propagate the request to the evaluator.
-class PendingCell extends RangeError {
-  si: number;
-  c: number;
-  r: number;
-  constructor(si: number, c: number, r: number) {
-    super("Deferred formula");
-    this.si = si;
-    this.c = c;
-    this.r = r;
-  }
-  get key() { return `${this.si}!${this.c},${this.r}`; }
-}
-
 export class Engine {
   book: Book;
   memo = new Map<string, Val>();
   busy = new Set<string>();
   trees = new Map<string, Node | FErr>();
   depth = 0;
-  // Unwind long reference chains in bounded chunks. The deferred root of
-  // each chunk stays active so a cycle spanning chunks still returns #CIRC!.
-  private deferred = new Set<string>();
+  warming = false;
   constructor(book: Book) { this.book = book; }
   reset() { this.memo.clear(); }
   sheetIndex(name?: string, from = 0) { if (name === undefined) return from; const i = this.book.sheets.findIndex((s) => s.name.toLowerCase() === name.toLowerCase()); return i; }
@@ -256,45 +240,78 @@ export class Engine {
     const cell = sh.cells[addr(c, r)];
     if (!cell || cell.v === "") return null;
     if (!cell.v.startsWith("=") || cell.v.length < 2 || cell.s?.fmt === "text") { const v = cell.s?.fmt === "text" ? cell.v : literal(cell.v).val; this.memo.set(key, v); return v; }
-    if (this.busy.has(key) || this.deferred.has(key)) return E.circ;
-    if (this.depth >= 64) throw new PendingCell(si, c, r);
-    if (this.depth) return this.formula(si, c, r, key, cell.v);
-    // Resolve the next missing dependency first, then retry its caller
-    // using the memoized value. No sheet-order or single-sheet assumption.
-    const stack = [{ si, c, r, key }];
-    try {
-      while (stack.length) {
-        const next = stack[stack.length - 1];
-        const k = next.key;
-        this.deferred.delete(k);
-        try {
-          const source = this.book.sheets[next.si].cells[addr(next.c, next.r)].v;
-          const result = this.formula(next.si, next.c, next.r, k, source);
-          stack.pop();
-          if (!stack.length) return result;
-        } catch (e) {
-          if (!(e instanceof PendingCell)) throw e;
-          this.deferred.add(k);
-          stack.push(e);
-        }
-      }
-      return E.value;
-    } finally { this.deferred.clear(); }
-  }
-  private formula(si: number, c: number, r: number, key: string, src: string): Val {
+    if (this.busy.has(key)) return E.circ;
+    // Switch to the dependency pass below long before reaching a particular
+    // browser's native stack limit.
+    if (this.depth >= 192) throw new RangeError("deep cell references");
     this.busy.add(key);
     this.depth++;
-    let v: Val;
-    try {
-      const t = this.tree(src.slice(1));
-      v = isErr(t) ? t : this.scalar(this.ev(t, si, { c, r }), { c, r });
-    } catch (e) {
-      if (e instanceof PendingCell) throw e;
-      v = isErr(e) ? e : E.value;
-    } finally { this.depth--; this.busy.delete(key); }
+    let v: Val = null;
+    let deep = false;
+    try { const t = this.tree(cell.v.slice(1)); v = isErr(t) ? t : this.scalar(this.ev(t, si, { c, r }), { c, r }); }
+    catch (e) { if (e instanceof RangeError) deep = true; else v = isErr(e) ? e : E.value; }
+    finally { this.depth--; this.busy.delete(key); }
+    // A chain longer than the stack (a running total 2,000 rows down) isn't an error in the
+    // sheet: unwind, then compute prerequisites before dependents regardless
+    // of physical row order or which sheet holds the source values.
+    if (deep) {
+      if (this.depth > 0) throw new RangeError("deep");
+      if (this.warming) return E.value;
+      this.warm();
+      return this.memo.has(key) ? this.memo.get(key)! : E.value;
+    }
     if (typeof v === "number" && !isFinite(v)) v = E.num;
     this.memo.set(key, v);
     return v;
+  }
+  // Order explicit cell references across the workbook. A path in the
+  // syntax tree is not necessarily read at runtime (e.g. an unused IF arm),
+  // so only the evaluator itself can report circular references. Ranges
+  // remain lazy rather than growing the dependency graph cell by cell.
+  private warm() {
+    type Job = { key: string; si: number; c: number; r: number; src: string; needs: number; users: Job[] };
+    const jobs = new Map<string, Job>();
+    for (const [si, sheet] of this.book.sheets.entries()) {
+      for (const [address, cell] of Object.entries(sheet.cells)) {
+        if (!cell.v.startsWith("=") || cell.v.length < 2 || cell.s?.fmt === "text") continue;
+        const p = parseAddr(address);
+        if (!p) continue;
+        const key = `${si}!${p.c},${p.r}`;
+        if (!this.memo.has(key)) jobs.set(key, { ...p, key, si, src: cell.v.slice(1), needs: 0, users: [] });
+      }
+    }
+    for (const job of jobs.values()) {
+      let tree: Node | FErr;
+      try { tree = this.tree(job.src); }
+      catch { continue; } // The evaluator reports an expression it cannot parse.
+      if (isErr(tree)) continue;
+      const nodes = [tree], dependencies = new Set<Job>();
+      while (nodes.length) {
+        const n = nodes.pop()!;
+        if (n.t === "ref") {
+          const s = this.sheetIndex(n.sh, job.si);
+          const dependency = jobs.get(`${s}!${n.c},${n.r}`);
+          if (dependency) dependencies.add(dependency);
+        } else if (n.t === "op") nodes.push(n.a, n.b);
+        else if (n.t === "neg" || n.t === "pct") nodes.push(n.a);
+        else if (n.t === "fn") for (const arg of n.args) nodes.push(arg);
+      }
+      job.needs = dependencies.size;
+      for (const dependency of dependencies) dependency.users.push(job);
+    }
+    this.warming = true;
+    try {
+      const ready = [...jobs.values()].filter((job) => job.needs === 0);
+      for (let i = 0; i < ready.length; i++) {
+        const job = ready[i];
+        this.value(job.si, job.c, job.r);
+        for (const user of job.users) if (--user.needs === 0) ready.push(user);
+      }
+      // Let the usual lazy and circular semantics resolve the remainder,
+      // and retry ranges whose cell values became available in the first pass.
+      for (const job of jobs.values()) if (!this.memo.has(job.key)) this.value(job.si, job.c, job.r);
+      for (const job of ready) if (!this.memo.has(job.key)) this.value(job.si, job.c, job.r);
+    } finally { this.warming = false; }
   }
   grid(si: number, c1: number, r1: number, c2: number, r2: number): Grid {
     const sh = this.book.sheets[si];

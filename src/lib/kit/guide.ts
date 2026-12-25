@@ -63,7 +63,9 @@ export function kitGuide(tool: KitTool, s?: KitStrings, lang = "en"): KitGuide {
     else if (opts.length > 1) steps.push(ui("guide.step.opts", { list: listOf(opts.map(quote), lang) }));
     else if (opts.length) steps.push(ui("guide.step.opt1", { label: quote(opts[0]) }));
     else if (tool.input === "none") steps.push(ui("guide.step.none"));
-    steps.push(tool.live && !fileIn ? ui("guide.step.live") : ui(fileIn ? "guide.step.pressFile" : "guide.step.press", { action }));
+    // The image converter and its format-pair pages run as soon as files are added.
+    const liveImageConversion = fileIn && tool.live !== false && (tool.slug === "image-converter" || tool.under === "image-converter");
+    steps.push(liveImageConversion ? ui("ws.download") : tool.live && !fileIn ? ui("guide.step.live") : ui(fileIn ? "guide.step.pressFile" : "guide.step.press", { action }));
   }
 
   const what = (tool.custom && SCREEN[tool.custom]) || (fileIn ? (tool.input === "files" ? "files" : "file") : tool.input === "none" ? "entered" : "text");

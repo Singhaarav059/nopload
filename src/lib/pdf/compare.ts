@@ -14,6 +14,7 @@ export type PageDiff = PagePair & {
   removed: number;
   // The numbers, amounts and dates that changed on this row (figureChanges).
   figures: FigureChange[];
+  visualBox?: [number, number, number, number];
 };
 
 // ── Changed figures: every number, amount, percentage and date that differs
@@ -289,4 +290,57 @@ export async function visualOverlay(a: File, b: File, pair: PagePair, width: num
   } finally {
     await Promise.all([closePdf(da), closePdf(db)]);
   }
+}
+
+
+// Bounded visual scan. Match page 1 to page 1, never through text alignment.
+export async function visualPageDiff(a: File, b: File, signal: AbortSignal): Promise<PageDiff[] | null> {
+  const [da, db] = await openBoth(a, b);
+  try {
+    const count = Math.max(da.numPages, db.numPages);
+    if (count > 80) return null;
+    const rows: PageDiff[] = [];
+    for (let i = 0; i < count; i++) {
+      signal.throwIfAborted();
+      const ia = i < da.numPages ? i : null;
+      const ib = i < db.numPages ? i : null;
+      const row: PageDiff = { a: ia, b: ib, status: ia === null ? "added" : ib === null ? "removed" : "same", changes: [], added: 0, removed: 0, figures: [] };
+      rows.push(row);
+      if (ia === null || ib === null) continue;
+      const [pa, pb] = await Promise.all([onSide(a, "a", () => da.getPage(i + 1)), onSide(b, "b", () => db.getPage(i + 1))]);
+      const va = pa.getViewport({ scale: 1 });
+      const vb = pb.getViewport({ scale: 1 });
+      if (Math.abs(va.width - vb.width) > 0.01 || Math.abs(va.height - vb.height) > 0.01) {
+        row.status = "changed"; row.visualBox = [0, 0, 1, 1];
+        continue;
+      }
+      const scale = 640 / Math.max(va.width, va.height, vb.width, vb.height);
+      const get = async (page: typeof pa) => {
+        const canvas = await renderPage(page, scale, "#ffffff", { signal, pixels: 410000 });
+        try {
+          const { width: w, height: h } = canvas;
+          return { w, h, rgba: canvas.getContext("2d")!.getImageData(0, 0, w, h).data };
+        } finally { canvas.width = canvas.height = 0; }
+      };
+      const ca = await onSide(a, "a", () => get(pa));
+      const cb = await onSide(b, "b", () => get(pb));
+      signal.throwIfAborted();
+      if (ca.w !== cb.w || ca.h !== cb.h) {
+        row.status = "changed"; row.visualBox = [0, 0, 1, 1];
+        continue;
+      }
+      let x0 = ca.w, y0 = ca.h, x1 = -1, y1 = -1;
+      for (let p = 0; p < ca.rgba.length; p += 4) {
+        if (Math.max(Math.abs(ca.rgba[p] - cb.rgba[p]), Math.abs(ca.rgba[p + 1] - cb.rgba[p + 1]), Math.abs(ca.rgba[p + 2] - cb.rgba[p + 2])) <= 16) continue;
+        const x = (p / 4) % ca.w, y = Math.floor(p / 4 / ca.w);
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      }
+      if (x1 >= 0) {
+        row.status = "changed";
+        row.visualBox = [x0 / ca.w, y0 / ca.h, (x1 + 1) / ca.w, (y1 + 1) / ca.h];
+      }
+    }
+    return rows;
+  } finally { await Promise.all([closePdf(da), closePdf(db)]); }
 }

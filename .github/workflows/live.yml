@@ -2,10 +2,9 @@ name: Live site
 
 # Checks the deployed site every week, so a host change, an expired domain or
 # a broken deploy shows up as a failed run (GitHub emails the owner) even
-# when nobody is pushing. Set the SITE_URL repository variable (Settings →
-# Secrets and variables → Actions → Variables), for example
-# https://allkit.example. Run it by hand from the Actions tab, optionally
-# against another address.
+# when nobody is pushing. The original repository defaults to https://allkit.site.
+# On forks, set the SITE_URL repository variable (Settings → Secrets and variables
+# → Actions → Variables). Run it by hand from the Actions tab to check another address.
 #
 # The header checks expect a host that applies out/_headers (Cloudflare Pages,
 # Netlify). On GitHub Pages, which ignores it, also set the variable
@@ -17,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       site_url:
-        description: "Site to check (default: the SITE_URL variable)"
+        description: "Site to check (defaults to SITE_URL, or allkit.site in the original repository)"
         required: false
 
 permissions:
@@ -30,11 +29,11 @@ concurrency:
 
 jobs:
   live:
-    name: Check ${{ inputs.site_url || vars.SITE_URL }}
+    name: Check ${{ inputs.site_url || vars.SITE_URL || (github.repository == 'Singhaarav059/nopload' && 'https://allkit.site') || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SITE_URL: ${{ inputs.site_url || vars.SITE_URL }}
+      SITE_URL: ${{ inputs.site_url || vars.SITE_URL || (github.repository == 'Singhaarav059/nopload' && 'https://allkit.site') || '' }}
       HOST_HEADERS: ${{ vars.HOST_HEADERS }}
     steps:
       - name: Site address

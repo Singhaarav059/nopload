@@ -17,10 +17,10 @@ const spec = {
         const cards=h.page.locator("[data-page-board] li");
         await cards.nth(5).scrollIntoViewIfNeeded();
         await h.waitPages(6);
-        const first = h.page.locator("[data-page-board] li:has(img)").first();
+        const first = h.page.locator("main [data-page-board] > li").first();
         await first.hover();
         await first.locator("button:has(svg.lucide-trash-2)").click();
-        await h.page.waitForFunction(() => document.querySelectorAll("[data-page-board] li img").length === 5, null, { timeout: 10000 });
+        await h.waitPages(5);
       },
       check: (r) => must(r.type === "pdf" && r.pages === 5 && /2,500/.test(r.text), `${r.type} ${r.pages}p, expected 5 pages with the second file`),
     },

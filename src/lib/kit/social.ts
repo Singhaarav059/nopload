@@ -6,6 +6,7 @@ import { qrSvg } from "./lib/qr";
 import { feedPreviewHtml } from "./lib/feedcut";
 import { FANCY } from "./text";
 import { km } from "./msg";
+import { smsResult } from "./sms-result";
 
 const so = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "social", input: "text", ...x });
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -101,13 +102,41 @@ const graphemes = (s: string) => {
   for (const part of segments(s)) if (part) length++;
   return length;
 };
+
+// Match whole user-visible emoji, not arbitrary runs of emoji code points.
+function emojiParts(text: string): { value: string; index: number }[] {
+  const isEmoji = (g: string) => !g.includes("\uFE0E") && (
+    /^[#*0-9]\uFE0F?\u20E3$/u.test(g) || /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F/u.test(g)
+  );
+  if (typeof Intl.Segmenter === "function") {
+    const parts: { value: string; index: number }[] = [];
+    for (const { segment, index } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) {
+      if (isEmoji(segment)) parts.push({ value: segment, index });
+    }
+    return parts;
+  }
+  // Older engines: retain common flags, keycaps, skin tones and joined emoji.
+  const fallback = /\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|(?:\p{Emoji_Presentation}\uFE0F?|\p{Extended_Pictographic}\uFE0F)\p{Emoji_Modifier}?(?:\u200D(?:\p{Emoji_Presentation}\uFE0F?|\p{Extended_Pictographic}\uFE0F)\p{Emoji_Modifier}?)*/gu;
+  return [...text.matchAll(fallback)].filter((m) => text[m.index + m[0].length] !== "\uFE0E")
+    .map((m) => ({ value: m[0], index: m.index }));
+}
+
+function timestampSeconds(text: string): number {
+  if (/^\d+(?:\.\d+)?$/.test(text)) return +text;
+  if (/^\d+:[0-5]?\d(?::[0-5]?\d)?$/.test(text)) return text.split(":").reduce((total, part) => total * 60 + +part, 0);
+  const units = /^(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?$/.exec(text);
+  return units && (units[1] || units[2] || units[3])
+    ? 3600 * +(units[1] ?? 0) + 60 * +(units[2] ?? 0) + +(units[3] ?? 0)
+    : NaN;
+}
+
 // The counter's table, under mock feed cards that show where "…more" cuts the post.
-const withFeed = (text: string, table: Out): Out => (text.trim() ? { parts: [{ html: feedPreviewHtml(text, xLength) }, table] } : table);
+const withFeed = (text: string, table: Out): Out => ({ parts: [...(text.trim() ? [{ html: feedPreviewHtml(text, xLength) }] : []), table, smsResult(text)] });
 const LIMITS = (): [string, number, string, (s: string) => number][] => [
   [km("X post"), 280, km("X counts links as 23 and emoji as 2"), xLength], [km("X Premium post"), 25000, "", xLength], ["Threads", 500, "", graphemes], ["Bluesky", 300, km("graphemes"), graphemes], ["Mastodon", 500, "", graphemes],
   [km("Instagram caption"), 2200, km("first 125 show before “more”"), graphemes], [km("Instagram bio"), 150, "", graphemes], [km("LinkedIn post"), 3000, km("first ~210 show before “see more”"), graphemes], [km("LinkedIn headline"), 220, "", graphemes],
   [km("Facebook post"), 63206, km("first ~80 show best"), graphemes], [km("YouTube title"), 100, km("about 60 show in search"), graphemes], [km("YouTube description"), 5000, "", graphemes], [km("TikTok caption"), 4000, "", graphemes], [km("Pinterest description"), 500, "", graphemes],
-  ["SMS (GSM)", 160, km("70 if it has emoji or non-Latin letters"), (s) => [...s].length], [km("Meta description (SEO)"), 160, "", (s) => [...s].length], [km("Page title (SEO)"), 60, "", (s) => [...s].length],
+  [km("Meta description (SEO)"), 160, "", (s) => [...s].length], [km("Page title (SEO)"), 60, "", (s) => [...s].length],
 ];
 
 function splitThread(text: string, limit: number, number: boolean, style: string) {
@@ -249,7 +278,7 @@ export const SOCIAL_TOOLS: KitTool[] = [
   so({ slug: "hashtag-counter", name: "Hashtag and Mention Counter", desc: "Count and list hashtags, mentions, links and emoji in a post", sample: "Loving the new #PDF tools from @allkit 🎉 #privacy #NoUpload #pdf https://allkit.site", opts: [sel("list", "List", [["written", "Each as written"], ["top", "Each once, most used first"]]), { ...tog("ci", "Count #PDF and #pdf as one", true), when: { key: "list", is: ["top"] } }], run: ({ text, o }) => {
     // Links go first, so a URL's #fragment isn't a hashtag; an email's @ (a word character before it) isn't a mention.
     const bare = text.replace(/https?:\/\/\S+/g, " ");
-    const tags = bare.match(/(?<![\p{L}\p{N}_&])#[\p{L}\p{N}_]+/gu) ?? [], ments = bare.match(/(?<![\w.+-])@\w(?:[\w.]*\w)?/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
+    const tags = bare.match(/(?<![\p{L}\p{N}_&])#[\p{L}\p{N}_]+/gu) ?? [], ments = bare.match(/(?<![\w.+-])@\w(?:[\w.]*\w)?/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = emojiParts(text);
     const stats = { stats: [[km("Hashtags"), tags.length], [km("Mentions"), ments.length], [km("Links"), links.length], [km("Emoji"), emo.length], [km("Characters"), graphemes(text)], [km("Words"), text.split(/\s+/).filter(Boolean).length]] as [string, number][] };
     if (o.list === "top") {
       const count = (xs: string[]) => { const m = new Map<string, [string, number]>(); for (const x of xs) { const k = o.ci ? x.toLowerCase() : x; const c = m.get(k); m.set(k, [c?.[0] ?? x, (c?.[1] ?? 0) + 1]); } return [...m.values()].sort((a, b) => b[1] - a[1]); };
@@ -258,8 +287,23 @@ export const SOCIAL_TOOLS: KitTool[] = [
     }
     return { parts: [stats, [tags.join(" "), ments.join(" "), links.join("\n")].filter(Boolean).join("\n\n")] };
   } }),
-  so({ slug: "emoji-remover", name: "Emoji Remover", desc: "Strip emoji from text, or keep only the emoji", sample: "Great day 🌞 at the beach 🏖️ with friends 👨‍👩‍👧!", opts: [sel("mode", "Mode", [["remove", "Remove emoji"], ["keep", "Keep only emoji"], ["count", "Count each emoji"]]), { ...tog("tidy", "Tidy the spaces left behind", true), when: { key: "mode", is: ["remove"] } }], run: ({ text, o }) => { // Symbols that are text by default (©, ®, ™, ‼) only count as emoji with the emoji variation selector.
-const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifier}|‍|️|\p{Regional_Indicator})+/gu; if (o.mode === "count") { const m = new Map<string, number>(); for (const e of text.match(re) ?? []) m.set(e, (m.get(e) ?? 0) + 1); return m.size ? { table: { head: [km("Emoji"), km("Times")], rows: [...m].sort((a, b) => b[1] - a[1]) } } : km("No emoji in this text."); } if (o.mode === "keep") return (text.match(re) ?? []).join(" "); const out = text.replace(re, ""); return o.tidy === false ? out : out.replace(/[ \t]{2,}/g, " ").replace(/ +([.,!?;:])/g, "$1").replace(/^[ \t]+|[ \t]+$/gm, ""); } }),
+  so({ slug: "emoji-remover", name: "Emoji Remover", desc: "Strip emoji from text, or keep only the emoji", sample: "Great day 🌞 at the beach 🏖️ with friends 👨‍👩‍👧!", opts: [sel("mode", "Mode", [["remove", "Remove emoji"], ["keep", "Keep only emoji"], ["count", "Count each emoji"]]), { ...tog("tidy", "Tidy the spaces left behind", true), when: { key: "mode", is: ["remove"] } }], run: ({ text, o }) => {
+    const parts = emojiParts(text);
+    if (o.mode === "count") {
+      const counts = new Map<string, number>();
+      for (const { value } of parts) counts.set(value, (counts.get(value) ?? 0) + 1);
+      return counts.size ? { table: { head: [km("Emoji"), km("Times")], rows: [...counts].sort((a, b) => b[1] - a[1]) } } : km("No emoji in this text.");
+    }
+    if (o.mode === "keep") return parts.map(({ value }) => value).join(" ");
+    let last = 0;
+    const kept = parts.map(({ value, index }) => {
+      const prefix = text.slice(last, index);
+      last = index + value.length;
+      return prefix;
+    });
+    const out = kept.join("") + text.slice(last);
+    return o.tidy === false ? out : out.replace(/[ \t]{2,}/g, " ").replace(/ +([.,!?;:])/g, "$1").replace(/^[ \t]+|[ \t]+$/gm, "");
+  } }),
   so({ slug: "invisible-text", name: "Invisible Character Generator", desc: "Blank characters for empty names, messages and spacing", input: "none", opts: [sel("ch", "Character", [["ㅤ", "Hangul filler (works for most names)"], ["⠀", "Braille blank"], ["​", "Zero-width space"], [" ", "Non-breaking space"], [" ", "Em space"]]), nm("n", "How many", 1, 1, 100)], run: ({ o }) => ({ parts: [String(o.ch).repeat(+o.n), { stats: [[km("Code point"), `U+${String(o.ch).codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`], [km("Tip"), km("Use Copy: it's there even though you can't see it.")]] }] }) }),
   so({ slug: "whatsapp-link-generator", name: "WhatsApp Link Generator", desc: "A wa.me chat link with a pre-filled message, and its QR code", input: "none", opts: [tx("phone", "Phone with country code", "+91 98765 43210"), ta("msg", "Message (optional)", "Hi! I found you on your website.", 3)], run: ({ o }) => {
     const num = String(o.phone).replace(/\D/g, "").replace(/^0+/, "");
@@ -278,8 +322,7 @@ const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifi
   so({ slug: "youtube-timestamp-link", name: "YouTube Timestamp Link", desc: "Link to an exact moment in a YouTube video, short or full, plus chapter lines", input: "none", opts: [tx("url", "Video URL", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"), tx("t", "Time (1:23 or 1h2m3s)", "1:23"), tx("label", "Chapter title (optional)", "")], run: ({ o }) => {
     const id = String(o.url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)?.[1];
     if (!id) return { error: km("That doesn't look like a YouTube link.") };
-    const t = String(o.t).trim().toLowerCase(); let sec = 0;
-    if (/[hms]/.test(t)) for (const [, n, u] of t.matchAll(/(\d+)\s*([hms])/g)) sec += +n * (u === "h" ? 3600 : u === "m" ? 60 : 1); else sec = t.split(":").reduce((a, x) => a * 60 + +x, 0);
+    let sec = timestampSeconds(String(o.t).trim().toLowerCase());
     if (!Number.isFinite(sec) || sec < 0) return { error: km("Write the time like 1:23, 1:02:03 or 1h2m3s.") };
     sec = Math.floor(sec);
     const chapter = sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;

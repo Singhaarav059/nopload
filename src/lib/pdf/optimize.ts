@@ -3,7 +3,7 @@ import { Unzlib, zlibSync } from "fflate";
 import { baseName, bytesOf, canvasToBlob, closePdf, openPdf, pdfBlob, pdfjs, renderPage, yieldToPage, type Output, type Progress } from "./common";
 import { loadPdf } from "./organize";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { PdfError } from "./errors";
+import { PdfError, toPdfError } from "./errors";
 import { decodeJpeg, decodeJpegCmyk, encodeJpeg, jpegFrame, prepareJpeg } from "./jpeg";
 import { asGray, cmykToRgb, luma, expandPalette, invert, palette, predictPng, resample, toRGBA, unpack, unpredictPng, type Pixels } from "./pixels";
 import { placements } from "./placements";
@@ -523,21 +523,28 @@ export async function repair(file: File): Promise<Output[]> {
   const stem = baseName(file.name);
   try {
     const { output } = await runQpdf(input, (i, o) => ["--object-streams=generate", i, o]);
-    await PDFDocument.load(output, { updateMetadata: false, ignoreEncryption: true });
-    return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(output) }];
-  } catch {
+    // qpdf preserves the original encryption. Verify in the same viewer users
+    // open the PDF with: pdf-lib cannot count encrypted compressed page objects.
+    const repaired = await openPdf(output);
+    const count = repaired.numPages;
+    await closePdf(repaired);
+    if (count > 0) return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(output) }];
+  } catch (error) {
+    const failure = toPdfError(error, file.name);
+    if (failure.code === "encrypted" || failure.code === "wrong_password") throw failure;
     // pdf-lib finds objects by scanning the file rather than trusting the
     // cross-reference table, so a damaged table often still rebuilds with text intact.
   }
   try {
-    const doc = await PDFDocument.load(input, { updateMetadata: false, ignoreEncryption: true, throwOnInvalidObject: false });
+    const doc = await PDFDocument.load(input, { updateMetadata: false, throwOnInvalidObject: false });
     if (doc.getPageCount() > 0) {
       const rebuilt = await doc.save({ useObjectStreams: true });
       await openPdf(rebuilt).then(closePdf);
       return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(rebuilt) }];
     }
-  } catch {
-    /* fall through */
+  } catch (error) {
+    const failure = toPdfError(error, file.name);
+    if (failure.code === "encrypted" || failure.code === "wrong_password") throw failure;
   }
   // A file cut short, or whose page tree loops: its objects are still there.
   // Keep everything up to the last complete object, and hang every page
@@ -549,25 +556,32 @@ export async function repair(file: File): Promise<Output[]> {
     /* fall through */
   }
   {
-    // Keep a record of skipped pages even if some could be rendered.
-    const skipped:NonNullable<Output["skipped"]>=[];
-    const src = await openPdf(input);
-    try {
+    // Last resort: pdf.js is very forgiving. Render what it can read into a fresh PDF.
+    const src = await openPdf(input).catch((error: unknown) => {
+      const failure = toPdfError(error, file.name, input.subarray(0, 1024));
+      if (failure.code === "damaged" || failure.code === "no_pages") throw new PdfError("unrecoverable", file.name, failure);
+      throw failure;
+    });
     const out = await PDFDocument.create();
-    for (let i = 1; i <= src.numPages; i++) {
-      try {
-        const page = await src.getPage(i);
-        const v = page.getViewport({ scale: 1 });
-        const canvas = await renderPage(page, 2);
-        const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
-        out.addPage([v.width, v.height]).drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
-      } catch {
-        skipped.push({file:file.name,page:i,code:"unrecoverable"});
+    // The pages that couldn't be drawn are reported, not dropped without a word.
+    const skipped: NonNullable<Output["skipped"]> = [];
+    try {
+      // Never silently drop a protected document's permissions in the image fallback.
+      if ((await src.getPermissions()) !== null) throw new PdfError("encrypted", file.name);
+      for (let i = 1; i <= src.numPages; i++) {
+        try {
+          const page = await src.getPage(i);
+          const v = page.getViewport({ scale: 1 });
+          const canvas = await renderPage(page, 2);
+          const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
+          out.addPage([v.width, v.height]).drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
+        } catch {
+          skipped.push({ file: file.name, page: i, code: "unrecoverable" });
+        }
       }
-    }
+    } finally { await closePdf(src); }
     if (!out.getPageCount()) throw new PdfError("unrecoverable", file.name);
     return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(await out.save()), note: "rebuilt", skipped }];
-    }finally{await closePdf(src)}
   }
 }
 

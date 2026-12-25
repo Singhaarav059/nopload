@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, FileText, Plus, RotateCcw, Upload } from "lucide-react";
 import { Still } from "./Still";
 import { Glyph } from "./Glyph";
@@ -28,22 +28,23 @@ const SHOWN = 6;
 // Drop or pick a file anywhere on the page and its tools replace the popular
 // ones; choosing one hands the file over (src/lib/handoff.ts), as "Open with"
 // does, so it never has to be picked twice. The hero's "Select a file" button
-// is a label for this panel's input (#desk-file).
+// opens this panel's persistent file input (#desk-file).
 const POPULAR: ToolId[] = ["compress", "merge", "pdfToWord", "split", "sign", "jpgToPdf"];
 // What it takes, at a glance (the drop card's chips).
 const FORMATS = ["PDF", "Word", "Excel", "JPG", "PNG", "HEIC", "CSV", "JSON", "MP4", "ZIP"];
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
 
-// A kit tool the desk can offer (the kit is English, at /en only).
+// A localized Kit tool the desk can offer.
 type KitPick = { slug: string; name: string; desc: string; family: string };
 
 // After the main tools, the kit's for that kind of file (a CSV, a song, a
 // ZIP…), as "Drop anything" offers them: a file only the kit takes still gets tools.
-export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPick[] }) {
+export function HeroDrop({ total = 0, kit = [], kitAt = "en" }: { total?: number; kit?: KitPick[]; kitAt?: string }) {
   const { t, href, locale } = useI18n();
   const router = useRouter();
   const [files, setFiles] = useState<File[] | null>(null);
   const [all, setAll] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const over = useFileIntake((f) => {
     setFiles(f);
     setAll(false);
@@ -66,7 +67,7 @@ export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPic
     // Text up to 20 MB goes straight into the kit tool, as from "Drop anything".
     const text = TEXTY.includes(kindOf(files[0])) && files[0].size < 20_000_000 ? await files[0].text() : undefined;
     setHandoff(files, text);
-    router.push(`/en/${tool.slug}`);
+    router.push(`/${kitAt}/${tool.slug}`);
   };
   const pick = (list: FileList | null) => {
     if (list?.length) {
@@ -100,11 +101,11 @@ export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPic
               <RotateCcw size={16} />
             </button>
           ) : (
-            <label className="btn btn-ink btn-sm shrink-0 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus)">
+            <button type="button" className="btn btn-ink btn-sm desk-open shrink-0" onClick={() => fileInput.current?.click()}>
               <Upload size={15} strokeWidth={1.9} aria-hidden /> <span className="max-sm:sr-only">{t("ws.selectOne")}</span>
-              <input id="desk-file" type="file" multiple className="sr-only" onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
-            </label>
+            </button>
           )}
+          <input ref={fileInput} id="desk-file" type="file" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
         </div>
         <ul className="desk-formats" aria-hidden lang="en">
           {FORMATS.map((f) => <li key={f}>{f}</li>)}
@@ -120,8 +121,8 @@ export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPic
             {(has ? shown : POPULAR.map(toolById)).map((tool, i) => (
               <li key={tool.slug}>
                 <a
-                  href={"id" in tool ? href(`/${tool.slug}`) : `/en/${tool.slug}`}
-                  lang={"id" in tool || locale === "en" ? undefined : "en"}
+                  href={"id" in tool ? href(`/${tool.slug}`) : `/${kitAt}/${tool.slug}`}
+                  lang={"id" in tool || locale === kitAt ? undefined : kitAt}
                   data-first={i === 0 && has ? "" : undefined}
                   onClick={(e) => {
                     if (!has) return;

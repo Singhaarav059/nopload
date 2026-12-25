@@ -1,13 +1,13 @@
 # AllKit
 
-AllKit is a free, open-source (MIT) PDF toolkit that runs in your web browser. In the static build, every tool works on your own device: files are never uploaded, the browser itself blocks connections to other sites, and the site keeps working offline once opened. Anyone can host their own copy for free, for example a school or an office on Cloudflare Pages.
+AllKit is a free, open-source (MIT) PDF toolkit that runs in your web browser. In the static build, every tool works on your own device: files are never uploaded, the browser itself blocks connections to other sites, and previously opened tools can work offline after their required files finish downloading. Anyone can host their own copy for free, for example a school or an office on Cloudflare Pages.
 
 ## At a glance
 
 - **53 tools**: merge, split, compress, OCR, convert to and from Word, Excel, PowerPoint and images, PDF/A, edit, sign, redact, compare, protect and more (full list below).
 - **Free, with no daily or hourly limits and no account.** Each task takes files up to 200 MB, up to 100 at a time.
 - **Private by construction.** Processing happens in the browser tab with WebAssembly builds of PDF.js, qpdf, PDFium, Tesseract and LibreOffice. A Content-Security-Policy stops the page from contacting any other site, and each tool page shows a live count of bytes uploaded (0).
-- **Works offline** after the first visit, and installs as an app.
+- **Works offline in your browser** for previously opened tools once their required files are cached. Some modes need an initial download; visiting only the home page does not make every tool available offline.
 - **32 interface languages**, including right-to-left Arabic, Persian and Urdu.
 - **No analytics, ads or tracking cookies.**
 
@@ -22,7 +22,7 @@ AllKit is a free, open-source (MIT) PDF toolkit that runs in your web browser. I
 | **Edit** | Viewer, rotate, page numbers, watermark, header and footer, crop, resize pages, edit (text, images, shapes, drawing), fill and create forms, metadata, bookmarks, attachments, flatten |
 | **Security** | Unlock, protect with a password, sign, verify signatures, redact (removes the text, not just covers it), sanitise, compare two versions |
 
-Also: saved workflows that run several tools in a row, "continue with" another tool without downloading, and an installable offline app.
+Also: saved workflows that run several tools in a row, "continue with" another tool without downloading.
 
 ## Two ways to run it
 

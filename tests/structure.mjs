@@ -92,6 +92,45 @@ await test("metadata: creator, producer, created date and language are written; 
   }
 });
 
+await test("metadata: four-digit years and skipped local times are not silently changed", async () => {
+  const prev = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    const source = asFile(await report());
+    const opts = { mode: "edit", title: "", author: "", subject: "", keywords: "" };
+    const [out] = await st.editMetadata(source, { ...opts, created: "0099-04-23" });
+    const doc = await PDFDocument.load(await bytesOf(out.blob), { updateMetadata: false });
+    eq(doc.getCreationDate().getUTCFullYear(), 99, "the exported Info date's year");
+    ok(st.xmpOf(doc).includes("<xmp:CreateDate>0099-04-23"), "the exported XMP's year");
+    const [real] = await st.editMetadata(source, { ...opts, created: "2024-03-10 03:30" });
+    const after = await PDFDocument.load(await bytesOf(real.blob), { updateMetadata: false });
+    eq(after.getCreationDate().toISOString(), "2024-03-10T07:30:00.000Z", "valid time after the clock jumps");
+    try {
+      await st.editMetadata(source, { ...opts, created: "2024-03-10 02:30" });
+      throw new Error("the skipped local time was accepted");
+    } catch (e) { eq(e.code, "bad_date", "skipped local time"); }
+  } finally {
+    if (prev === undefined) delete process.env.TZ;
+    else process.env.TZ = prev;
+  }
+});
+
+await test("bookmarks: no headings keeps existing navigation; only Remove clears it", async () => {
+  const src = await PDFDocument.create();
+  src.addPage();
+  const [typed] = await st.bookmarks(asFile(await src.save()), { mode: "list", list: "Original navigation 1", depth: 2 });
+  const seeded = await PDFDocument.load(await bytesOf(typed.blob));
+  seeded.catalog.set(PDFName.of("PageMode"), PDFName.of("UseOutlines"));
+  const input = asFile(await seeded.save());
+  const [out] = await st.bookmarks(input, { mode: "auto", depth: 2 });
+  eq(out.note, "bookmarks:0", "uses the no-headings result");
+  ok(Buffer.from(await bytesOf(out.blob)).equals(Buffer.from(await bytesOf(input))), "original bytes and bookmarks unchanged");
+  const [removed] = await st.bookmarks(input, { mode: "remove", depth: 2 });
+  const stripped = await PDFDocument.load(await bytesOf(removed.blob));
+  eq(stripped.catalog.has(PDFName.of("Outlines")), false, "explicit removal still works");
+  ok(stripped.catalog.get(PDFName.of("PageMode"))?.toString() !== "/UseOutlines", "explicit removal clears pane mode");
+});
+
 await test("bookmarks typed in: nested by indent, each on its page; a line past the last page is refused", async () => {
   const [out] = await st.bookmarks(asFile(await report()), { mode: "list", depth: 3, list: "Cover 1\n  Why we did it ..... 1\n  - Chapter 2 notes, p. 2\nResults · 2\n\n" });
   const pdf = await openPdf(await bytesOf(out.blob));
@@ -160,6 +199,19 @@ await test("attachments: add, extract and remove", async () => {
   let err = null;
   await st.attachments([asFile(await report(), "plain.pdf")], { attachMode: "extract" }).catch((e) => (err = e));
   eq(err?.code, "no_attachments", "nothing to extract says so");
+});
+
+await test("attachment extraction keeps useful files when another input fails or has no attachments", async () => {
+  const source = await PDFDocument.load(await report());
+  await source.attach(new TextEncoder().encode("readable body"), "notes.txt");
+  const valid = asFile(await source.save(), "valid.pdf");
+  const empty = asFile(await report(), "empty.pdf");
+  const broken = new File(["unreadable export"], "broken.pdf", { type: "application/pdf" });
+  const out = await runTool("attachments", [broken, valid, empty], { attachMode: "extract" });
+  eq(out.length, 1, "one useful attachment");
+  eq(out[0].name, "valid-notes.txt", "preserve multi-PDF name prefix");
+  eq(await out[0].blob.text(), "readable body", "attachment contents");
+  eq(out[0].skipped?.map(({ file, code }) => `${file}:${code}`).join(), "broken.pdf:not_pdf,empty.pdf:no_attachments", "named failures in upload order");
 });
 
 await test("sanitize: scripts, links, attachments and metadata are gone; the text stays", async () => {

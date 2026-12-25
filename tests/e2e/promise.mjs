@@ -1,25 +1,30 @@
-// The home page's promise, which links its proof, fits a phone, and the
+// The home page's live privacy proof links its verification steps, fits a phone, and the
 // README tells schools and offices how to host their own copy.
 //
 //   node tests/e2e/promise.mjs [chromium] [firefox] [webkit]   (see kit.mjs)
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { open, root, suite } from "./kit.mjs";
+import { dict, open, root, suite } from "./kit.mjs";
 
+const t = dict("en");
 const readme = readFileSync(join(root, "README.md"), "utf8");
 
 await suite(async ({ browser, test }) => {
-  await test("the home page states the promise and links the proof", async () => {
-    const ctx = await browser.newContext();
+  await test("the privacy receipt explains unmeasured uploads and links its proof", async () => {
+    const ctx = await browser.newContext({ serviceWorkers: "block" });
     const page = await ctx.newPage();
     try {
       await open(page, "/en");
-      const promise = page.locator("[data-promise]");
-      const items = await promise.locator("li").allTextContents();
-      if (items.length !== 4) throw new Error(`${items.length} promises: ${items.join(" | ")}`);
-      const check = await promise.locator('a[href="/en/security#check"]').count();
-      if (!check) throw new Error("no link to the security page's check section");
-      return items.join(" | ");
+      const proof = page.locator("[data-privacy-proof]");
+      await proof.getByText(t["privacy.howPage"], { exact: true }).waitFor();
+      await proof.getByText(t["home.proofOffsite"], { exact: true }).waitFor();
+      await proof.getByText(t["home.proofBlocked"], { exact: true }).waitFor();
+      if (await proof.getAttribute("data-sent") !== null || await proof.getByText(t["home.proofSent"], { exact: true }).count())
+        throw new Error("the receipt reports uploads even though none can be measured");
+      await proof.getByRole("link", { name: t["privacy.check"], exact: true }).click();
+      await page.waitForURL(/\/en\/security#check$/);
+      await page.locator("#check").waitFor();
+      return "requests shown, unmeasured uploads omitted, verification steps reachable";
     } finally {
       await ctx.close();
     }

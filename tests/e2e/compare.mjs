@@ -3,7 +3,8 @@
 // view.
 //
 //   node tests/e2e/compare.mjs [chromium] [firefox] [webkit]   (see kit.mjs)
-import { PDFDocument, PDFName, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFName, StandardFonts, decodePDFRawStream, rgb } from "pdf-lib";
+import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,6 +124,76 @@ await suite(async ({ browser, test }) => {
     const sections = (html.match(/<section data-change/g) ?? []).length;
     if (sections !== 1 || !html.includes("<del>eight</del>") || !html.includes("<ins>nine</ins>")) throw new Error(`report: ${sections} changes`);
     return `${copy.name}: 1 highlight; ${report.name}: 1 change`;
+  });
+
+  for (const width of [1280, 390]) {
+    await test(`visual-only scan and native export at ${width}px`, async () => {
+      const mobile = await browser.newContext({ locale: "en-US", viewport: { width, height: 900 }, acceptDownloads: true, hasTouch: width < 500 });
+      const p = await mobile.newPage();
+      const make = async (name, color) => {
+        const doc = await PDFDocument.create();
+        for (let i = 0; i < 3; i++) doc.addPage([420, 300]).drawRectangle({ x: 105, y: 75, width: 105, height: 75, color: i === 1 ? color : rgb(0, 0, 0) });
+        const path = join(dir, name); writeFileSync(path, await doc.save()); return path;
+      };
+      try {
+        const a = await make("visual-a.pdf", rgb(0.85, 0.1, 0.1));
+        const b = await make("visual-b.pdf", rgb(0.1, 0.1, 0.85));
+        const same = await make("visual-identical.pdf", rgb(0.85, 0.1, 0.1));
+        const scan = async (input) => {
+          await open(p, "/en/compare-pdf");
+          await pick(p, [a, input]);
+          await p.getByRole("tab", { name: t["cmp.visualChanges"], exact: true }).click();
+          await p.getByRole("button", { name: t["cmp.visualRun"] }).click();
+        };
+        await scan(b);
+        await p.getByText(fill("cmp.visualFound", { n: 1 }), { exact: true }).waitFor();
+        assert.deepEqual(await p.getByRole("list", { name: t["cmp.visualChanges"] }).getByRole("listitem").allTextContents(), [fill("ws.page", { n: 2 })]);
+        const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: t["cmp.exportPages"], exact: true }).click()]);
+        assert.equal(dl.suggestedFilename(), "visual-b-changed-pages.pdf");
+        const out = await PDFDocument.load(readFileSync(await dl.path()));
+        assert.equal(out.getPageCount(), 1);
+        const sheet = out.getPage(0);
+        assert.deepEqual(sheet.getSize(), { width: 912, height: 368 });
+        const stream = sheet.node.Contents();
+        const refs = stream.asArray ? stream.asArray() : [sheet.node.get(PDFName.of("Contents"))];
+        const commands = refs.map((ref) => Buffer.from(decodePDFRawStream(out.context.lookup(ref)).decode()).toString("ascii")).join("\n");
+        // Two marked regions at about x=129 and x=573, y=99, each about 105×75 pt.
+        const placements = [...commands.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) cm/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        for (const x of [129, 573]) assert.ok(placements.some(([xx, yy]) => Math.abs(xx - x) < 1.5 && Math.abs(yy - 99) < 1.5), commands);
+        await scan(same);
+        await p.getByText(t["cmp.visualNone"], { exact: true }).waitFor();
+        assert.equal(await p.getByRole("button", { name: t["cmp.exportPages"], exact: true }).count(), 0);
+        return "Only page 2, reopened side-by-side PDF with two localized marks, identical scans yield no export";
+      } finally { await mobile.close(); }
+    });
+  }
+
+  if (process.env.QA_VISUAL_CONTROLS === "1") await test("visual controls cancel active scans and enforce 80-page limit", async () => {
+    const book = async (name, n) => {
+      const doc = await PDFDocument.create();
+      for (let i = 0; i < n; i++) doc.addPage([420, 300]).drawRectangle({ x: 11 + i, y: 20, width: 105, height: 75, color: rgb(0, 0, 0) });
+      const path = join(dir, name); writeFileSync(path, await doc.save()); return path;
+    };
+    const inA = await book("visual-80a.pdf", 80), inB = await book("visual-80b.pdf", 80), big = await book("visual-81.pdf", 81);
+    const prepare = async (x, y) => {
+      await open(page, "/en/compare-pdf");
+      await pick(page, [x, y]);
+      await page.getByRole("tab", { name: t["cmp.visualChanges"], exact: true }).click();
+    };
+    await prepare(inA, inB);
+    await page.getByRole("button", { name: t["cmp.visualRun"] }).click();
+    const cancel = page.getByRole("button", { name: t["cmp.visualCancel"] });
+    await cancel.click();
+    await cancel.waitFor({ state: "hidden" });
+    assert.equal(await page.getByText(t["cmp.visualNone"], { exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: t["cmp.exportPages"], exact: true }).count(), 0);
+    await page.getByRole("button", { name: t["cmp.visualRun"] }).click();
+    await page.getByText(t["cmp.visualNone"], { exact: true }).waitFor({ timeout: 30000 });
+    await prepare(inA, big);
+    await page.getByRole("button", { name: t["cmp.visualRun"] }).click();
+    await page.getByRole("alert").filter({ hasText: t["cmp.visualLimit"] }).waitFor();
+    assert.equal(await page.getByRole("button", { name: t["cmp.exportPages"], exact: true }).count(), 0);
+    return "Canceled active scan, then clean rerun of 80 pages; 81-page input explicitly rejected without an export";
   });
 
   await ctx.close();
