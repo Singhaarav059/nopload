@@ -161,7 +161,7 @@ export const FILE_TOOLS: KitTool[] = [
     const ascii = lock === "zipcrypto" && /[^\x20-\x7e]/.test(String(o.pass)) ? km("Some apps can't take letters beyond plain English in a ZipCrypto password.") : "";
     return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: zip }], note: [size, how, ascii].filter(Boolean).join(" ") };
   } }),
-  f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o, progress }) => {
+  f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o, progress, signal }) => {
     const { zipEntries, zipEntryBlob, ZipReadError } = await import("./lib/zipread");
     const pat = String(o.only).trim(), re = pat ? new RegExp(`^${pat.split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i") : null;
     // Each entry is read from its own part of the file, so a ZIP of any size opens.
@@ -171,11 +171,13 @@ export const FILE_TOOLS: KitTool[] = [
       const total = list.reduce((n, e) => n + e.csize, 0);
       let done = 0;
       for (const e of list) {
+        signal?.throwIfAborted();
         if (e.flags & 1) return { error: km("This ZIP is password-protected, which isn't supported yet.") };
-        try { out.push({ name: e.name, blob: await zipEntryBlob(files[0], e, (n) => progress(total ? (done += n) / total : 1)) }); }
+        try { out.push({ name: e.name, blob: await zipEntryBlob(files[0], e, (n) => progress(total ? (done += n) / total : 1), signal) }); }
         catch (err) { if (err instanceof ZipReadError && /^method/.test(err.message)) skipped.push(e.name); else throw err; }
       }
-    } catch (e) { return { error: km("Couldn't read this ZIP: {why}", { why: (e as Error).message }) }; }
+    } catch (e) { signal?.throwIfAborted(); return { error: km("Couldn't read this ZIP: {why}", { why: (e as Error).message }) }; }
+    signal?.throwIfAborted();
     const unpacked = { n: out.length, size: bytes(out.reduce((n, x) => n + x.blob.size, 0)) }; const note = skipped.length ? km("{n|one:# file|other:# files}, {size} unpacked; {skipped} packed in a way this can't open (not Deflate): {names}", { ...unpacked, skipped: skipped.length, names: `${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? "…" : ""}` }) : km("{n|one:# file|other:# files}, {size} unpacked", unpacked);
     return out.length ? { files: out, note } : { error: skipped.length ? note : km("No files matched.") };
   } }),
@@ -269,7 +271,14 @@ export const FILE_TOOLS: KitTool[] = [
       const hits = rows.flatMap((r) => r.slice(1).map((h, k) => (h.toLowerCase() === want ? `${r[0]} (${["MD5", "SHA-1", "SHA-256", "SHA-512", "CRC32"][k]})` : ""))).filter(Boolean);
       check.push({ stats: [[km("Matches the expected checksum"), hits.length ? km("Yes ✓ {files}", { files: hits.join(", ") }) : km("No ✗ none of the files has this checksum")], [km("Expected"), want.slice(0, 40) + (want.length > 40 ? "…" : "")]] });
     }
-    return { parts: [...check, { table: { head: [km("File"), "MD5", "SHA-1", "SHA-256", "SHA-512", "CRC32"], rows: shown }, csv: true }, { text: rows.map((r) => `${up(r[col])}  ${r[0]}`).join("\n"), name: `${label}SUMS` }] };
+    // GNU checksum manifests need an escape marker at the beginning of
+    // the record if the filename has a literal backslash or line break.
+    const line = (r: string[]) => {
+      const needsEscape = /[\\\n\r]/.test(r[0]);
+      const filename = needsEscape ? r[0].replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/\r/g, "\\r") : r[0];
+      return `${needsEscape ? "\\" : ""}${up(r[col])}  ${filename}`;
+    };
+    return { parts: [...check, { table: { head: [km("File"), "MD5", "SHA-1", "SHA-256", "SHA-512", "CRC32"], rows: shown }, csv: true }, { text: rows.map(line).join("\n"), name: `${label}SUMS` }] };
   } }),
   f({ slug: "file-splitter", name: "File Splitter", desc: "Split a big file into parts by size or into a set number of parts, for email or upload limits", input: "file", live: false, opts: [sel("by", "Split", [["size", "Into parts of a size"], ["count", "Into a number of parts"]]), { ...own(sel("mb", "Part size", [["8", "8 MB (Outlook)"], ["20", "20 MB (Gmail)"], ["25", "25 MB"], ["100", "100 MB"], ["2000", "2 GB"]]), { kind: "number", min: 0.1, max: 4000, step: "any", unit: "MB", default: "10" }), when: { key: "by", is: ["size"] } }, { ...nm("n", "Number of parts", 3, 2, 2000), when: { key: "by", is: ["count"] } }, tog("sums", "Add a SHA-256 checksum file", true)], run: async ({ files, o, progress }) => {
     const x = files[0], count = o.by === "count" ? Math.max(2, Math.round(num(o.n, 3))) : 0;
@@ -290,11 +299,56 @@ export const FILE_TOOLS: KitTool[] = [
     if (o.sums && x.size <= 1024 * 1024 * 1024) { const h = await sha256(new Uint8Array(await x.arrayBuffer())); out.push({ name: `${x.name}.sha256`, blob: new Blob([`${h}  ${x.name}\n`], { type: "text/plain" }) }); }
     return { files: out, zip: `${x.name}-parts.zip`, note: km("{n} parts of up to {size}. Join them with File Joiner, or: {command}", { n, size: bytes(size), command: `cat ${x.name}.0* > ${x.name}` }) };
   } }),
-  f({ slug: "file-joiner", name: "File Joiner", desc: "Join split parts (.001, .002… or any order) back into one file", live: false, opts: [tx("name", "Output name (empty = guess)", "")], run: async ({ files, o }) => {
+  f({ slug: "file-joiner", name: "File Joiner", desc: "Join split parts (.001, .002… or any order) back into one file", live: false, opts: [tx("name", "Output name (empty = guess)", ""), tog("verify", "Verify matching SHA-256 checksum file", true)], run: async ({ files, o, signal }) => {
+    signal?.throwIfAborted();
     if (!files.length) return { error: km("Add the parts.") };
-    const parts = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const name = String(o.name) || parts[0].name.replace(/\.(part)?0*1$|\.\d{3}$/i, "");
-    return { files: [{ name, blob: new Blob(parts) }], note: km("Joined in this order: {names}", { names: parts.map((p) => p.name).join(", ") }) };
+    let parts = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    let verified = false;
+    let blob: Blob | undefined;
+    let original: string | undefined;
+    if (o.verify !== false) {
+      // File Splitter produces <name>.001…<name>.2000 and optionally <name>.sha256.
+      // A .sha256 file without any matching numbered parts remains ordinary input.
+      // An explicitly unchecked verification option always preserves raw concatenation.
+      const numbered = (name: string) => {
+        const m = /^([\s\S]+)\.(\d{3,4})$/.exec(name);
+        const n = m ? Number(m[2]) : 0;
+        return m && n >= 1 && n <= 2000 && m[2] === String(n).padStart(3, "0") ? { base: m[1], n } : null;
+      };
+      const bases = new Set(parts.map((p) => numbered(p.name)?.base).filter((x): x is string => x !== undefined));
+      // A canonically equivalent but differently spelled Unicode name is ambiguous, not raw data.
+      // It is detected here but only exact matching names may be verified below.
+      const normalizedBases = new Set([...bases].map((base) => base.normalize("NFC")));
+      const manifests = parts.filter((p) => p.name.endsWith(".sha256") && normalizedBases.has(p.name.slice(0, -7).normalize("NFC")));
+      if (manifests.length) {
+        if (manifests.length !== 1) return { error: km("Select only the parts of one file and its matching checksum file.") };
+        const manifest = manifests[0], base = manifest.name.slice(0, -7);
+        const data = parts.filter((p) => p !== manifest).map((p) => ({ p, part: numbered(p.name) }));
+        if (data.some(({ part }) => part?.base !== base)) return { error: km("Select only the parts of one file and its matching checksum file.") };
+        data.sort((a, b) => a.part!.n - b.part!.n);
+        if (data.some(({ part }, i) => part!.n !== i + 1)) return { error: km("The joined file does not match its SHA-256 checksum. Check for missing, duplicated or damaged parts.") };
+        // Match the entire generated two-space checksum line, including the original filename.
+        // Never parse an arbitrary .sha256 as a manifest solely by extension.
+        const invalid = () => ({ error: km("The matching checksum file is invalid. Turn off checksum verification only if you want to join it as data.") });
+        if (manifest.size > 16384) return invalid();
+        const line = await manifest.text(), hash = line.slice(0, 64);
+        signal?.throwIfAborted();
+        if (!/^[0-9a-fA-F]{64}$/.test(hash) || (line.slice(64) !== `  ${base}\n` && line.slice(64) !== `  ${base}\r\n`)) return invalid();
+        parts = data.map(({ p }) => p);
+        blob = new Blob(parts);
+        if (blob.size > 1024 * 1024 * 1024) return { error: km("Checksum verification is limited to 1 GB. Remove the checksum file to join without verification.") };
+        const joinedBytes = new Uint8Array(await blob.arrayBuffer());
+        signal?.throwIfAborted();
+        const actualHash = await sha256(joinedBytes);
+        signal?.throwIfAborted();
+        if (actualHash !== hash.toLowerCase()) return { error: km("The joined file does not match its SHA-256 checksum. Check for missing, duplicated or damaged parts.") };
+        original = base;
+        verified = true;
+      }
+    }
+    signal?.throwIfAborted();
+    const name = String(o.name) || original || parts[0].name.replace(/\.(part)?0*1$|\.\d{3}$/i, "");
+    return { files: [{ name, blob: blob ?? new Blob(parts) }], note: [km("Joined in this order: {names}", { names: parts.map((p) => p.name).join(", ") }), verified ? km("SHA-256 checksum verified.") : ""].filter(Boolean).join(" ") };
   } }),
   f({ slug: "text-encoding-converter", name: "Text Encoding Converter", desc: "Fix garbled text: convert Latin-1, Windows-1252, UTF-16 and more to UTF-8", featured: false, opts: [own(sel("from", "Read as", [["auto", "Detect"], ["utf-8", "UTF-8"], ["windows-1252", "Windows-1252 / Latin-1"], ["utf-16le", "UTF-16 LE"], ["utf-16be", "UTF-16 BE"], ["iso-8859-2", "ISO-8859-2 (Central European)"], ["windows-1251", "Windows-1251 (Cyrillic)"], ["shift_jis", "Shift-JIS"], ["gbk", "GBK (Chinese)"], ["big5", "Big5"]]), { kind: "text", placeholder: "Any encoding label, like euc-kr, koi8-r or windows-874", default: "euc-kr" }), tog("bom", "Add a BOM (helps Excel open CSVs)"), sel("eol", "Line endings", [["keep", "Keep"], ["lf", "LF (Mac, Linux)"], ["crlf", "CRLF (Windows)"]])], run: async ({ files, o }) => {
     const out = [];

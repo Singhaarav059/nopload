@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createRequire} from "node:module";
+import ExcelJS from "exceljs";
+import sharp from "sharp";
+const req=createRequire(import.meta.url);
+const fromExcel=createRequire(req.resolve("exceljs"));
+const fromSharp=createRequire(req.resolve("sharp"));
+assert.equal(fromExcel("unzipper/package.json").version,"0.12.5");
+assert.equal(fromSharp("semver/package.json").version,"7.8.6");
+let w=new ExcelJS.Workbook();
+let s=w.addWorksheet("Résumé");
+s.getCell("A1").value="00123";
+s.getCell("B1").value=3;
+s.getCell("C1").value={formula:"B1*2",result:6};
+s.getCell("D1").value=new Date("2024-02-29T10:11:12Z");
+s.getCell("D1").numFmt="yyyy-mm-dd hh:mm:ss";
+w.addWorksheet("Report").getCell("A1").value="Hello";
+const generated=Buffer.from(await w.xlsx.writeBuffer());
+let streamed;
+const d=await mkdtemp(join(tmpdir(),"safe-exceljs-compat-"));
+try{
+ const f=join(d,"ordinary.xlsx");await writeFile(f,generated);
+ for(const mode of ["load","readFile"]){
+  let got=new ExcelJS.Workbook();
+  if(mode==="load")await got.xlsx.load(generated);else await got.xlsx.readFile(f);
+  assert.equal(got.worksheets[0].name,"Résumé");
+  assert.equal(got.worksheets[0].getCell("A1").value,"00123");
+  assert.deepEqual(got.worksheets[0].getCell("C1").value,{formula:"B1*2",result:6});
+  assert.equal(got.worksheets[0].getCell("D1").value.toISOString(),"2024-02-29T10:11:12.000Z");
+  assert.equal(got.worksheets[1].getCell("A1").value,"Hello");
+ }
+ streamed=[];
+ let reader=new ExcelJS.stream.xlsx.WorkbookReader(f,{worksheets:"emit",sharedStrings:"cache",styles:"cache",hyperlinks:"ignore",entries:"ignore"});
+ for await(const worksheet of reader)for await(const row of worksheet)streamed.push([worksheet.name,row.values.slice(1)]);
+ assert.equal(streamed.length,2);
+ assert.equal(streamed[0][0],"Résumé");
+ assert.equal(streamed[0][1][0],"00123");
+ assert.equal(streamed[0][1][1],3);
+ assert.deepEqual(streamed[0][1][2],{formula:"B1*2",result:6});
+ assert.equal(streamed[1][1][0],"Hello");
+}finally{await rm(d,{recursive:true,force:true})}
+const image=await sharp({create:{width:8,height:5,channels:4,background:{r:17,g:34,b:51,alpha:0.5}}}).png().toBuffer();
+const {data,info}=await sharp(image).raw().toBuffer({resolveWithObject:true});
+assert.equal(info.width,8);assert.equal(info.height,5);assert.equal(info.channels,4);
+assert.deepEqual([...data.subarray(0,4)],[17,34,51,128]);
+assert.equal(fromSharp("semver").satisfies("24.21.0",">=22.13"),true);
+console.log("SAFE_DEPENDENCY_COMPAT",generated.length,streamed.length,sharp.versions);

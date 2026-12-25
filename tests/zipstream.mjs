@@ -4,6 +4,8 @@
 //
 //   node tests/zipstream.mjs
 import { unzipSync, zipSync } from "fflate";
+import { crc32 } from "node:zlib";
+import assert from "node:assert/strict";
 import { loadLib, check, eq } from "./lib/load.mjs";
 
 const { zipBlob, ZipTooLargeError } = await loadLib("zipstream");
@@ -66,10 +68,10 @@ await test("ZIP64 records are read (sizes and offsets in the 64-bit fields)", as
   // One stored entry, every 32-bit field set to "see ZIP64", as a >4 GB archive has them.
   const name = new TextEncoder().encode("x.txt"), data = new TextEncoder().encode("zip64 body");
   const local = Buffer.alloc(30 + name.length); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(45, 4); local.writeUInt16LE(name.length, 26); name.forEach((c, i) => (local[30 + i] = c));
-  local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
+  local.writeUInt32LE(crc32(data), 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
   const extra = Buffer.alloc(28); extra.writeUInt16LE(1, 0); extra.writeUInt16LE(24, 2); extra.writeBigUInt64LE(BigInt(data.length), 4); extra.writeBigUInt64LE(BigInt(data.length), 12); extra.writeBigUInt64LE(0n, 20);
   const cen = Buffer.alloc(46 + name.length); cen.writeUInt32LE(0x02014b50, 0); cen.writeUInt16LE(45, 4); cen.writeUInt16LE(45, 6);
-  cen.writeUInt32LE(0xffffffff, 20); cen.writeUInt32LE(0xffffffff, 24); cen.writeUInt16LE(name.length, 28); cen.writeUInt16LE(extra.length, 30); cen.writeUInt32LE(0xffffffff, 42); name.forEach((c, i) => (cen[46 + i] = c));
+  cen.writeUInt32LE(crc32(data), 16); cen.writeUInt32LE(0xffffffff, 20); cen.writeUInt32LE(0xffffffff, 24); cen.writeUInt16LE(name.length, 28); cen.writeUInt16LE(extra.length, 30); cen.writeUInt32LE(0xffffffff, 42); name.forEach((c, i) => (cen[46 + i] = c));
   const cdStart = local.length + data.length, cdSize = cen.length + extra.length;
   const z64 = Buffer.alloc(56); z64.writeUInt32LE(0x06064b50, 0); z64.writeBigUInt64LE(44n, 4); z64.writeBigUInt64LE(1n, 24); z64.writeBigUInt64LE(1n, 32); z64.writeBigUInt64LE(BigInt(cdSize), 40); z64.writeBigUInt64LE(BigInt(cdStart), 48);
   const loc = Buffer.alloc(20); loc.writeUInt32LE(0x07064b50, 0); loc.writeBigUInt64LE(BigInt(cdStart + cdSize), 8); loc.writeUInt32LE(1, 16);
@@ -78,6 +80,52 @@ await test("ZIP64 records are read (sizes and offsets in the 64-bit fields)", as
   const [e] = await zipEntries(zip);
   eq(`${e.name}:${e.csize}:${e.usize}:${e.offset}`, `x.txt:${data.length}:${data.length}:0`, "64-bit fields");
   eq(await (await zipEntryBlob(zip, e)).text(), "zip64 body", "contents");
+});
+
+await test("reader rejects damaged stored and deflated files rather than returning unchecked bytes", async () => {
+  const raw = new TextEncoder().encode("ordinary stored content");
+  const text = new TextEncoder().encode("ordinary deflated content ".repeat(20));
+  const clean = zipSync({ "raw.txt": [raw, { level: 0 }], "deflated.txt": [text, { level: 6 }], "empty.bin": [new Uint8Array(), { level: 0 }] });
+  const entries = await zipEntries(new Blob([clean]));
+  for (const [i, expected] of [raw, text, new Uint8Array()].entries()) {
+    eq(entries[i].crc, crc32(expected), "independent CRC");
+    assert.deepEqual(new Uint8Array(await (await zipEntryBlob(new Blob([clean]), entries[i])).arrayBuffer()), expected);
+  }
+  const end = clean.length - 22;
+  const dir = new DataView(clean.buffer, clean.byteOffset, clean.byteLength).getUint32(end + 16, true);
+  const d = new DataView(clean.buffer, clean.byteOffset, clean.byteLength);
+  const second = dir + 46 + d.getUint16(dir + 28, true) + d.getUint16(dir + 30, true) + d.getUint16(dir + 32, true);
+  const off = entries[0].offset;
+  const storedData = off + 30 + d.getUint16(off + 26, true) + d.getUint16(off + 28, true);
+  for (const [where, index, message] of [[storedData, 0, /CRC-32 mismatch/], [dir + 16, 0, /CRC-32 mismatch/], [second + 16, 1, /CRC-32 mismatch/], [dir + 24, 0, /unpacked size mismatch/], [second + 24, 1, /unpacked size mismatch/]]) {
+    const damaged = clean.slice();
+    damaged[where] ^= 1; // one ordinary corrupted byte
+    const file = new Blob([damaged]), list = await zipEntries(file);
+    await assert.rejects(zipEntryBlob(file, list[index]), message);
+  }
+  const controller = new AbortController();
+  await assert.rejects(zipEntryBlob(new Blob([clean]), entries[0], () => controller.abort(), controller.signal), { name: "AbortError" });
+});
+
+await test("directory count agrees with actual records, including empty and optional signature", async () => {
+  const clean = Buffer.from(zipSync({ "folder/": new Uint8Array(), "a.txt": new Uint8Array([65]), "b.txt": new Uint8Array([66]) }));
+  const end = clean.length - 22;
+  const directory = clean.readUInt32LE(end + 16);
+  const valid = await zipEntries(new Blob([clean]));
+  assert.deepEqual(valid.map(x => x.name), ["folder/", "a.txt", "b.txt"]);
+  assert.deepEqual(await zipEntries(new Blob([zipSync({})])), []);
+  for (const count of [2, 4]) {
+    const changed = Buffer.from(clean);
+    changed.writeUInt16LE(count, end + 8); changed.writeUInt16LE(count, end + 10);
+    await assert.rejects(zipEntries(new Blob([changed])), /broken central directory/);
+  }
+  const badComment = Buffer.from(clean);
+  badComment.writeUInt16LE(65535, directory + 32);
+  await assert.rejects(zipEntries(new Blob([badComment])), /broken central directory/);
+  const signature = Buffer.from([0x50, 0x4b, 0x05, 0x05, 3, 0, 1, 2, 3]);
+  const signedEnd = Buffer.from(clean.subarray(end));
+  signedEnd.writeUInt32LE(signedEnd.readUInt32LE(12) + signature.length, 12);
+  assert.deepEqual((await zipEntries(new Blob([clean.subarray(0, end), signature, signedEnd]))).map(x => x.name), valid.map(x => x.name));
 });
 
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");

@@ -1,0 +1,24 @@
+// Isolated exact PDF edit dispatch branch (not a browser or real module-download result).
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import ts from "typescript";
+const source=await readFile(new URL("../../src/lib/worker.ts",import.meta.url),"utf8");
+const start=source.indexOf("const pdfedit ="),end=source.indexOf("// The image editor's font matching",start);
+assert(start>=0&&end>start);const branch=source.slice(start,end);
+assert(branch.includes('import("./pdf/edit/job")'));
+const transpiled=ts.transpileModule(branch.replace('import("./pdf/edit/job")','load()'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+const replies=[];const self={postMessage:x=>replies.push(x)};
+const handle=load=>new Function("self","load",transpiled+"\nreturn pdfedit.handle;")(self,load);
+const req=id=>Object.freeze({id,sid:"test-document",req:Object.freeze({cmd:"open",bytes:new Uint8Array([37,80,68,70,45])})});
+const a=req(42),b=req(43);
+const fail=()=>Promise.reject(new Error("private synthetic module URL and stack should not be returned"));
+await Promise.all([handle(fail)(a),handle(fail)(b)]);
+assert.deepEqual(replies,[{id:42,error:"PDF editor could not load"},{id:43,error:"PDF editor could not load"}]);
+replies.length=0;
+const success=()=>Promise.resolve({handle:d=>{assert.equal(d,a);self.postMessage({id:d.id,result:"loaded"});}});
+await handle(success)(a);assert.deepEqual(replies,[{id:42,result:"loaded"}]);replies.length=0;
+const handled=()=>Promise.resolve({handle:d=>self.postMessage({id:d.id,error:"job already handled"})});
+await handle(handled)(a);assert.deepEqual(replies,[{id:42,error:"job already handled"}]);replies.length=0;
+const postThenThrow=()=>Promise.resolve({handle:d=>{self.postMessage({id:d.id,error:"job already handled"});throw Error("unexpected later error");}});
+await assert.rejects(handle(postThenThrow)(a));assert.deepEqual(replies,[{id:42,error:"job already handled"}]);
+console.log("PDF_EDITOR_DISPATCH_RECEIPT", "matching import rejection ids, sanitized constant, original success/job reply, no duplicate after handler throw");

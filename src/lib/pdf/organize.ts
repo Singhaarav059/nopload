@@ -117,12 +117,28 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
     const kids = src.context.lookupMaybe(obj, PDFDict)?.lookupMaybe(N("Kids"), PDFArray);
     return !!kids?.asArray().some((k) => fieldKept(k, seen));
   };
-  // The page a link jumps to, when it names one directly.
+  // Resolve each file's own named local destinations before copying. A name
+  // is private to its source document; two input files can use the same name.
+  const destOf = destinations(src);
+  const namedLinkDest = (raw: PDFObject | undefined): PDFArray | undefined => {
+    try {
+      const value = raw && src.context.lookup(raw);
+      if (!(value instanceof PDFName || value instanceof PDFString || value instanceof PDFHexString)) return undefined;
+      const dest = destOf(value);
+      const target = dest?.get(0);
+      return target instanceof PDFRef && allPages.has(target) ? dest : undefined;
+    } catch {
+      // Malformed destination dictionaries or trees are unresolved names,
+      // not a reason to lose otherwise readable pages and annotations.
+      return undefined;
+    }
+  };
+  // The page a link jumps to, by an explicit array or a local named destination.
   const linkTarget = (annot: PDFDict) => {
     const action = annot.lookupMaybe(N("A"), PDFDict);
     const dest = annot.get(N("Dest")) ?? (action?.get(N("S")) === N("GoTo") ? action.get(N("D")) : undefined);
     const first = dest && src.context.lookup(dest);
-    return first instanceof PDFArray ? first.get(0) : undefined;
+    return first instanceof PDFArray ? first.get(0) : namedLinkDest(dest)?.get(0);
   };
 
   // Direct objects are copied each time they're reached; indirect ones once.
@@ -145,6 +161,29 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
       const used = drawnResources(src, obj);
       for (const [k, v] of obj.entries()) {
         out.set(k, field && k === N("Kids") ? ctx.obj(kids.asArray().filter((kid) => fieldKept(kid)).map(copy)) : copy(used && k === N("Resources") ? used : v));
+      }
+      if (obj.get(N("Subtype")) === N("Link")) {
+        // The output has a new document catalogue. Replace a resolved local
+        // name with an explicit destination; copy() remaps the source page ref.
+        // Unresolved names and non-local actions keep their original form.
+        const raw = obj.get(N("Dest"));
+        if (raw) {
+          const dest = namedLinkDest(raw);
+          if (dest && copies.has(dest.get(0) as PDFRef)) out.set(N("Dest"), copy(dest));
+        } else {
+          const action = obj.lookupMaybe(N("A"), PDFDict);
+          if (action?.get(N("S")) === N("GoTo")) {
+            const dest = namedLinkDest(action.get(N("D")));
+            const copiedAction = ctx.lookup(out.get(N("A")));
+            if (dest && copies.has(dest.get(0) as PDFRef) && copiedAction instanceof PDFDict) {
+              // A copied indirect action may also be used by earlier links
+              // (or by another annotation). Resolve only this link's own copy.
+              const ownAction = copiedAction.clone(ctx);
+              ownAction.set(N("D"), copy(dest));
+              out.set(N("A"), out.get(N("A")) instanceof PDFRef ? ctx.register(ownAction) : ownAction);
+            }
+          }
+        }
       }
       return out;
     }
@@ -442,7 +481,9 @@ async function addContents(out: PDFDocument, sources: Source[], first: File, fro
     entries.push({ title: s.title, page: s.first, depth: 0 });
     if (from === "bookmarks") for (const b of outlineOf(s)) if (b.page !== undefined && b.title.trim()) entries.push({ title: b.title.trim(), page: b.page, depth: 1 });
   }
-  const { width: W, height: H } = out.getPage(0).getSize();
+  const { width, height } = out.getPage(0).getSize();
+  // Generated contents must fit the heading, entries, page numbers and links even when the first source is a label or receipt.
+  const W = Math.max(260, width), H = Math.max(260, height);
   const rows = contentsRows(entries.length, H, size);
   const c = rows.pages;
   for (let k = 0; k < c; k++) out.insertPage(k, [W, H]);
@@ -454,11 +495,21 @@ async function addContents(out: PDFDocument, sources: Source[], first: File, fro
   }
   const margin = 56, row = size * 1.9, ink = rgb(0.1, 0.1, 0.1), grey = rgb(0.45, 0.45, 0.45);
   const draw = async (page: PDFPage, text: string, x: number, y: number, sz: number, bold: boolean, maxWidth: number, color = ink) => {
-    let t = text;
-    let laid = await layoutText(out, t, sz, bold, family);
-    while (laid && laid.width > maxWidth && t.length > 1) {
-      t = `${t.slice(0, Math.max(1, t.length - Math.ceil((laid.width - maxWidth) / (sz * 0.5)) - 1)).trimEnd()}…`;
-      laid = await layoutText(out, t, sz, bold, family);
+    let laid = await layoutText(out, text, sz, bold, family);
+    if (laid && laid.width > maxWidth) {
+      const chars = typeof Intl.Segmenter === "function"
+        ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+        : Array.from(text);
+      let lo = 0, hi = chars.length - 1;
+      let best = await layoutText(out, "…", sz, bold, family);
+      if (!best || best.width > maxWidth) return 0;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        const candidate = await layoutText(out, chars.slice(0, mid).join("").trimEnd() + "…", sz, bold, family);
+        if (candidate && candidate.width <= maxWidth) { best = candidate; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      laid = best;
     }
     if (!laid) return 0;
     for (const r of laid.runs) page.drawText(r.text, { x: x + r.x, y, size: sz, font: r.font, color });

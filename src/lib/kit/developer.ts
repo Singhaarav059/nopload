@@ -512,6 +512,37 @@ export async function jwtDecode(token: string, keyText: string, b64 = false): Pr
 // An Indent value: the spaces or tab itself, or a typed number of spaces.
 const indentOf = (v: unknown) => (/^\d+$/.test(String(v)) ? " ".repeat(Math.min(16, Number(v))) : String(v));
 
+const badCode = (raw: string): Out => ({ error: km("Bad range: {range}", { range: raw }) });
+const scalar = (n: number) => Number.isInteger(n) && n >= 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff);
+function decodeNumericCodes(text: string, kind: "dec" | "hex" | "oct", empty: () => string): string | Out {
+  const fields = text.trim().split(/[\s,;]+/).filter(Boolean);
+  if (!fields.length) return { error: empty() };
+  const nums: number[] = [];
+  for (const raw of fields) {
+    const valid = kind === "dec" ? /^\+?\d+$/.test(raw)
+      : kind === "hex" ? /^(?:(?:U\+|0x)[0-9a-f]{1,6}|[0-9a-f]{4,6})$/i.test(raw)
+      : /^[0-7]{1,3}$/.test(raw);
+    if (!valid) return badCode(raw);
+    const n = kind === "dec" ? Number(raw) : parseInt(raw.replace(/^(U\+|0x)/i, ""), kind === "hex" ? 16 : 8);
+    if (kind === "oct" ? n > 255 : !scalar(n)) return badCode(raw);
+    nums.push(n);
+  }
+  return kind === "oct" ? new TextDecoder().decode(Uint8Array.from(nums)) : nums.map(n => String.fromCodePoint(n)).join("");
+}
+function decodeUnicodeEscapes(text: string): string | Out {
+  let bad: string | undefined;
+  const out = text.replace(/\\u\{([0-9a-fA-F]+)\}|\\U([0-9a-fA-F]{8})|\\u([0-9a-fA-F]{4})|&#[xX]([0-9a-fA-F]+);|&#(\d+);|\\([0-9a-fA-F]{2,6})\s?/g,
+    (match, a, c, b, e, f, g) => {
+      const n = f !== undefined ? Number(f) : parseInt(a ?? b ?? c ?? e ?? g, 16);
+      if (!Number.isInteger(n) || n < 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff && b === undefined)) { bad ??= match; return match; }
+      return String.fromCodePoint(n);
+    });
+  if (bad !== undefined) return badCode(bad);
+  // Regex in Unicode mode matches an unpaired surrogate, not a valid pair.
+  if (/[\uD800-\uDFFF]/u.test(out)) return badCode(text);
+  return out;
+}
+
 export const DEV_TOOLS: KitTool[] = [
   d({ slug: "regex-tester", name: "Regex Tester", desc: "Test a regular expression with live matches and groups", featured: true, sample: "Contact: ada@example.com, lin@test.org\nOrder #4521 shipped 2026-12-03", opts: [tx("re", "Pattern", "[\\w.+-]+@[\\w-]+\\.\\w+"), tx("flags", "Flags", "g"), tx("rep", "Replace with (optional)", ""), tog("explain", "Explain the pattern in words, with a diagram", true)], run: ({ text, o }) => {
     let re: RegExp;
@@ -665,7 +696,22 @@ export const DEV_TOOLS: KitTool[] = [
   } }),
   d({ slug: "json-to-sql", name: "JSON to SQL", desc: "INSERT statements from an array of JSON objects", sample: `[{"id":1,"name":"Ada","tags":["x"]},{"id":2,"name":"O'Neil","active":true}]`, opts: [tx("table", "Table", "items"), tog("batch", "One multi-row INSERT", true)], run: ({ text, o }) => { const arr = [].concat(json(text)) as Record<string, unknown>[]; const cols = [...new Set(arr.flatMap((x) => Object.keys(x)))]; return { text: inserts(String(o.table), cols, arr.map((x) => cols.map((c) => x[c])), !!o.batch), name: `${o.table}.sql` }; } }),
   d({ slug: "sql-insert-generator", name: "SQL Insert Generator", desc: "Rows of values (tab, comma or pipe separated) into INSERTs", sample: "Ada\t36\tLondon\nLin\t29\tOslo", opts: [tx("table", "Table", "people"), tx("cols", "Columns (comma separated)", "name,age,city")], run: ({ text, o }) => inserts(String(o.table), String(o.cols).split(",").map((s) => s.trim()), lines(text).filter((l) => l.trim()).map((l) => l.split(/\t|\||,/).map((s) => s.trim())), true) }),
-  d({ slug: "yaml-formatter", name: "YAML Formatter", desc: "Validate YAML, see where it breaks, and re-indent it cleanly", sample: "name:   AllKit\ntools:\n    - pdf\n    - images\nowner: {country: IN, since: 2026}\n", opts: [tog("sort", "Sort keys A to Z"), tog("docs", "Keep --- between documents", true)], run: ({ text, o }) => { try { const docs = text.split(/^---\s*$/m).filter((x) => x.trim()); const out = docs.map((x) => { const v = parseYaml(x); return stringifyYaml((o.sort ? sortKeys(v) : v) as never); }); return { text: (docs.length > 1 && o.docs ? out.join("\n---\n") : out.join("\n")) + "\n", name: "config.yaml" }; } catch (e) { return { error: km("Not valid YAML: {why}", { why: (e as Error).message }) }; } } }),
+  d({ slug: "yaml-formatter", name: "YAML Formatter", desc: "Validate YAML, see where it breaks, and re-indent it cleanly", sample: "name:   AllKit\ntools:\n    - pdf\n    - images\nowner: {country: IN, since: 2026}\n", opts: [tog("sort", "Sort keys A to Z"), { ...tog("optionalStart", "Keep optional first document marker (---)", true), help: "Separators between documents are always retained." }], run: async ({ text, o, signal }) => {
+    if(text.length>2_000_000) return {error:km("{n|one:Too long: cut # character.|other:Too long: cut # characters.}",{n:text.length-2_000_000})};
+    try {
+      signal?.throwIfAborted();
+      const { localYaml } = await import("./lib/yaml-format");
+      signal?.throwIfAborted();
+      const r=await localYaml({text,sort:!!o.sort,optionalStart: o.optionalStart !== false},signal);
+      signal?.throwIfAborted();
+      const note=[r.kept?km("Some YAML spacing or markers were kept to preserve content."):"",r.sortSkipped?km("Some keys were not sorted to preserve YAML content."):""].filter(Boolean).join(" ");
+      const file={text:r.code,name:"config.yaml"};
+      return note?{parts:[{stats:[],note},file]}:file;
+    } catch(e) {
+      if(signal?.aborted) throw signal.reason;
+      return {error:km("Not valid YAML: {why}",{why:(e as Error).message})};
+    }
+  } }),
   d({ slug: "yaml-json", name: "YAML to JSON", desc: "Convert YAML into JSON, indented or minified", sample: "name: AllKit\nlocal: true\ntools:\n  - name: merge\n    pages: 12\n  - name: split\n", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("min", "Minify"), tog("sort", "Sort keys A to Z")], run: ({ text, o }) => { try { const v = parseYaml(text); const w = o.sort ? sortKeys(v) : v; return { text: o.min ? JSON.stringify(w) : JSON.stringify(w, null, o.ind === "tab" ? "\t" : +o.ind || 2), lang: "json", name: "data.json" }; } catch (e) { return { error: km("Not valid YAML: {why}", { why: (e as Error).message }) }; } } }),
   d({ slug: "json-to-yaml", name: "JSON to YAML", desc: "Convert JSON into clean YAML", sample: JSON_SAMPLE, opts: [tog("sort", "Sort keys A to Z"), tog("start", "Start with ---")], run: ({ text, o }) => { try { const v = json(text); return { text: (o.start ? "---\n" : "") + stringifyYaml((o.sort ? sortKeys(v) : v) as never) + "\n", name: "data.yaml" }; } catch (e) { return { error: (e as Error).message }; } } }),
   d({ slug: "xml-formatter", name: "XML Formatter", desc: "Pretty-print XML with clean indentation", sample: `<?xml version="1.0"?><catalog><book id="b1"><title>Pride &amp; Prejudice</title><year>1813</year></book><book id="b2"><title>Dune</title></book></catalog>`, opts: [own(sel("ind", "Indent", [["  ", "2 spaces"], ["    ", "4 spaces"], ["\t", "Tab"]]), { kind: "number", min: 0, max: 16, default: "3" })], run: ({ text, o }) => ({ text: formatXml(text, indentOf(o.ind)), name: "document.xml" }) }),
@@ -723,13 +769,13 @@ export const DEV_TOOLS: KitTool[] = [
     const parts = o.unit === "16" ? Array.from({ length: text.length }, (_, i) => text.charCodeAt(i).toString(2).padStart(16, "0")) : o.unit === "cp" ? [...text].map((c) => c.codePointAt(0)!.toString(2)) : Array.from(utf8(text), (b) => b.toString(2).padStart(8, "0"));
     return parts.map((x) => p + x).join(String(o.sep));
   } }),
-  d({ slug: "ascii-converter", name: "Text to ASCII Codes", desc: "Characters to decimal codes and back", sample: "Hello", opts: [sel("dir", "Direction", [["enc", "Text → codes"], ["dec", "Codes → text"]])], run: ({ text, o }) => o.dir === "dec" ? ((m) => m.length ? m.map((n) => String.fromCodePoint(Math.min(0x10ffff, +n))).join("") : { error: km("No numbers found: paste codes like 72 101 108 108 111.") })(text.match(/\d+/g) ?? []) : [...text].map((c) => c.codePointAt(0)).join(" ") }),
-  d({ slug: "octal-converter", name: "Text to Octal", desc: "UTF-8 bytes as octal and back", sample: "Hi", opts: [sel("dir", "Direction", [["enc", "Text → octal"], ["dec", "Octal → text"]])], run: ({ text, o }) => o.dir === "dec" ? ((m) => m.length ? new TextDecoder().decode(Uint8Array.from(m, (x) => parseInt(x, 8) & 255)) : { error: km("No octal bytes found: paste them like 110 151.") })(text.match(/\b[0-7]{1,3}\b/g) ?? []) : Array.from(utf8(text), (b) => b.toString(8).padStart(3, "0")).join(" ") }),
+  d({ slug: "ascii-converter", name: "Text to ASCII Codes", desc: "Characters to decimal codes and back", sample: "Hello", opts: [sel("dir", "Direction", [["enc", "Text → codes"], ["dec", "Codes → text"]])], run: ({ text, o }) => o.dir === "dec" ? decodeNumericCodes(text, "dec", () => km("No numbers found: paste codes like 72 101 108 108 111.")) : [...text].map((c) => c.codePointAt(0)).join(" ") }),
+  d({ slug: "octal-converter", name: "Text to Octal", desc: "UTF-8 bytes as octal and back", sample: "Hi", opts: [sel("dir", "Direction", [["enc", "Text → octal"], ["dec", "Octal → text"]])], run: ({ text, o }) => o.dir === "dec" ? decodeNumericCodes(text, "oct", () => km("No octal bytes found: paste them like 110 151.")) : Array.from(utf8(text), (b) => b.toString(8).padStart(3, "0")).join(" ") }),
   d({ slug: "unicode-converter", name: "Unicode Escape Converter", desc: "Text to \\u escapes (JS, CSS, HTML, Python) and back", sample: "Café ✓ 😀", opts: [sel("fmt", "Format", [["js", "JavaScript \\u{…}"], ["json", "JSON \\uXXXX"], ["css", "CSS \\XXXX"], ["html", "HTML &#x…;"], ["py", "Python \\U…"], ["dec", "Decode any of these"]])], run: ({ text, o }) => {
-    if (o.fmt === "dec") return text.replace(/\\u\{([0-9a-fA-F]+)\}|\\U([0-9a-fA-F]{8})|\\u([0-9a-fA-F]{4})|&#[xX]([0-9a-fA-F]+);|&#(\d+);|\\([0-9a-fA-F]{2,6})\s?/g, (_, a, c, b, e, f, g) => String.fromCodePoint(parseInt(a ?? b ?? c ?? e ?? g, 16) || +f)).replace(/\\u([0-9a-f]{4})\\u([0-9a-f]{4})/gi, (m) => JSON.parse(`"${m}"`));
+    if (o.fmt === "dec") return decodeUnicodeEscapes(text);
     return [...text].map((ch) => { const cp = ch.codePointAt(0)!; if (cp < 128) return ch; const h = cp.toString(16).toUpperCase(); return o.fmt === "js" ? `\\u{${h}}` : o.fmt === "json" ? ch.split("").map((u) => `\\u${u.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join("") : o.fmt === "css" ? `\\${h} ` : o.fmt === "html" ? `&#x${h};` : cp > 0xffff ? `\\U${h.padStart(8, "0")}` : `\\u${h.padStart(4, "0")}`; }).join("");
   } }),
-  d({ slug: "code-point-converter", name: "Code Point Converter", desc: "Characters to U+ code points and back", sample: "A€😀", opts: [sel("dir", "Direction", [["enc", "Text → code points"], ["dec", "Code points → text"]])], run: ({ text, o }) => o.dir === "dec" ? ((m) => m.length ? m.map((x) => String.fromCodePoint(Math.min(0x10ffff, parseInt(x.replace(/^(U\+|0x)/i, ""), 16)))).join("") : { error: km("No code points found: paste them like U+0041 U+20AC.") })(text.match(/(?:U\+|0x)[0-9a-f]{2,6}|\b[0-9a-f]{4,6}\b/gi) ?? []) : [...text].map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`).join(" ") }),
+  d({ slug: "code-point-converter", name: "Code Point Converter", desc: "Characters to U+ code points and back", sample: "A€😀", opts: [sel("dir", "Direction", [["enc", "Text → code points"], ["dec", "Code points → text"]])], run: ({ text, o }) => o.dir === "dec" ? decodeNumericCodes(text, "hex", () => km("No code points found: paste them like U+0041 U+20AC.")) : [...text].map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`).join(" ") }),
   d({ slug: "unicode-inspector", name: "Unicode Inspector", desc: "Every character's code point, category, UTF-8 bytes and HTML entity; spot hidden characters", sample: "Café 😀​!", opts: [sel("show", "Show", [["all", "Every character"], ["non", "Only non-ASCII"], ["hidden", "Only invisible and look-alike spaces"]]), tog("uniq", "Each character once")], run: ({ text, o }) => {
     const cats: [string, RegExp][] = [[km("Letter"), /\p{L}/u], [km("Mark"), /\p{M}/u], [km("Number"), /\p{N}/u], [km("Punctuation"), /\p{P}/u], [km("Symbol"), /\p{S}/u], [km("Space"), /\p{Zs}/u], [km("Control/format"), /\p{C}/u]];
     const cat = (c: string) => cats.find(([, re]) => re.test(c))?.[0] ?? km("Other");
@@ -842,18 +888,59 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "mock-data-generator", name: "Mock Data Generator", desc: "Realistic fake people, emails and dates as JSON or CSV", input: "none", live: false, opts: [nm("n", "Rows", 10, 1, 5000), tx("fields", "Fields", MOCK_FIELDS + ",company,date"), sel("as", "Format", [["json", "JSON"], ["csv", "CSV"], ["sql", "SQL"]])], run: ({ o }) => { const f = String(o.fields).split(",").map((s) => s.trim()).filter(Boolean); const rows = Array.from({ length: +o.n || 1 }, (_, i) => mockRow(f, i)); if (o.as === "csv") return { text: [f.join(","), ...rows.map((r) => f.map((k) => JSON.stringify(r[k] ?? "")).join(","))].join("\n"), name: "mock.csv" }; if (o.as === "sql") return inserts("mock", f, rows.map((r) => f.map((k) => r[k])), true); return { text: pretty(rows), name: "mock.json" }; } }),
   d({ slug: "mock-json", name: "Mock JSON Generator", desc: "An array of fake records as JSON", input: "none", live: false, opts: [nm("n", "Records", 5, 1, 5000), tx("fields", "Fields (id, uuid, name, email, phone, city, age, company, active, score, date, price, url)", MOCK_FIELDS)], run: ({ o }) => ({ text: pretty(Array.from({ length: +o.n || 1 }, (_, i) => mockRow(String(o.fields).split(",").map((s) => s.trim()), i))), name: "mock.json" }) }),
   d({ slug: "mock-csv", name: "Mock CSV Generator", desc: "Fake rows as CSV for testing imports", input: "none", live: false, opts: [nm("n", "Rows", 20, 1, 10000), tx("fields", "Fields", MOCK_FIELDS)], run: ({ o }) => { const f = String(o.fields).split(",").map((s) => s.trim()); return { text: [f.join(","), ...Array.from({ length: +o.n || 1 }, (_, i) => { const r = mockRow(f, i); return f.map((k) => JSON.stringify(r[k] ?? "")).join(","); })].join("\n"), name: "mock.csv" }; } }),
-  d({ slug: "html-formatter", name: "HTML Formatter", desc: "Indent HTML so it is readable", sample: "<div class=\"card\"><h2>Title</h2><p>Some <b>bold</b> text</p><ul><li>One</li><li>Two</li></ul><img src=\"a.png\" alt=\"\"></div>", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("comments", "Keep comments", true)], run: ({ text, o }) => ({ text: formatHtml(o.comments ? text : text.replace(/<!--[\s\S]*?-->/g, ""), o.ind === "tab" ? "\t" : " ".repeat(+o.ind || 2)), lang: "html", name: "index.html" }) }),
-  d({ slug: "html-minifier", name: "HTML Minifier", desc: "Remove comments and whitespace from HTML, and minify its inline CSS and JS", sample: "<div>\n  <!-- note -->\n  <p>  Hello   world </p>\n  <style> p { color : red ; } </style>\n</div>", opts: [tog("comments", "Remove comments", true), tog("css", "Minify inline <style>", true), tog("js", "Minify inline <script>", true), tog("bool", "Shorten boolean attributes (disabled=\"disabled\" → disabled)", true)], run: ({ text, o }) => {
-    let s = text;
-    if (o.css) s = s.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, a, c, b) => a + minifyCss(c) + b);
-    if (o.js) s = s.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi, (_, a, c, b) => a + minifyJs(c) + b);
-    if (o.bool) s = s.replace(/\s(checked|disabled|selected|readonly|required|multiple|hidden|autofocus|defer|async)=(["'])\1\2/gi, " $1");
-    const out = o.comments ? minifyHtml(s) : s.replace(/>\s+</g, "><").replace(/\s{2,}/g, " ").trim();
-    return { parts: [{ stats: [[km("Before"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(text).length) })], [km("After"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(out).length) })], [km("Saved"), `${fmt(100 - (utf8(out).length / Math.max(1, utf8(text).length)) * 100, 0)}%`]] }, { text: out, lang: "html", name: "index.min.html" }] };
+  d({ slug: "html-formatter", name: "HTML Formatter", desc: "Indent HTML so it is readable", sample: "<div class=\"card\"><h2>Title</h2><p>Some <b>bold</b> text</p><ul><li>One</li><li>Two</li></ul><img src=\"a.png\" alt=\"\"></div>", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("comments", "Keep comments", true), tog("layout","Indent between tags (may change visible whitespace)")], run: async ({text,o,signal}) => {
+    if(text.length>2_000_000) return {error:km("{n|one:Too long: cut # character.|other:Too long: cut # characters.}",{n:text.length-2_000_000})};
+    signal?.throwIfAborted();
+    const {localHtml}=await import("./lib/html-format");
+    signal?.throwIfAborted();
+    const r=await localHtml({text,mode:"format",comments:!!o.comments,css:false,js:false,boolShort:false,indent:o.ind==="tab"?"\t":String(o.ind)==="4"?"    ":"  ",layout:!!o.layout},signal);
+    signal?.throwIfAborted();
+    const note=[r.retainedComments?km("Some comments were kept to preserve text."):"",r.conservativeFormat?km("Some spacing was kept to preserve text and raw content."):""].filter(Boolean).join(" ");
+    const file={text:r.code,lang:"html",name:"index.html"};
+    return note?{parts:[{stats:[],note},file]}:file;
   } }),
-  d({ slug: "css-formatter", name: "CSS Formatter", desc: "Expand and indent CSS", sample: ".btn{color:#fff;background:#6b4eff;padding:8px 16px}.btn:hover{opacity:.9}@media (max-width:600px){.btn{width:100%}}", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("sort", "Sort properties A to Z inside each rule")], run: ({ text, o }) => { let out = formatCss(text, o.ind === "tab" ? "\t" : " ".repeat(+o.ind || 2)); if (o.sort) out = out.replace(/\{\n([^{}]*?)\n(\s*)\}/g, (_, body: string, pad: string) => `{\n${body.split("\n").sort((a, b) => a.trim().localeCompare(b.trim())).join("\n")}\n${pad}}`); return { text: out, lang: "css", name: "styles.css" }; } }),
-  d({ slug: "css-minifier", name: "CSS Minifier", desc: "Compress CSS: comments, spaces and last semicolons go", sample: "/*! Theme v1 | MIT */\n.btn {\n  color: #ffffff; /* white */\n  margin: 0px auto;\n  padding: 8px 16px;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true), tog("short", "Shorten colours and zeros (#ffffff → #fff, 0px → 0)", true)], run: ({ text, o }) => { const m = minifyCss(text, { keep: !!o.keep, short: !!o.short }); return { parts: [{ stats: [[km("Before"), `${text.length} B`], [km("After"), `${m.length} B`], [km("Saved"), `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, { text: m, name: "style.min.css" }] }; } }),
-  d({ slug: "js-minifier", name: "JavaScript Minifier", desc: "Strip comments and spare whitespace from JavaScript (safe, light)", sample: "/*! adder v1 | MIT */\n// add two numbers\nfunction add(a, b) {\n  /* simple */\n  return a + b;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true)], run: ({ text, o }) => { const m = minifyJs(text, !!o.keep); return { parts: [{ stats: [[km("Before"), `${text.length} B`], [km("After"), `${m.length} B`], [km("Saved"), `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, { text: m, name: "script.min.js" }] }; } }),
+  d({ slug: "html-minifier", name: "HTML Minifier", desc: "Remove comments and whitespace from HTML, and minify its inline CSS and JS", sample: "<div>\n  <!-- note -->\n  <p>  Hello   world </p>\n  <style> p { color : red ; } </style>\n</div>", opts: [
+  tog("comments", "Remove comments", true),
+  { ...tog("inlineCss", "Minify inline <style>"), help: "Inline minification may change CSP hashes." },
+  { ...tog("inlineJs", "Minify inline <script>"), help: "Inline minification may change CSP hashes." },
+  tog("boolShort", "Shorten boolean attributes (value selectors may change)"),
+], run: async ({ text, o, signal }) => {
+    if(text.length>2_000_000) return {error:km("{n|one:Too long: cut # character.|other:Too long: cut # characters.}",{n:text.length-2_000_000})};
+    signal?.throwIfAborted();
+    const {localHtml}=await import("./lib/html-format");
+    signal?.throwIfAborted();
+    const r=await localHtml({text,mode:"minify",comments:!!o.comments,css:!!o.inlineCss,js:!!o.inlineJs,boolShort:!!o.boolShort,indent:"",layout:false},signal);
+    signal?.throwIfAborted();
+    const out=r.code;
+    const note=r.retainedComments?km("Some comments were kept to preserve text."):"";
+    return { parts: [{ stats: [[km("Before"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(text).length) })], [km("After"), km("{n|one:# byte|other:# bytes}", { n: fmt(utf8(out).length) })], [km("Saved"), `${fmt(100 - (utf8(out).length / Math.max(1, utf8(text).length)) * 100, 0)}%`]], note }, { text: out, lang: "html", name: "index.min.html" }] };
+  } }),
+  d({ slug: "css-formatter", name: "CSS Formatter", desc: "Expand and indent CSS", sample: ".btn{color:#fff;background:#6b4eff;padding:8px 16px}.btn:hover{opacity:.9}@media (max-width:600px){.btn{width:100%}}", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("sort", "Sort independent properties A to Z")], run: async ({ text, o, signal }) => {
+    signal?.throwIfAborted();
+    const { localCss } = await import("./lib/css-format");
+    signal?.throwIfAborted();
+    const out = await localCss({ text, mode: "format", indent: o.ind === "tab" ? "\t" : String(o.ind) === "4" ? "    " : "  ", sort: !!o.sort, keep: true, short: false }, signal);
+    signal?.throwIfAborted();
+    return { text: out, lang: "css", name: "styles.css" };
+  } }),
+  d({ slug: "css-minifier", name: "CSS Minifier", desc: "Compress CSS: comments, spaces and last semicolons go", sample: "/*! Theme v1 | MIT */\n.btn {\n  color: #ffffff; /* white */\n  margin: 0px auto;\n  padding: 8px 16px;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true), tog("short", "Shorten colours and zeros (#ffffff → #fff, 0px → 0)", true)], run: async ({ text, o, signal }) => {
+    signal?.throwIfAborted();
+    const { localCss } = await import("./lib/css-format");
+    signal?.throwIfAborted();
+    const m = await localCss({ text, mode: "minify", indent: "", sort: false, keep: !!o.keep, short: !!o.short }, signal);
+    signal?.throwIfAborted();
+    const before = utf8(text).length, after = utf8(m).length;
+    return { parts: [{ stats: [[km("Before"), `${before} B`], [km("After"), `${after} B`], [km("Saved"), `${before ? Math.round((1 - after / before) * 100) : 0}%`]] }, { text: m, name: "style.min.css" }] };
+  } }),
+  d({ slug: "js-minifier", name: "JavaScript Minifier", desc: "Strip comments and spare whitespace from JavaScript (safe, light)", sample: "/*! adder v1 | MIT */\n// add two numbers\nfunction add(a, b) {\n  /* simple */\n  return a + b;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true)], run: async ({ text, o, signal }) => {
+    signal?.throwIfAborted();
+    const { minifyLocalJs } = await import("./lib/js-minify");
+    signal?.throwIfAborted();
+    const m = await minifyLocalJs(text, !!o.keep, signal);
+    signal?.throwIfAborted();
+    const before = utf8(text).length, after = utf8(m).length;
+    return { parts: [{ stats: [[km("Before"), `${before} B`], [km("After"), `${after} B`], [km("Saved"), `${before ? Math.round((1 - after / before) * 100) : 0}%`]] }, { text: m, name: "script.min.js" }] };
+  } }),
   d({ slug: "json-formatter-dev", name: "JSON Beautifier", desc: "Indent JSON with spaces or tabs, sort its keys, and see exactly where invalid JSON breaks", featured: true, sample: JSON_SAMPLE, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("lenient", "Accept comments, trailing commas and single quotes (JSON5-ish)")], run: ({ text, o }) => {
     const src = o.lenient ? relaxJsonSource(text) : text;
     try { return { text: formatJsonLossless(src, { indent: o.ind === "t" ? "\t" : +o.ind, sort: !!o.sort }), lang: "json", name: "data.json" }; }

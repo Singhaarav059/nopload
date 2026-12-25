@@ -346,8 +346,8 @@ export const SECURITY_TOOLS: KitTool[] = [
       let bytes: Uint8Array | null = null, type = f.type || "image/png";
       if (o.what !== "all") { bytes = scrubImage(buf, parts); type = head[0] === 0xff ? "image/jpeg" : head[0] === 0x89 ? "image/png" : "image/webp"; }
       else if (head[0] === 0xff && head[1] === 0xd8) { bytes = stripJpeg(buf, o.icc !== false); type = "image/jpeg"; }
-      else if (head[0] === 0x89 && head[1] === 0x50) { bytes = stripPng(buf); type = "image/png"; }
-      else { bytes = stripWebp(buf); type = "image/webp"; }
+      else if (head[0] === 0x89 && head[1] === 0x50) { bytes = stripPng(buf, o.icc !== false); type = "image/png"; }
+      else { bytes = stripWebp(buf, o.icc !== false); type = "image/webp"; }
       let blob: Blob;
       if (bytes) blob = new Blob([bytes as BlobPart], { type });
       else {

@@ -194,6 +194,15 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const info = useMemo<OptInfo>(() => ({ files: files.length, pixels: dims && dims.files === files ? dims.pixels : 0 }), [files, dims]);
   const [sheet, setSheet] = useState(false);
   const [out, setOut] = useState<Out | null>(null);
+  // A parser run has a potentially long cold start. Never offer its previous
+  // export for different input or options while the next run is pending.
+  const parserScoped = tool.slug === "js-minifier" || tool.slug === "css-minifier" || tool.slug === "css-formatter" || tool.slug === "html-minifier" || tool.slug === "html-formatter" || tool.slug === "yaml-formatter";
+  const parserKey = tool.slug === "yaml-formatter" ? JSON.stringify([tool.slug, !!o.sort, o.optionalStart !== false]) :
+    tool.slug === "html-minifier" ? JSON.stringify([tool.slug, !!o.comments, !!o.inlineCss, !!o.inlineJs, !!o.boolShort]) :
+    tool.slug === "html-formatter" ? JSON.stringify([tool.slug, o.ind, !!o.comments, !!o.layout]) :
+    tool.slug === "css-formatter" ? JSON.stringify([tool.slug, o.ind, !!o.sort]) :
+    tool.slug === "css-minifier" ? JSON.stringify([tool.slug, !!o.keep, !!o.short]) : JSON.stringify([tool.slug, !!o.keep]);
+  const [parserSource, setParserSource] = useState<{ text: string; key: string } | null>(null);
   // Swapping From and To turns the result into the input, as translators do: the old input
   // read the other way round gave a wrong answer (JSON taken for CSV) or an error.
   const swapped = () => {
@@ -203,6 +212,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     if (r !== null) setText(r);
   };
   const [busy, setBusy] = useState(false);
+  const visibleOut = !parserScoped || (!busy && parserSource !== null &&
+    parserSource.text === text && parserSource.key === parserKey) ? out : null;
   const [progress, setProgress] = useState(0);
   const job = useRef(0);
   // Generators and file tools that are cheap run by themselves too.
@@ -210,6 +221,11 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
 
   // Stop: batch tools end after the file in hand and keep what's done; others are let go.
   const ctl = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    if (!parserScoped) return;
+    job.current++;
+    ctl.current?.abort();
+  }, [tool.slug, parserScoped]);
   const [live, setLive] = useState<Record<string, FileState>>({});
   const [eta, setEta] = useState<number | null>(null);
   const [stopped, setStopped] = useState(false);
@@ -256,6 +272,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     ctl.current?.abort();
     const c = new AbortController();
     ctl.current = c;
+    if (parserScoped) setParserSource(null);
     setBusy(true);
     setProgress(0);
     setEta(null);
@@ -280,14 +297,18 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         // Reveal a completed manual export on narrow screens. Keep the Run
         // button mounted for keyboard focus and let users reopen their options.
         if (!auto && fileInput && !firstOnly && hasNativeDownload(r) && matchMedia("(max-width: 859px)").matches) setSheet(false);
+        if (parserScoped && !c.signal.aborted) setParserSource({ text, key: parserKey });
         setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
       }
     } catch (e) {
-      if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
+      if (id === job.current && !(parserScoped && c.signal.aborted)) {
+        if (parserScoped) setParserSource({ text, key: parserKey });
+        setOut({ error: (e as Error)?.message || String(e) });
+      }
     } finally {
       if (id === job.current) setBusy(false);
     }
-  }, [tool, text, text2, files, o, fileInput, auto, setBusy]);
+  }, [tool, text, text2, files, o, fileInput, auto, setBusy, parserScoped, parserKey]);
 
   // Each input's state after a run: done (with how many results), or failed and why.
   const status = useMemo(() => {
@@ -451,8 +472,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         )}
         <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
           {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf.name}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
-          {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {out && typeof out === "object" && "files" in out ? "The files done before stopping are below." : out ? "The result below is from before." : "Nothing was finished."}</p>}
-          {out != null && <Result out={out} tool={tool} />}
+          {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {visibleOut && typeof visibleOut === "object" && "files" in visibleOut ? "The files done before stopping are below." : visibleOut ? "The result below is from before." : "Nothing was finished."}</p>}
+          {visibleOut != null && <Result out={visibleOut} tool={tool} />}
           {/* After a run the visitor started (a file tool, or one with its own button), not under live previews. */}
           {out != null && !busy && !stopped && (fileInput || !auto) && finished(out) && <CoffeeNudge />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? kui(s, tool.input === "files" ? "ws.emptyFiles" : "ws.emptyFile")}</p>}
