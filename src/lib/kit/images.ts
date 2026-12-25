@@ -802,7 +802,7 @@ const passportFn = (img: Src, o: Vals): Cv => {
 const SSIM_CHOICES: [string, string][] = [["0.99", "Near-perfect (SSIM 0.99)"], ["0.98", "Looks identical (SSIM 0.98)"], ["0.95", "Slight softening (SSIM 0.95)"]];
 const shootOpts: Opt[] = [
   { ...tog("shoot", "Format shoot-out: save the smallest of AVIF, WebP, JPEG XL and JPG", false), help: "Each picture is saved in every one of them at the same look, the sizes are shown side by side, and the smallest is kept. Takes the place of “Convert to”. A format this browser can't read back to measure sits out." },
-  { ...nm("shootCap","Maximum file size (0 = no limit)",0,0,1000000,1,"KiB"), when:{key:"shoot",is:[true]} },
+  { ...nm("shootCap","Largest file size (0 = no limit)",0,0,1000000,1,"KiB"), when:{key:"shoot",is:[true]} },
   { ...sel("shootSsim", "Same look means", SSIM_CHOICES, "0.98"), when: { key: "shoot", is: [true] }, help: "Each format is turned down until its difference from the original (SSIM, on brightness) is just under this." },
 ];
 const looksOpts: Opt[] = [

@@ -2,6 +2,8 @@ import { base, launch, recorder, must, arg } from "./lib/common.mjs";
 import { helpers } from "../e2e/tools/lib.mjs";
 import { PDFDocument } from "pdf-lib";
 import { readFileSync } from "node:fs";
+import { makeFixtures } from "./fixtures.mjs";
+await makeFixtures();
 const browser = await launch("chromium");
 const R = recorder("guided");
 for (const width of [1280, 390]) {

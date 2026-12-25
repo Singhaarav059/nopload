@@ -199,7 +199,7 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
       if (saveTimer.current) {
         clearTimeout(saveTimer.current);
         saveTimer.current = 0;
-        void save(docRef.current, name).catch(() => {});
+        void save(docRef.current.doc, name).catch(() => {});
       }
     }
     onClose();
