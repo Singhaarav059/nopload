@@ -1,3 +1,4 @@
+import { pm } from "@/lib/panels/words";
 import { parseCsv } from "./csv";
 type RecordRow = { data: Record<string, unknown>; start: number; end: number };
 function records(text: string, format: string): RecordRow[] {
@@ -84,39 +85,31 @@ export function rowReview(a: string, b: string, from: string, to: string) {
     for (const [key, value] of Object.entries(row.data)) {
       const other = dest?.[key];
       const change = !dest
-        ? "missing row"
+        ? pm("missing row")
         : !Object.hasOwn(dest, key)
-          ? "missing field"
+          ? pm("missing field")
           : kind(value) !== kind(other)
             ? kind(value) + " → " + kind(other)
             : JSON.stringify(value) !== JSON.stringify(other)
-              ? "value changed"
+              ? pm("value changed")
               : "";
       if (change) {
         total++;
         if (jumps.length < 10000)
-          jumps.push({ start: row.start, end: row.end, label: "Row " + (i + 1) + " · " + key + " · " + change });
+          jumps.push({ start: row.start, end: row.end, label: pm("Row {n}", { n: i + 1 }) + " · " + key + " · " + change });
       }
     }
   }
   return {
-    summary:
-      left.length +
-      " → " +
-      right.length +
-      " records · " +
-      added +
-      " added, " +
-      missing +
-      " missing · " +
-      total +
-      " source cell differences by " +
-      (candidate || "position") +
-      ". Added fields: " +
-      ([...after].filter((k) => !before.has(k)).join(", ") || "none") +
-      ". Missing fields: " +
-      ([...before].filter((k) => !after.has(k)).join(", ") || "none") +
-      ".",
+    summary: [
+      pm("Records: {before} → {after}", { before: left.length, after: right.length }),
+      pm("Added: {n}", { n: added }),
+      pm("Missing: {n}", { n: missing }),
+      pm("Source cell differences: {n}", { n: total }),
+      pm("Matched by: {key}", { key: candidate || pm("position") }),
+      pm("Added fields: {list}", { list: [...after].filter((k) => !before.has(k)).join(", ") || "—" }),
+      pm("Missing fields: {list}", { list: [...before].filter((k) => !after.has(k)).join(", ") || "—" }),
+    ].join(" · "),
     jumps,
   };
 }

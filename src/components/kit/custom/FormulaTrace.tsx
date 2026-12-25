@@ -1,4 +1,5 @@
 "use client";
+import { usePanels } from "@/components/panels";
 import { useRef, useState } from "react";
 import type { Engine } from "@/lib/kit/lib/sheet";
 
@@ -15,6 +16,7 @@ export function FormulaTrace({
   r: number;
   jump: (si: number, address: string) => void;
 }) {
+  const pm = usePanels();
   const ref = useRef<HTMLDialogElement>(null);
   const [trace, show] = useState<ReturnType<Engine["dependencies"]>>();
   const [page, setPage] = useState(0);
@@ -34,27 +36,27 @@ export function FormulaTrace({
           ref.current?.showModal();
         }}
       >
-        Trace
+        {pm("Trace")}
       </button>
       <dialog
         ref={ref}
         onKeyDown={(e) => e.stopPropagation()}
-        aria-label="Formula references"
+        aria-label={pm("Formula references")}
         className="m-auto w-[min(94vw,640px)] max-h-[80dvh] rounded-xl bg-surface text-ink p-4 backdrop:bg-black/50"
       >
         {trace && (
           <div className="grid gap-3 text-[14px]">
             <div className="flex justify-between items-center">
-              <strong>{trace.rows.length} cells in formula trace</strong>
+              <strong>{pm("Cells in formula trace: {n}", { n: trace.rows.length })}</strong>
               <button type="button" className="btn btn-sm" onClick={() => ref.current?.close()}>
-                Close
+                {pm("Close")}
               </button>
             </div>
-            <p>Includes references in conditional branches, even if unused.</p>
-            {trace.clipped && <p>Partial trace. Some ranges or long paths exceeded the display limit.</p>}
+            <p>{pm("Includes references in conditional branches, even if unused.")}</p>
+            {trace.clipped && <p>{pm("Partial trace. Some ranges or long paths exceeded the display limit.")}</p>}
             {cycle && (
               <button type="button" className="btn btn-sm" onClick={() => visit(cycle.si, cycle.address)}>
-                Jump to circular reference · {engine.book.sheets[cycle.si].name}!{cycle.address}
+                {pm("Jump to circular reference")} · {engine.book.sheets[cycle.si].name}!{cycle.address}
               </button>
             )}
             <div className="max-h-[42dvh] overflow-auto" key={page}>
@@ -71,7 +73,7 @@ export function FormulaTrace({
             </div>
             <div className="flex gap-2 items-center">
               <button type="button" className="btn btn-sm" disabled={!page} onClick={() => setPage(page - 100)}>
-                Previous
+                {pm("Previous")}
               </button>
               {page + 1} – {Math.min(page + 100, trace.rows.length)}
               <button
@@ -80,7 +82,7 @@ export function FormulaTrace({
                 disabled={page + 100 >= trace.rows.length}
                 onClick={() => setPage(page + 100)}
               >
-                Next
+                {pm("Next")}
               </button>
             </div>
           </div>

@@ -72,5 +72,5 @@ assert.equal(rowReview(ordered, reversed, "json", "json").jumps.length, 0);
 assert.equal(rowReview(ordered, reversed.replace('"b"', '"c"'), "json", "json").jumps.length, 1);
 const lines = '{"id":1}\r\n\r\n{"id":2}';
 const diff = rowReview(lines, '[{"id":1},{"id":3}]', "ndjson", "json");
-assert.match(diff.summary,/1 added, 1 missing/);
+assert.match(diff.summary,/Added: 1 · Missing: 1/);
 assert.equal(lines.slice(diff.jumps[0].start,diff.jumps[0].end),'{"id":2}');

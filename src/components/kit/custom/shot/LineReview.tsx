@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { useRef, useState, useEffect } from "react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import { asset } from "./assets";
@@ -24,6 +25,7 @@ export function LineReview({
   lines: { line: Elem; label: string; uncertain: boolean }[];
   open: (line: Elem) => void;
 }) {
+  const pm = usePanels();
   const dialog = useRef<HTMLDialogElement>(null);
   const [filter, setFilter] = useState("");
   const [only, flag] = useState(false);
@@ -47,37 +49,36 @@ export function LineReview({
           dialog.current?.showModal();
         }}
       >
-        Review lines{uncertain ? " · " + uncertain : ""}
+        {pm("Review lines")}{uncertain ? " · " + uncertain : ""}
       </button>
       <dialog
         ref={dialog}
         onClose={() => setShow(false)}
         onKeyDown={(e) => e.stopPropagation()}
-        aria-label="Review scanned text"
+        aria-label={pm("Review scanned text")}
         className="m-auto w-[min(94vw,580px)] max-h-[80dvh] rounded-2xl bg-surface text-ink p-4 backdrop:bg-black/40"
       >
         {show && (
           <div className="grid gap-3 whitespace-normal">
             <div className="flex justify-between items-center">
-              <strong>Review scanned text</strong>
+              <strong>{pm("Review scanned text")}</strong>
               <button className="shot-pill" type="button" onClick={() => dialog.current?.close()}>
-                Close
+                {pm("Close")}
               </button>
             </div>
             <input
               className="field"
               type="search"
-              placeholder="Find a line"
-              aria-label="Find a line"
+              placeholder={pm("Find a line")}
+              aria-label={pm("Find a line")}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={only} onChange={(e) => flag(e.target.checked)} /> Only uncertain lines (
-              {uncertain})
+              <input type="checkbox" checked={only} onChange={(e) => flag(e.target.checked)} /> {pm("Only uncertain lines ({n})", { n: uncertain })}
             </label>
             <div className="max-h-[46dvh] overflow-auto">
-              {!visible.length && <p>No matching lines</p>}
+              {!visible.length && <p>{pm("No matching lines")}</p>}
               {visible.slice(0, limit).map(({ line, label, uncertain }) => (
                 <button
                   key={line.id}
@@ -91,13 +92,13 @@ export function LineReview({
                   <Crop base={base} line={line} />
                   <span className="break-words">
                     {label}
-                    {uncertain && <small className="block text-muted">Check reading</small>}
+                    {uncertain && <small className="block text-muted">{pm("Check reading")}</small>}
                   </span>
                 </button>
               ))}
               {limit < visible.length && (
                 <button type="button" className="shot-pill" onClick={() => more(limit + 30)}>
-                  More lines
+                  {pm("More lines")}
                 </button>
               )}
             </div>

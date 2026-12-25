@@ -3,6 +3,7 @@
 // OCR's proofread pass: the page as scanned, with the words the reading was
 // unsure of underlined. Pick one to see it enlarged, fix it (or say it's right,
 // or take it out), and save: the corrections go into the invisible text.
+import { usePanels } from "@/components/panels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {useRouter} from "next/navigation";
 import {handOff} from "@/lib/handoff";
@@ -23,6 +24,7 @@ function corners(w: ProofWord, convert: (x: number, y: number) => number[]) {
 export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; onFixed: (blob: Blob) => void }) {
   const { t,href } = useI18n();
   const router=useRouter();
+  const pm = usePanels();
   const [error,fail]=useState("");
   // The page images come from the result as first made: the same pixels whatever is corrected.
   const [source] = useState(file);
@@ -150,7 +152,7 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
       }
       onFixed(blob);
       setCommitted(pages);
-    } catch {fail("Could not rebuild this PDF. Your edits are still open.")} finally {
+    } catch {fail(pm("Could not rebuild this PDF. Your edits are still open."))} finally {
       setBusy(false);
     }
   };
@@ -260,7 +262,7 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
         <button type="button" className="btn btn-primary" data-proof-save disabled={busy || !changed} onClick={() => void save()}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {t("ocrp.save")}
         </button>
-        <button type="button" className="btn btn-sm" disabled={busy||!!(pick&&draft!==pages[pick.p].words[pick.w].text)} onClick={()=>void save(true)}>Continue to redaction</button>
+        <button type="button" className="btn btn-sm" disabled={busy||!!(pick&&draft!==pages[pick.p].words[pick.w].text)} onClick={()=>void save(true)}>{pm("Continue to redaction")}</button>
         {error&&<p role="alert">{error}</p>}
         {committed && !changed && <span className="text-[14px] text-ink-2" data-proof-saved>{t("ocrp.saved")}</span>}
       </div>

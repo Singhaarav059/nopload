@@ -9,6 +9,7 @@
 // the picture (lines of text, buttons, chips, cards, avatars, icons) is found on opening, off the
 // page, so it can be clicked, dragged, recoloured or retyped straight away.
 
+import { usePanels } from "@/components/panels";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StudioShell } from "@/components/editor/StudioShell";
@@ -47,6 +48,7 @@ type Fitter = (cover: Float32Array, w: number, h: number, words: string, o: { to
 export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { name: string; start: Doc; onClose: () => void; onOpen: (f: File) => void; putBack?: (d: Doc) => Promise<void>; scanMode?: "text" | "pictures" }) {
   const t = useKitT();
   const [doc, setDoc] = useState<Doc>(start);
+  const pm = usePanels();
   const docRef = useRef(new PictureDocument(start));
   const shown = useRef<Doc | null>(null);
   const [hist, setHist] = useState({ undo: "", redo: "" });
@@ -1609,7 +1611,7 @@ export function Editor({ name, start, onClose, onOpen, putBack, scanMode }: { na
           onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);showOriginal(true)}}
           onLostPointerCapture={()=>showOriginal(false)} onPointerCancel={()=>showOriginal(false)}
           onKeyDown={e=>{if(e.key===" "||e.key==="Enter")showOriginal(true)}} onBlur={()=>showOriginal(false)}
-          onKeyUp={()=>showOriginal(false)}>Hold for original</button>}
+          onKeyUp={()=>showOriginal(false)}>{pm("Hold for original")}</button>}
         {scanFocus === "text" && sel?.k !== "area" && <select className="shot-in" aria-label={t("Recognized text lines")} value="" disabled={!scanLines.length} onChange={(event) => {
           const line = scanLines.find((el) => el.id === Number(event.target.value));
           if (!line) return;

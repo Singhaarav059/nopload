@@ -1,3 +1,4 @@
+import { pm } from "@/lib/panels/words";
 import { type KitTool, type Opt, type Out, type OutFile, fmt, sel, tog, nm, tx, ta, col, pic, num, own } from "./types";
 import { words } from "./utilities";
 import { km } from "./msg";
@@ -333,9 +334,9 @@ export function invoiceTrace(o: Record<string,unknown>) {
   const t=totals(amounts.reduce((n,v)=>n+v,0),o);
   return [
     ...items.map((it,i)=>(i+1)+". "+it.q+" × "+it.p+" → "+format(amounts[i])),
-    "Subtotal "+format(t.sub),"Discount −"+format(t.disc),"Taxable "+format(t.taxable),
-    "Tax "+format(t.tax)+(o.incl?" (included)":""),"Shipping "+format(t.ship),"Rounding "+format(t.roundOff),
-    "Total "+format(t.total),...(t.paid?["Paid "+format(t.paid),"Balance "+format(t.due)]:[])
+    pm("Subtotal")+" "+format(t.sub),pm("Discount")+" −"+format(t.disc),pm("Taxable amount")+" "+format(t.taxable),
+    pm("Tax")+" "+format(t.tax)+(o.incl?" ("+pm("included")+")":""),pm("Shipping")+" "+format(t.ship),pm("Rounding")+" "+format(t.roundOff),
+    pm("Total")+" "+format(t.total),...(t.paid?[pm("Paid")+" "+format(t.paid),pm("Balance")+" "+format(t.due)]:[])
   ].join("\n");
 }
 const docTool = (slugName: string, name: string, desc: string, kind: string, featured = false): KitTool => {

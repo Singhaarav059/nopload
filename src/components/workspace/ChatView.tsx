@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, FileText, RotateCcw, Square } from "lucide-react";
 import { useI18n } from "../I18n";
@@ -267,10 +268,11 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
 }
 
 function FigureCheck({answer,index,open}:{answer:Answer;index:DocIndex;open:(p:number)=>void}){
+ const pm=usePanels();
  const [issues]=useState(()=>missingFigures(answer.parts,index.pages));
  if(!issues.length)return null;
- return <details className="mt-2 text-sm"><summary className="cursor-pointer">Check figures against the PDF</summary>
- <p>These numbers have no exact match in the cited text. Calculations and formatting can differ.</p>
- {issues.map(({missing,cited},i)=><p key={i}>{missing.join(", ")} · {cited.length?cited.map(p=><button type="button" className="underline mx-1" key={p} onClick={()=>open(p)}>Page {p}</button>):"No page cited"}</p>)}
+ return <details className="mt-2 text-sm"><summary className="cursor-pointer">{pm("Check figures against the PDF")}</summary>
+ <p>{pm("These numbers have no exact match in the cited text. Calculations and formatting can differ.")}</p>
+ {issues.map(({missing,cited},i)=><p key={i}>{missing.join(", ")} · {cited.length?cited.map(p=><button type="button" className="underline mx-1" key={p} onClick={()=>open(p)}>{pm("Page {n}",{n:p})}</button>):pm("No page cited")}</p>)}
  </details>
 }

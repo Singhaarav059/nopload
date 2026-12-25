@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Download, FileUp, Images, Plus, ScanText, Trash2, Undo2, X } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
@@ -295,9 +296,10 @@ function paint(g: CanvasRenderingContext2D, img: ImageBitmap, boxes: Box[]) {
 }
 
 function CoverCheck({blob,boxes}:{blob:Blob;boxes:Box[]}){
+ const pm=usePanels();
  const [report,set]=useState<{file:Blob;message:string}>();
  async function inspect(){
-   set({file:blob,message:"Reading saved image…"});
+   set({file:blob,message:pm("Reading saved image…")});
    try{
     const bitmap=await decode(blob);
     try{
@@ -305,8 +307,8 @@ function CoverCheck({blob,boxes}:{blob:Blob;boxes:Box[]}){
       c.width=c.height=64;
       const g=c.getContext("2d",{willReadFrequently:true})!;
       const messages=boxes.map((b,i)=>{
-        const title="Area "+(i+1)+" · ";
-        if(b.style==="blur"||b.style==="pixelate")return title+"Details may remain. Use an opaque fill for sensitive text.";
+        const title=pm("Area {n}",{n:i+1})+" · ";
+        if(b.style==="blur"||b.style==="pixelate")return title+pm("Details may remain. Use an opaque fill for sensitive text.");
         g.fillStyle=b.style==="white"?"#fff":b.style==="black"?"#000":b.color||"#000";
         g.fillRect(0,0,1,1);
         const expected=g.getImageData(0,0,1,1).data;
@@ -323,14 +325,14 @@ function CoverCheck({blob,boxes}:{blob:Blob;boxes:Box[]}){
             if(data[k+3]!==255||data[k]!==expected[0]||data[k+1]!==expected[1]||data[k+2]!==expected[2])bad++;
           }
         }
-        return title+(!checked?"Too small to check.":bad?bad+" interior pixels differ. Overlaps or compression can cause this. Check a PNG export.":checked+" interior pixels match the opaque fill.");
+        return title+(!checked?pm("Too small to check."):bad?pm("Interior pixels that differ: {n}. Overlaps or compression can cause this. Check a PNG export.",{n:bad}):pm("Interior pixels that match the opaque fill: {n}.",{n:checked}));
       });
-      set({file:blob,message:messages.join("\n")||"No covered regions."});
+      set({file:blob,message:messages.join("\n")||pm("No covered regions.")});
     }finally{bitmap.close()}
-   }catch{set({file:blob,message:"Could not verify this image."})}
+   }catch{set({file:blob,message:pm("Could not verify this image.")})}
  }
  return <div className="text-sm">
- <button type="button" className="btn btn-sm" onClick={inspect}>Check saved covers</button>
+ <button type="button" className="btn btn-sm" onClick={inspect}>{pm("Check saved covers")}</button>
  <p className="whitespace-pre-wrap" role="status">{report?.file===blob&&report.message}</p>
- <p>Inspect the edges and surrounding text yourself. This checks the inside of each marked area.</p></div>
+ <p>{pm("Inspect the edges and surrounding text yourself. This checks the inside of each marked area.")}</p></div>
 }

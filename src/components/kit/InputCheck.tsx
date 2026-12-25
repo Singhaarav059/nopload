@@ -1,4 +1,6 @@
 "use client";
+import { usePanels } from "@/components/panels";
+import { pm } from "@/lib/panels/words";
 import { useState } from "react";
 import { trayId } from "./Tray";
 
@@ -10,15 +12,15 @@ async function check(file: File, to: string) {
     try {
       const audio = await input.getAudioTracks(),
         video = await input.getVideoTracks();
-      facts.push(audio.length + " audio tracks · " + video.length + " video tracks");
-      if (video.length && /^(mp3|wav|flac|m4a|aac|opus|ogg)$/.test(to)) facts.push("Video will be removed");
-      if (audio.length && /^(gif|webp|png|jpg|jpeg|avif)$/.test(to)) facts.push("Audio will be removed");
-      if (audio.length > 1 || video.length > 1) facts.push("Additional tracks may be discarded");
+      facts.push(pm("{a} audio tracks · {v} video tracks", { a: audio.length, v: video.length }));
+      if (video.length && /^(mp3|wav|flac|m4a|aac|opus|ogg)$/.test(to)) facts.push(pm("Video will be removed"));
+      if (audio.length && /^(gif|webp|png|jpg|jpeg|avif)$/.test(to)) facts.push(pm("Audio will be removed"));
+      if (audio.length > 1 || video.length > 1) facts.push(pm("Additional tracks may be discarded"));
       for (const track of [...audio, ...video])
         facts.push(
           [
-            (await track.getCodec()) || "Unknown codec",
-            (await track.canDecode()) ? "decoder available" : "no native decoder",
+            (await track.getCodec()) || pm("Unknown codec"),
+            (await track.canDecode()) ? pm("decoder available") : pm("no native decoder"),
           ].join(" · "),
         );
     } finally {
@@ -28,10 +30,10 @@ async function check(file: File, to: string) {
     const { exifSummary } = await import("@/lib/kit/lib/exif");
     const data = await file.slice(0, 4 * 1024 * 1024).arrayBuffer();
     const header = new TextDecoder("latin1").decode(data);
-    if (/ICC_PROFILE|iCCP|ICCP/.test(header)) facts.push("Embedded color profile may be lost");
-    if (/acTL|ANIM|NETSCAPE2.0/.test(header)) facts.push("Animation detected. Still formats can drop frames");
+    if (/ICC_PROFILE|iCCP|ICCP/.test(header)) facts.push(pm("Embedded color profile may be lost"));
+    if (/acTL|ANIM|NETSCAPE2.0/.test(header)) facts.push(pm("Animation detected. Still formats can drop frames"));
     facts.push(exifSummary(data));
-    if (file.size > data.byteLength) facts.push("Metadata scan limited to the first 4 MiB");
+    if (file.size > data.byteLength) facts.push(pm("Metadata scan limited to the first 4 MiB"));
     const bitmap = await createImageBitmap(file);
     try {
       facts.unshift(bitmap.width + " × " + bitmap.height);
@@ -55,9 +57,9 @@ async function check(file: File, to: string) {
       facts.push(
         alpha
           ? /^(jpg|jpeg|bmp)$/.test(to)
-            ? "Transparent pixels will be flattened"
-            : "Contains transparency"
-          : "Opaque frame",
+            ? pm("Transparent pixels will be flattened")
+            : pm("Contains transparency")
+          : pm("Opaque frame"),
       );
     } finally {
       bitmap.close();
@@ -70,17 +72,18 @@ async function check(file: File, to: string) {
     const { docFor } = await import("@/lib/pdf/thumbs");
     const { OPS } = await (await import("@/lib/pdf/common")).pdfjs();
     const pdf = await inspectPrint(buf, doc, await docFor(file), OPS as unknown as Record<string, number>);
-    facts.push(pdf.pages.length + " pages · " + pdf.fontsTotal + " fonts · " + pdf.placed.length + " image placements");
-    if (pdf.fontsLoose.length) facts.push("Unembedded fonts · " + pdf.fontsLoose.join(", "));
-    if (pdf.colours.CMYK || pdf.colours.Spot) facts.push("CMYK or spot colors may change");
+    facts.push(pm("{p} pages · {f} fonts · {i} image placements", { p: pdf.pages.length, f: pdf.fontsTotal, i: pdf.placed.length }));
+    if (pdf.fontsLoose.length) facts.push(pm("Unembedded fonts: {list}", { list: pdf.fontsLoose.join(", ") }));
+    if (pdf.colours.CMYK || pdf.colours.Spot) facts.push(pm("CMYK or spot colors may change"));
   }
-  return facts.join(" · ") || "No inspection available";
+  return facts.join(" · ") || pm("No inspection available");
 }
 export function InputCheck({ files, to }: { files: File[]; to: string }) {
+  const pm = usePanels();
   const [results, set] = useState<Record<string, string>>({});
   return (
     <details className="min-w-0 text-sm">
-      <summary className="cursor-pointer">Check source files before converting</summary>
+      <summary className="cursor-pointer">{pm("Check source files before converting")}</summary>
       <div className="max-h-56 overflow-auto space-y-2">
         {files.map((f) => {
           const id = trayId(f);
@@ -90,12 +93,12 @@ export function InputCheck({ files, to }: { files: File[]; to: string }) {
                 type="button"
                 className="underline"
                 onClick={async () => {
-                  set((prev) => ({ ...prev, [id]: "Checking…" }));
-                  const message = await check(f, to).catch(() => "Could not inspect this file in this browser.");
+                  set((prev) => ({ ...prev, [id]: pm("Checking…") }));
+                  const message = await check(f, to).catch(() => pm("Could not inspect this file in this browser."));
                   set((prev) => ({ ...prev, [id]: message }));
                 }}
               >
-                Inspect {f.name}
+                {pm("Inspect {name}", { name: f.name })}
               </button>
               <p role="status" className="break-words">
                 {results[id]}

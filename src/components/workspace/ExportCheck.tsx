@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { useEffect, useRef, useState } from "react";
 import type { Output } from "@/lib/pdf/common";
 import { docFor } from "@/lib/pdf/thumbs";
@@ -52,6 +53,7 @@ export function ExportCheck({
   outputs: Output[];
   originals?: File[];
 }) {
+  const pm = usePanels();
   const [issues, flag] = useState<string[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [notice, say] = useState("");
@@ -72,7 +74,7 @@ export function ExportCheck({
     setRows([]);
     working(true);
     setFocus(undefined);
-    say("Opening documents…");
+    say(pm("Opening documents…"));
     const keys: string[][] = [];
     const sources = new Map<string, string[]>();
     let worst = -1,
@@ -88,10 +90,10 @@ export function ExportCheck({
           keys.push(ids);
           for (let i = 0; i < d.numPages; i++) {
             run.signal.throwIfAborted();
-            say("Reading source page " + (i + 1) + " of " + d.numPages);
+            say(pm("Reading source page {n} of {total}", { n: i + 1, total: d.numPages }));
             const s = await sample(f, i).catch(() => null);
             if (!s) {
-              warnings.push(f.name + " · Page " + (i + 1) + " could not be rendered or read.");
+              warnings.push(f.name + " · " + pm("Page {n} could not be rendered or read.", { n: i + 1 }));
               continue;
             }
             const k = s.size + s.id;
@@ -117,12 +119,12 @@ export function ExportCheck({
         const doc = await docFor(file.blob);
         const offset = order && mergeOptions?.mergeContents ? Math.max(0, doc.numPages - order.length) : 0;
         if (order && order.length + offset !== doc.numPages)
-          warnings.push("The page count differs from the merge preview.");
+          warnings.push(pm("The page count differs from the merge preview."));
         if (repair) {
           try {
             warnings.push(...(await (await import("@/lib/pdf/repair-check")).missingObjects(file.blob)));
           } catch {
-            warnings.push("Could not inspect object references.");
+            warnings.push(pm("Could not inspect object references."));
           }
         }
         try {
@@ -135,14 +137,12 @@ export function ExportCheck({
             warnings.push(
               file.name +
                 " · " +
-                hidden +
-                " hidden layers · " +
-                fields +
-                " form fields · " +
-                (scripts ? "script actions present" : "no script actions reported"),
+                pm("Hidden layers: {h} · Form fields: {f}", { h: hidden, f: fields }) +
+                " · " +
+                (scripts ? pm("script actions present") : pm("no script actions reported")),
             );
         } catch {
-          warnings.push(file.name + " · Extra object checks incomplete.");
+          warnings.push(file.name + " · " + pm("Extra object checks incomplete."));
         }
 
         for (let i = 0; i < doc.numPages; i++) {
@@ -151,7 +151,7 @@ export function ExportCheck({
           const s = await sample(file.blob, i).catch(() => null);
           if (!s) {
             warnings.push(
-              file.name + " · Output page " + (i + 1) + " unreadable. Check the page content, resources and fonts.",
+              file.name + " · " + pm("Output page {n} is unreadable. Check the page content, resources and fonts.", { n: i + 1 }),
             );
             continue;
           }
@@ -160,13 +160,10 @@ export function ExportCheck({
             if (keys[expected.file][expected.page] === s.size + s.id) confirmed++;
             else
               warnings.push(
-                "Output page " +
-                  (i + 1) +
-                  " differs from the expected preview of " +
-                  inputs[expected.file].name +
-                  " · " +
-                  (expected.page + 1) +
-                  ". Check rotation and order.",
+                pm("Output page {n} differs from the expected preview of {source}. Check rotation and order.", {
+                  n: i + 1,
+                  source: inputs[expected.file].name + " · " + (expected.page + 1),
+                }),
               );
           }
           const same = sources.get(s.size + s.id);
@@ -175,7 +172,7 @@ export function ExportCheck({
             name: file.name,
             page: i + 1,
             size: s.size,
-            source: same ? same.slice(0, 3).join(", ") + (same.length > 3 ? " …" : "") : "No exact preview match",
+            source: same ? same.slice(0, 3).join(", ") + (same.length > 3 ? " …" : "") : pm("No exact preview match"),
             characters: s.text.length,
             annotations: s.annotations,
             matches: needle ? s.text.toLowerCase().split(needle).length - 1 : undefined,
@@ -189,14 +186,14 @@ export function ExportCheck({
             if (original.text.length > s.text.length)
               warnings.push(
                 file.name +
-                  " · Page " +
-                  (i + 1) +
-                  " has " +
-                  (original.text.length - s.text.length) +
-                  " fewer extractable characters at this position.",
+                  " · " +
+                  pm("Page {n}: extractable characters missing at this position: {count}.", {
+                    n: i + 1,
+                    count: original.text.length - s.text.length,
+                  }),
               );
             if (original.annotations > s.annotations)
-              warnings.push(file.name + " · Fewer annotations on page " + (i + 1) + ".");
+              warnings.push(file.name + " · " + pm("Fewer annotations on page {n}.", { n: i + 1 }));
             let diff = 0;
             for (let p = 0; p < s.pixels.length; p += 4)
               for (let ch = 0; ch < 3; ch++) diff += Math.abs(s.pixels[p + ch] - original.pixels[p + ch]);
@@ -220,23 +217,22 @@ export function ExportCheck({
       if (worst > 0) setFocus(where);
       say(
         (order
-          ? confirmed +
-            " of " +
-            order.filter((x) => x.file >= 0).length +
-            " planned source previews matched in position · "
+          ? pm("Planned source previews matched in position: {n} of {total}", {
+              n: confirmed,
+              total: order.filter((x) => x.file >= 0).length,
+            }) + " · "
           : "") +
-          (inputs.length ? count + " source pages · " : "") +
-          report.length +
-          " readable output pages · " +
-          attachments +
-          " attachments" +
-          (unread ? " · " + unread + " inputs could not be compared" : "") +
-          (worst >= 0 ? " · " + report.filter((x) => x.changed).length + " matching positions changed" : "") +
-          (worst > 0 ? " · Largest visual difference on page " + (where + 1) : ""),
+          (inputs.length ? pm("Source pages: {n}", { n: count }) + " · " : "") +
+          pm("Readable output pages: {n}", { n: report.length }) +
+          " · " +
+          pm("Attachments: {n}", { n: attachments }) +
+          (unread ? " · " + pm("Inputs that could not be compared: {n}", { n: unread }) : "") +
+          (worst >= 0 ? " · " + pm("Matching positions changed: {n}", { n: report.filter((x) => x.changed).length }) : "") +
+          (worst > 0 ? " · " + pm("Largest visual difference on page {n}", { n: where + 1 }) : ""),
       );
     } catch {
       say(
-        run.signal.aborted ? "Check stopped." : "Could not inspect every page. The document may be locked or damaged.",
+        run.signal.aborted ? pm("Check stopped.") : pm("Could not inspect every page. The document may be locked or damaged."),
       );
     } finally {
       working(false);
@@ -244,17 +240,16 @@ export function ExportCheck({
   }
   return (
     <details className="my-4 rounded-xl border border-line p-4 text-start text-[14px]" data-export-check>
-      <summary className="cursor-pointer font-medium">Check exported pages</summary>
+      <summary className="cursor-pointer font-medium">{pm("Check exported pages")}</summary>
       <p className="my-2 text-muted">
-        Reopen locally and compare page previews, text and dimensions. Similar previews can hide small changes. This
-        check cannot certify redaction or signature validity.
+        {pm("Reopen locally and compare page previews, text and dimensions. Similar previews can hide small changes. This check cannot certify redaction or signature validity.")}
       </p>
       <div className="flex flex-wrap gap-2">
         <input
           className="field min-w-0 flex-1"
           type="search"
-          placeholder="Find remaining text (optional)"
-          aria-label="Find remaining text"
+          placeholder={pm("Find remaining text (optional)")}
+          aria-label={pm("Find remaining text")}
           disabled={busy}
           value={search}
           onChange={(e) => {
@@ -265,7 +260,7 @@ export function ExportCheck({
           }}
         />
         <button className="btn btn-sm" type="button" onClick={() => (busy ? cancel.current?.abort() : void check())}>
-          {busy ? "Stop check" : "Check now"}
+          {busy ? pm("Stop check") : pm("Check now")}
         </button>
       </div>
       <p role="status" className="mt-2">
@@ -285,13 +280,13 @@ export function ExportCheck({
               <thead>
                 <tr>
                   {[
-                    "File and page",
-                    "Matching source preview",
-                    "Size (pt)",
-                    "Text length",
-                    "Annotations",
-                    "Visual difference",
-                    ...(search.trim() ? ["Matches"] : []),
+                    pm("File and page"),
+                    pm("Matching source preview"),
+                    pm("Size (pt)"),
+                    pm("Text length"),
+                    pm("Annotations"),
+                    pm("Visual difference"),
+                    ...(search.trim() ? [pm("Matches")] : []),
                   ].map((h) => (
                     <th className="p-2 text-start" key={h}>
                       {h}
@@ -339,7 +334,7 @@ export function ExportCheck({
               setTimeout(() => URL.revokeObjectURL(link.href), 30000);
             }}
           >
-            Save page report
+            {pm("Save page report")}
           </button>
           {direct && focus !== undefined && (
             <CompareQuality key={focus} before={inputs[0]} after={outputs[0].blob} initialPage={focus} />

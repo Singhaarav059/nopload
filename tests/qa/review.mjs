@@ -85,7 +85,7 @@ for (const width of [1280, 390]) {
   });
   await test("json-to-csv", async (p, b) => {
     await b("Compare fields and rows").click();
-    must((await p.locator("[data-row-report]").innerText()).includes("records"), "missing row report");
+    must((await p.locator("[data-row-report]").innerText()).includes("Records:"), "missing row report");
     await b("Convert back and compare").click();
     return await p.locator("[data-review] p[role=status]").innerText();
   });
@@ -152,7 +152,7 @@ for (const width of [1280, 390]) {
     await report.locator("tbody").waitFor();
     const rows = await report.locator("tbody tr").allInnerTexts();
     must(rows.length === 5 && !rows.some((x) => x.includes("No exact")), rows.join(" "));
-    must((await report.innerText()).includes("5 of 5 planned"), "unverified merge order");
+    must((await report.innerText()).includes("matched in position: 5 of 5"), "unverified merge order");
     return "5 reopened pages mapped";
   });
   if (process.env.POSTER_PNG)

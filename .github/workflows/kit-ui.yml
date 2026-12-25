@@ -125,6 +125,16 @@ jobs:
           node --test tests/qa/subtitle-cues.test.mjs tests/qa/folder-path-depth.test.mjs tests/qa/kit-evidence-inventory.test.mjs tests/csv-duplicates.mjs tests/qa/clock-defaults.mjs tests/qa/kit-ui-coverage.test.mjs || result=1
           node tests/qa/kit-option-oracles.mjs --browsers chromium || result=1
           exit "$result"
+      - name: Reviews, file checks and guided workflows, in English and translated
+        if: matrix.part == 'custom' && matrix.engine == 'chromium' && !cancelled()
+        run: |
+          result=0
+          node tests/qa/review-engines.mjs || result=1
+          node tests/qa/review.mjs || result=1
+          node tests/qa/guided.mjs || result=1
+          node tests/qa/preflight.mjs --browsers chromium || result=1
+          node tests/qa/panels-i18n.mjs --browsers chromium || result=1
+          exit "$result"
       - name: Verify video size cap on native downloads
         if: matrix.part == 'custom'
         run: node tests/qa/video-cap-native.mjs --browsers ${{ matrix.engine }}

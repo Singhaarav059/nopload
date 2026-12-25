@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronUp, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Trash2, Upload, Workflow, X } from "lucide-react";
 import Link from "next/link";
@@ -111,6 +112,7 @@ export function Workflows() {
 
   // Only share switches, numbers and fixed choices. A typed watermark,
   // file path, secret or recipient name should stay on the device.
+  const pm = usePanels();
   const [shareText,includeText]=useState(false);
   const publicSteps = (list: Step[]) => shareText?cleanSteps(list):cleanSteps(list).map(s=>({
     tool:s.tool,
@@ -218,7 +220,7 @@ export function Workflows() {
         say: t, locale,
       }, signal);
       // The next step takes the PDFs; a report beside them (Make PDF accessible's) stops here.
-      if(onStep) setStepLog(prev=>[...prev, t(`tool.${s.tool}.name`)+" · "+out.length+" files · "+out.reduce((n,item)=>n+item.blob.size,0).toLocaleString()+" bytes"]);
+      if(onStep) setStepLog(prev=>[...prev, t(`tool.${s.tool}.name`)+" · "+pm("Files: {n}",{n:out.length})+" · "+pm("{n} bytes",{n:out.reduce((n,item)=>n+item.blob.size,0).toLocaleString()})]);
       const pdfs = out.filter((o) => /\.pdf$/i.test(o.name));
       current = (pdfs.length ? pdfs : out).map((o) => new File([o.blob], o.name, { type: "application/pdf" }));
     }
@@ -293,7 +295,7 @@ export function Workflows() {
   if (outputs) {
     return (
       <div className="px-4 pt-12">
-        {stepLog.length>0 && <details className="my-3 text-[14px]"><summary>Step results</summary><ol className="list-decimal ps-5">{stepLog.map((item,i)=><li key={i}>{item}</li>)}</ol></details>}
+        {stepLog.length>0 && <details className="my-3 text-[14px]"><summary>{pm("Step results")}</summary><ol className="list-decimal ps-5">{stepLog.map((item,i)=><li key={i}>{item}</li>)}</ol></details>}
         <Results originals={files} tool={toolById(steps[steps.length - 1].tool)} outputs={outputs} onReset={() => { setOutputs(null); setFiles([]); }} />
       </div>
     );
@@ -414,9 +416,9 @@ export function Workflows() {
             <button className="btn btn-quiet" onClick={copyLink}><Link2 size={17} /> {t("wf.copyLink")}</button>
           </div>
           <details className="mt-3 text-[13px] text-muted">
-            <summary className="cursor-pointer">Preview shared settings</summary>
-            <p>Links and exported workflows include names and settings. Files and password fields are omitted. Re-enter omitted text before running a shared workflow.</p>
-            <label><input type="checkbox" checked={shareText} onChange={e=>includeText(e.target.checked)}/> Include typed settings in the link and all exported workflows. Check for private details first.</label>
+            <summary className="cursor-pointer">{pm("Preview shared settings")}</summary>
+            <p>{pm("Links and exported workflows include names and settings. Files and password fields are omitted. Re-enter omitted text before running a shared workflow.")}</p>
+            <label><input type="checkbox" checked={shareText} onChange={e=>includeText(e.target.checked)}/> {pm("Include typed settings in the link and all exported workflows. Check for private details first.")}</label>
             <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words">{JSON.stringify({v:1,name:name.trim().slice(0,80),steps:publicSteps(steps)},null,2)}</pre>
           </details>
           {notice && <p role="status" className="mt-3 text-[14px] text-ink-2">{notice}</p>}

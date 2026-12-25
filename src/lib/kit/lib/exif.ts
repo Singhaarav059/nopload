@@ -1,5 +1,6 @@
 // EXIF from JPEG (APP1), PNG (eXIf) and WebP (EXIF chunk), and lossless
 // metadata stripping for JPEG and PNG. Reads IFD0, the Exif IFD and GPS.
+import { pm } from "@/lib/panels/words";
 import { km } from "../msg";
 
 
@@ -536,11 +537,11 @@ export function setTiffDpi(src: Uint8Array, dpi: number): Uint8Array | string {
 // Report tag identifiers without copying personal metadata values to the UI.
 export function exifSummary(bytes: ArrayBuffer) {
   const block = exifBlockOf(new Uint8Array(bytes));
-  if (!block) return "No supported EXIF block detected";
+  if (!block) return pm("No supported EXIF block detected");
   try {
     const dirs = readDirs(block);
     const tags = (["ifd0","exif","gps","ifd1"] as const).flatMap(dir =>
       dirs[dir].map(({tag}) => dir + "/" + ((dir === "gps" ? GPS : TAGS)[tag] ?? "0x" + tag.toString(16))));
-    return "EXIF · " + tags.join(", ") + (dirs.thumb ? " · Embedded thumbnail ("+dirs.thumb.length+" bytes)" : " · No embedded EXIF thumbnail detected");
-  } catch { return "Unreadable EXIF block"; }
+    return "EXIF · " + tags.join(", ") + (dirs.thumb ? " · " + pm("Embedded thumbnail ({n} bytes)", { n: dirs.thumb.length }) : " · " + pm("No embedded EXIF thumbnail detected"));
+  } catch { return pm("Unreadable EXIF block"); }
 }

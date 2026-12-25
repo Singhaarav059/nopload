@@ -62,12 +62,25 @@ export function scan() {
   const sortKeys = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
   return { custom: sortKeys(custom), msg: sortKeys(msg) };
 }
+// The panels the kit and the PDF pages share (src/lib/panels/words.ts): every pm("…") in the source.
+// Their translations are src/lib/panels/<locale>.json, filled with: todo/merge <locale> panels.
+const PANELS = join(root, "src/lib/panels");
+export function panelPhrases() {
+  const all = new Set();
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) {
+    if (e.isDirectory()) walk(join(d, e.name));
+    else if (/\.tsx?$/.test(e.name)) for (const m of code(readFileSync(join(d, e.name), "utf8")).matchAll(/(?<![\w.$])pm\(\s*("(?:[^"\\\n]|\\.)*")/g)) all.add(JSON.parse(m[1]));
+  } };
+  walk(join(root, "src"));
+  return [...all].sort();
+}
 const phrasesFile = () => JSON.parse(readFileSync(PHRASES, "utf8"));
 const writePhrases = (p) => writeFileSync(PHRASES, JSON.stringify(p, null, 1) + "\n");
 
 // Each part's phrases in a fixed order: English → the first id that uses it.
 export function catalogue(part) {
   const m = new Map();
+  if (part === "panels") { for (const en of panelPhrases()) m.set(en, en); return m; }
   const put = (id, en) => { if (!m.has(en)) m.set(en, id); };
   if (part === "meta") {
     for (const f of FAMILIES) for (const [id, en] of familyEntries(f)) put(id, en);
@@ -84,7 +97,7 @@ export function catalogue(part) {
 // The English a key stands for ("@x" is page wording).
 const english = (k) => (k.startsWith("@") && k.slice(1) in KIT_UI ? KIT_UI[k.slice(1)] : k);
 
-const file = (lang, part) => join(DIR, `${lang}.${part}.json`);
+const file = (lang, part) => part === "panels" ? join(PANELS, `${lang}.json`) : join(DIR, `${lang}.${part}.json`);
 const load = (lang, part) => (existsSync(file(lang, part)) ? JSON.parse(readFileSync(file(lang, part), "utf8")) : {});
 
 // Placeholders and tokens a translation must keep: {x} (a plural block counts as {x}), and {} as written.
@@ -109,15 +122,16 @@ if (cmd === "scan") {
 if (cmd === "check") {
   let bad = 0;
   if (JSON.stringify(scan()) !== JSON.stringify(phrasesFile())) { console.log("src/lib/kit/phrases.json is stale: run node scripts/kit-i18n.mjs scan"); bad++; }
-  const cats = Object.fromEntries(PARTS.map((p) => [p, catalogue(p)]));
-  for (const p of PARTS) console.log(`${p}: ${cats[p].size} phrases`);
+  const CHECKED = [...PARTS, "panels"];
+  const cats = Object.fromEntries(CHECKED.map((p) => [p, catalogue(p)]));
+  for (const p of CHECKED) console.log(`${p}: ${cats[p].size} phrases`);
   const waiting = [];
   for (const lang of LOCALES) {
     // A language nobody has started (both files {}) shows the English and
     // isn't counted against; once started it must be whole.
     if (PARTS.every((part) => !Object.keys(load(lang, part)).length)) { waiting.push(lang); continue; }
     const line = [];
-    for (const part of PARTS) {
+    for (const part of CHECKED) {
       const want = cats[part], have = load(lang, part);
       const missing = [...want.keys()].filter((k) => !have[k]);
       const extra = Object.keys(have).filter((k) => !k.startsWith("#") && !want.has(k));

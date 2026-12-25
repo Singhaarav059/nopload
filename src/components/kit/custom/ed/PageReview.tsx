@@ -1,4 +1,5 @@
 "use client";
+import { usePanels } from "@/components/panels";
 import { useState } from "react";
 import { PdfThumb } from "@/components/PdfThumb";
 import type { PageAudit } from "@/lib/office/topdf";
@@ -14,12 +15,13 @@ export function layoutInfo(root: HTMLElement): LayoutInfo {
   return { fonts: [...fonts], audit: [] };
 }
 export function PageReview({ file, source }: { file: Blob; source: LayoutInfo }) {
+  const pm = usePanels();
   const [pages, set] = useState<{ start: string; fonts: string[] }[]>([]);
   const [status, say] = useState("");
   const [focus, choose] = useState(0);
   async function read() {
     try {
-      say("Reading PDF…");
+      say(pm("Reading PDF…"));
       const { docFor } = await import("@/lib/pdf/thumbs");
       const doc = await docFor(file);
       const data = [];
@@ -36,14 +38,13 @@ export function PageReview({ file, source }: { file: Blob; source: LayoutInfo })
       }
       set(data);
       say(
-        data.length +
-          " PDF pages" +
+        pm("PDF pages: {n}", { n: data.length }) +
           (source.pages
-            ? " · " + source.pages + " source slides" + (source.pages === data.length ? "" : " · Page count changed")
+            ? " · " + pm("Source slides: {n}", { n: source.pages }) + (source.pages === data.length ? "" : " · " + pm("Page count changed"))
             : ""),
       );
     } catch {
-      say("PDF preview unavailable.");
+      say(pm("PDF preview unavailable."));
     }
   }
   const log = source.audit[focus];
@@ -62,23 +63,23 @@ export function PageReview({ file, source }: { file: Blob; source: LayoutInfo })
         if (e.currentTarget.open && !status) void read();
       }}
     >
-      <summary className="cursor-pointer">Check page breaks and fonts</summary>
+      <summary className="cursor-pointer">{pm("Check page breaks and fonts")}</summary>
       <p role="status">{status}</p>
-      <p>Editor fonts · {source.fonts.join(", ") || "None detected"}</p>
+      <p>{pm("Editor fonts")} · {source.fonts.join(", ") || pm("None detected")}</p>
       {pages.length > 0 && log && (
         <div data-font-report className="break-words">
           <strong>
-            Page {focus + 1} · {changes.length} font substitutions
+            {pm("Page {n}", { n: focus + 1 })} · {pm("{n} font substitutions", { n: changes.length })}
           </strong>
           {changes.map((change) => (
             <p key={change}>{change}</p>
           ))}
           {log.wider > 0 && (
-            <p>Check spacing on this page. {log.wider} text runs are wider than their original boxes.</p>
+            <p>{pm("Check spacing on this page. Text runs wider than their original boxes: {n}.", { n: log.wider })}</p>
           )}
-          {log.clipped > 0 && <p>Check page edges. {log.clipped} text or image boxes cross the page boundary.</p>}
-          {log.skipped.length > 0 && <p role="alert">Skipped during export · {log.skipped.join(", ")}</p>}
-          <p>Compared the requested layout fonts with embedded PDF faces. A fallback may cover only some characters.</p>
+          {log.clipped > 0 && <p>{pm("Check page edges. Text or image boxes that cross the page boundary: {n}.", { n: log.clipped })}</p>}
+          {log.skipped.length > 0 && <p role="alert">{pm("Skipped during export")} · {log.skipped.join(", ")}</p>}
+          <p>{pm("Compared the requested layout fonts with embedded PDF faces. A fallback may cover only some characters.")}</p>
         </div>
       )}
       {pages.length > 0 && (
@@ -92,11 +93,11 @@ export function PageReview({ file, source }: { file: Blob; source: LayoutInfo })
                 key={i}
                 onClick={() => choose(i)}
               >
-                Page {i + 1} · {page.start || "No extractable text"} · {page.fonts.join(", ")}
+                {pm("Page {n}", { n: i + 1 })} · {page.start || pm("No extractable text")} · {page.fonts.join(", ")}
               </button>
             ))}
           </div>
-          <PdfThumb file={file} page={focus} width={230} className="max-w-full" alt={"Exported page " + (focus + 1)} />
+          <PdfThumb file={file} page={focus} width={230} className="max-w-full" alt={pm("Exported page {n}", { n: focus + 1 })} />
         </div>
       )}
     </details>

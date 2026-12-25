@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
+import { pm } from "@/lib/panels/words";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "./I18n";
@@ -20,24 +22,24 @@ function validate(raw: string, trim: boolean, dedupe: boolean) {
         }
         inside = false;
         if (i + 1 < raw.length && ![d, "\n", "\r"].includes(raw[i + 1]))
-          return { error: "Unexpected text after closing quote at character " + (i + 2) };
+          return { error: pm("Unexpected text after closing quote at character {n}", { n: i + 2 }) };
       }
     } else if (c === '"') {
-      if (!field) return { error: "Unexpected quote at character " + (i + 1) };
+      if (!field) return { error: pm("Unexpected quote at character {n}", { n: i + 1 }) };
       inside = true;
       field = false;
     } else field = c === d || c === "\r" || c === "\n";
   }
-  if (inside) return { error: "Unclosed quoted field." };
+  if (inside) return { error: pm("Unclosed quoted field.") };
   const rows = parseCsv(raw, d);
-  if (!rows.length) return { error: "Enter at least a header row." };
+  if (!rows.length) return { error: pm("Enter at least a header row.") };
   const list = trim ? rows.map((r) => r.map((x) => x.trim())) : rows;
   const [head, ...body] = list;
   if (head.some((x) => !x.trim()) || new Set(head).size !== head.length)
-    return { error: "Use a distinct, nonempty name for each column." };
+    return { error: pm("Use a distinct, nonempty name for each column.") };
   const bad = body.findIndex((row) => row.length !== head.length);
   if (bad !== -1)
-    return { error: "Record " + (bad + 2) + " has " + body[bad].length + " fields. Expected " + head.length + "." };
+    return { error: pm("Record {row} has {got} fields. Expected {want}.", { row: bad + 2, got: body[bad].length, want: head.length }) };
   const seen = new Set<string>();
   const unique = dedupe
     ? body.filter((row) => {
@@ -49,19 +51,17 @@ function validate(raw: string, trim: boolean, dedupe: boolean) {
     : body;
   return {
     csv: toCsv([head, ...unique]),
-    summary:
-      body.length +
-      " data rows → " +
-      unique.length +
-      " rows · " +
-      head.length +
-      " columns · " +
-      (body.length - unique.length) +
-      " duplicates removed",
+    summary: pm("Data rows: {before} → {after} · Columns: {columns} · Duplicates removed: {gone}", {
+      before: body.length,
+      after: unique.length,
+      columns: head.length,
+      gone: body.length - unique.length,
+    }),
   };
 }
 export function WorkflowRoutes() {
   const { href } = useI18n();
+  const pm = usePanels();
   const [source, write] = useState("");
   const [trim, toggleTrim] = useState(false);
   const [dedupe, toggleDedupe] = useState(false);
@@ -69,12 +69,12 @@ export function WorkflowRoutes() {
   const ticket = useRef(0);
   return (
     <details className="card p-4 mt-4 min-w-0">
-      <summary className="cursor-pointer font-medium">Guided workflows</summary>
-      <div className="grid gap-3 mt-3 sm:grid-cols-2 text-sm">
-        <div className="grid gap-2 min-w-0">
-          <strong>Clean CSV → Validate → Spreadsheet</strong>
+      <summary className="cursor-pointer font-medium">{pm("Guided workflows")}</summary>
+      <div className="grid grid-cols-1 gap-3 mt-3 sm:grid-cols-2 text-sm">
+        <div className="grid grid-cols-1 gap-2 min-w-0">
+          <strong>{pm("Clean CSV → Validate → Spreadsheet")}</strong>
           <label>
-            Open CSV or TSV
+            {pm("Open CSV or TSV")}
             <input
               type="file"
               accept=".csv,.tsv"
@@ -85,20 +85,20 @@ export function WorkflowRoutes() {
                 const id = ++ticket.current;
                 set(undefined);
                 if (f.size > 5000000) {
-                  set({ error: "Choose a file under 5 MB for manual review." });
+                  set({ error: pm("Choose a file under 5 MB for manual review.") });
                   return;
                 }
                 try {
                   const raw = await f.text();
                   if (id === ticket.current) write(raw.replace(/^\ufeff/, ""));
                 } catch {
-                  if (id === ticket.current) set({ error: "Could not read file." });
+                  if (id === ticket.current) set({ error: pm("Could not read file.") });
                 }
               }}
             />
           </label>
           <textarea
-            aria-label="Source rows"
+            aria-label={pm("Source rows")}
             className="field min-h-28 font-mono"
             value={source}
             onChange={(e) => {
@@ -116,7 +116,7 @@ export function WorkflowRoutes() {
                 set(undefined);
               }}
             />{" "}
-            Trim surrounding spaces
+            {pm("Trim surrounding spaces")}
           </label>
           <label>
             <input
@@ -127,7 +127,7 @@ export function WorkflowRoutes() {
                 set(undefined);
               }}
             />{" "}
-            Remove duplicate rows
+            {pm("Remove duplicate rows")}
           </label>
           <button
             type="button"
@@ -135,12 +135,12 @@ export function WorkflowRoutes() {
             onClick={() =>
               set(
                 source.length > 5000000
-                  ? { error: "Paste fewer than 5 million characters." }
+                  ? { error: pm("Paste fewer than 5 million characters.") }
                   : validate(source, trim, dedupe),
               )
             }
           >
-            Validate rows
+            {pm("Validate rows")}
           </button>
           {result && <p role="status">{result.error ?? result.summary}</p>}
           {result?.csv && (
@@ -151,19 +151,18 @@ export function WorkflowRoutes() {
                 href={href("/spreadsheet-editor")}
                 onClick={() => setHandoff([new File([result.csv!], "cleaned.csv", { type: "text/csv" })])}
               >
-                Open validated spreadsheet
+                {pm("Open validated spreadsheet")}
               </Link>
             </>
           )}
         </div>
         <div>
-          <strong>Scan → Correct → Redact → PDF</strong>
+          <strong>{pm("Scan → Correct → Redact → PDF")}</strong>
           <p className="my-3">
-            Open a scanned PDF with proofreading enabled. Confirm each correction, then choose Continue to redaction.
-            Check the covered areas before saving.
+            {pm("Open a scanned PDF with proofreading enabled. Confirm each correction, then choose Continue to redaction. Check the covered areas before saving.")}
           </p>
           <Link className="btn btn-sm" href={href("/ocr-pdf")}>
-            Start with OCR
+            {pm("Start with OCR")}
           </Link>
         </div>
       </div>

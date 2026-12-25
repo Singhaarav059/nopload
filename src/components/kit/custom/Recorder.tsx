@@ -1,5 +1,6 @@
 "use client";
 
+import { pm } from "@/lib/panels/words";
 import { useEffect, useRef, useState } from "react";
 import { Circle, Mic, Monitor, Pause, Play, Square, Video } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
@@ -87,14 +88,14 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         const type = (r.mimeType || mime || (kind === "voice" ? "audio/webm" : "video/webm")).split(";")[0], ext = type.includes("mp4") ? (kind === "voice" ? "m4a" : "mp4") : type.includes("ogg") ? "ogg" : "webm";
         const blob = new Blob(chunks, { type }), stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
         const name = `${kind === "voice" ? "voice" : kind === "screen" ? "screen" : "webcam"}-${stamp}.${ext}`, note = `${fmtTime(clock.current.banked / 1000)} · ${(blob.size / 1048576).toFixed(1)} MB`;
-        if(!blob.size){ setErr("Recording ended before any data was captured."); cleanup(); return; }
+        if(!blob.size){ setErr(pm("Recording ended before any data was captured.")); cleanup(); return; }
         setOut(kind === "voice" ? { audio: blob, name, note } : { video: blob, name, note });
         cleanup();
       };
       // A camera or microphone permission can disappear independently.
       const interrupted = () => {
         if (stream.current !== s) return;
-        setErr("Recording interrupted. Check the partial recording before saving.");
+        setErr(pm("Recording interrupted. Check the partial recording before saving."));
         if (rec.current === r) stop(); else cleanup();
       };
       r.onerror = interrupted;

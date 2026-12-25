@@ -1,16 +1,18 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { Speech, saveTranscript } from "./Speech";
 import { useEffect, useRef, useState } from "react";
 
 type Detector = new () => { detect(c: HTMLCanvasElement): Promise<{ rawValue: string }[]> };
 export function CodeTest({ svg, expected }: { svg: string; expected: string }) {
+  const pm = usePanels();
   const [mm, size] = useState(35),
     [dpi, res] = useState(300);
   const [result, show] = useState("");
   const width = Math.round((mm * dpi) / 25.4);
   async function check() {
-    show("Reading rendered code…");
+    show(pm("Reading rendered code…"));
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     try {
       const img = new Image();
@@ -38,23 +40,23 @@ export function CodeTest({ svg, expected }: { svg: string; expected: string }) {
       }
       show(
         value === undefined
-          ? "Could not decode at this size in this browser."
+          ? pm("Could not decode at this size in this browser.")
           : value === expected || (/^\d{12}$/.test(expected) && value === "0" + expected)
-            ? "Decoded payload matches."
-            : "Decoded payload differs from the input.",
+            ? pm("Decoded payload matches.")
+            : pm("Decoded payload differs from the input."),
       );
     } catch {
-      show("Could not render this size. Try a smaller width.");
+      show(pm("Could not render this size. Try a smaller width."));
     } finally {
       URL.revokeObjectURL(url);
     }
   }
   return (
     <details className="text-[13px]">
-      <summary className="cursor-pointer">Check at print size</summary>
+      <summary className="cursor-pointer">{pm("Check at print size")}</summary>
       <div className="flex items-end flex-wrap gap-2 mt-2">
         <label>
-          Width (mm)
+          {pm("Width (mm)")}
           <input
             className="field w-24"
             type="number"
@@ -67,7 +69,7 @@ export function CodeTest({ svg, expected }: { svg: string; expected: string }) {
           />
         </label>
         <label>
-          Print DPI
+          {pm("Print DPI")}
           <input
             className="field w-24"
             type="number"
@@ -85,7 +87,7 @@ export function CodeTest({ svg, expected }: { svg: string; expected: string }) {
           disabled={mm <= 0 || dpi <= 0 || width < 1 || width > 2800}
           onClick={check}
         >
-          Test {width} px
+          {pm("Test {n} px", { n: width })}
         </button>
       </div>
       <p role="status">{result}</p>
@@ -94,6 +96,7 @@ export function CodeTest({ svg, expected }: { svg: string; expected: string }) {
 }
 
 export function ImageCheck({ blob, before }: { blob: Blob; before?: Blob }) {
+  const pm = usePanels();
   const [message, set] = useState("");
   async function inspect(b: Blob) {
     const { decode } = await import("@/lib/kit/lib/img");
@@ -122,8 +125,8 @@ export function ImageCheck({ blob, before }: { blob: Blob; before?: Blob }) {
       const { exifSummary } = await import("@/lib/kit/lib/exif");
       return [
         bm.width + " × " + bm.height,
-        transparent ? "contains transparency" : "opaque",
-        b.size.toLocaleString() + " bytes",
+        transparent ? pm("contains transparency") : pm("opaque"),
+        pm("{n} bytes", { n: b.size.toLocaleString() }),
         exifSummary(await b.arrayBuffer()),
       ].join(" · ");
     } finally {
@@ -135,16 +138,16 @@ export function ImageCheck({ blob, before }: { blob: Blob; before?: Blob }) {
       className="text-[13px] max-w-full"
       onToggle={(e) => {
         if (e.currentTarget.open && !message) {
-          set("Inspecting pixels…");
+          set(pm("Inspecting pixels…"));
           void (async () => {
             const output = await inspect(blob);
-            const input = before ? await inspect(before).catch(() => "Unavailable") : "";
-            set((input ? "Original · " + input + "\n" : "") + "Export · " + output);
-          })().catch(() => set("This image could not be inspected."));
+            const input = before ? await inspect(before).catch(() => pm("Unavailable")) : "";
+            set((input ? pm("Original") + " · " + input + "\n" : "") + pm("Export") + " · " + output);
+          })().catch(() => set(pm("This image could not be inspected.")));
         }
       }}
     >
-      <summary className="cursor-pointer">Pixels and metadata</summary>
+      <summary className="cursor-pointer">{pm("Pixels and metadata")}</summary>
       <p className="whitespace-pre-wrap break-words max-h-24 overflow-auto" role="status">
         {message}
       </p>
@@ -174,6 +177,7 @@ function subtitles(raw: string) {
   return result;
 }
 export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
+  const pm = usePanels();
   const [cues, load] = useState<Cue[]>([]);
   const [repeat, loop] = useState(false);
   const [max, more] = useState(50);
@@ -181,12 +185,12 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
   function play(start: number, end: number) {
     const v = ref.current!;
     if (Number.isFinite(v.duration) && start >= v.duration) {
-      say("This cue starts beyond the recording.");
+      say(pm("This cue starts beyond the recording."));
       return;
     }
     clip.current = { start, end };
     v.currentTime = start;
-    void v.play().catch(() => say("Could not start playback."));
+    void v.play().catch(() => say(pm("Could not start playback.")));
   }
   const ref = useRef<HTMLVideoElement>(null);
   const [state, say] = useState("");
@@ -214,7 +218,7 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
           const v = e.currentTarget;
           say(
             (v.videoWidth ? v.videoWidth + " × " + v.videoHeight + " · " : "") +
-              (Number.isFinite(v.duration) ? v.duration.toFixed(2) + " s" : "Ready"),
+              (Number.isFinite(v.duration) ? v.duration.toFixed(2) + " s" : pm("Ready")),
           );
         }}
         onTimeUpdate={(e) => {
@@ -227,7 +231,7 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
         onEnded={() => {
           if (repeat) play(clip.current.start, clip.current.end);
         }}
-        onError={() => say("Playback unavailable in this browser.")}
+        onError={() => say(pm("Playback unavailable in this browser."))}
       />
       <button
         type="button"
@@ -236,10 +240,10 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
           play(0, 5);
         }}
       >
-        Play first 5 seconds
+        {pm("Play first 5 seconds")}
       </button>
       <label>
-        <input type="checkbox" checked={repeat} onChange={(e) => loop(e.target.checked)} /> Loop preview
+        <input type="checkbox" checked={repeat} onChange={(e) => loop(e.target.checked)} /> {pm("Loop preview")}
       </label>
       {trim && (
         <>
@@ -248,16 +252,16 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
             done={(lines) => {
               load(lines);
               more(50);
-              say(lines.length + " timed lines");
+              say(pm("Timed lines: {n}", { n: lines.length }));
             }}
           />
           {cues.length > 0 && (
             <button type="button" className="btn btn-sm" onClick={() => saveTranscript(cues)}>
-              Save transcript (.vtt)
+              {pm("Save transcript (.vtt)")}
             </button>
           )}
           <label>
-            Load local subtitles (SRT or VTT)
+            {pm("Load local subtitles (SRT or VTT)")}
             <input
               className="block max-w-full"
               type="file"
@@ -268,15 +272,15 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
                 load([]);
                 more(50);
                 if (f.size > 2000000) {
-                  say("Choose a subtitle file smaller than 2 MB.");
+                  say(pm("Choose a subtitle file smaller than 2 MB."));
                   return;
                 }
                 try {
                   const lines = subtitles(await f.text());
                   load(lines);
-                  say(lines.length + " timed lines");
+                  say(pm("Timed lines: {n}", { n: lines.length }));
                 } catch {
-                  say("Could not read subtitles.");
+                  say(pm("Could not read subtitles."));
                 }
               }}
             />
@@ -292,22 +296,22 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
                   {x.start}s · {x.label}
                 </button>
                 <details className="min-w-0">
-                  <summary className="cursor-pointer">Correct text</summary>
+                  <summary className="cursor-pointer">{pm("Correct text")}</summary>
                   <textarea
-                    aria-label={"Line " + (i + 1)}
+                    aria-label={pm("Line {n}", { n: i + 1 })}
                     className="field w-full"
                     value={x.label}
                     onChange={(e) => load(cues.map((v, j) => (j === i ? { ...v, label: e.target.value } : v)))}
                   />
                 </details>
                 <button type="button" className="btn btn-sm" onClick={() => trim(x.start, x.end)}>
-                  Set trim
+                  {pm("Set trim")}
                 </button>
               </div>
             ))}
             {cues.length > max && (
               <button type="button" className="btn btn-sm" onClick={() => more(max + 50)}>
-                More lines
+                {pm("More lines")}
               </button>
             )}
           </div>
@@ -319,6 +323,7 @@ export function SamplePlayer({ blob, trim }: { blob: Blob; trim?: Trim }) {
 }
 
 export function Playback({ blob, input = false, trim }: { blob: Blob; input?: boolean; trim?: Trim }) {
+  const pm = usePanels();
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -328,7 +333,7 @@ export function Playback({ blob, input = false, trim }: { blob: Blob; input?: bo
       }}
     >
       <summary className="cursor-pointer">
-        {input ? "Check input playback" : "Preview first 5 seconds of export"}
+        {input ? pm("Check input playback") : pm("Preview first 5 seconds of export")}
       </summary>
       {open && <SamplePlayer blob={blob} trim={trim} />}
     </details>
@@ -337,9 +342,10 @@ export function Playback({ blob, input = false, trim }: { blob: Blob; input?: bo
 
 // Render a slightly wider view in an isolated image. Never attach imported markup to the page.
 export function SvgEdges({ svg }: { svg: string }) {
+  const pm = usePanels();
   const [message, set] = useState("");
   async function inspect() {
-    set("Checking edges…");
+    set(pm("Checking edges…"));
     let url = "";
     try {
       const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
@@ -372,17 +378,17 @@ export function SvgEdges({ svg }: { svg: string }) {
         if (pixels[i * 4 + 3] < 16) continue;
         const col = i % width,
           row = Math.floor(i / width);
-        if (col < pad - 1) edges.add("left");
-        if (row < pad - 1) edges.add("top");
-        if (col > width - pad) edges.add("right");
-        if (row > height - pad) edges.add("bottom");
+        if (col < pad - 1) edges.add(pm("left edge"));
+        if (row < pad - 1) edges.add(pm("top edge"));
+        if (col > width - pad) edges.add(pm("right edge"));
+        if (row > height - pad) edges.add(pm("bottom edge"));
       }
       set(
-        (edges.size ? "Possible clipping at " + [...edges].join(", ") + "." : "No overflow detected near the edges.") +
-          " This preview expands the viewBox. Percentage sizes, shadows and intentional bleed can affect the result.",
+        (edges.size ? pm("Possible clipping at: {edges}.", { edges: [...edges].join(", ") }) : pm("No overflow detected near the edges.")) +
+          " " + pm("This preview expands the viewBox. Percentage sizes, shadows and intentional bleed can affect the result."),
       );
     } catch {
-      set("Could not check the edges. A drawable SVG with a viewBox is required.");
+      set(pm("Could not check the edges. A drawable SVG with a viewBox is required."));
     } finally {
       if (url) URL.revokeObjectURL(url);
     }
@@ -390,7 +396,7 @@ export function SvgEdges({ svg }: { svg: string }) {
   return (
     <div>
       <button type="button" className="btn btn-sm" onClick={inspect}>
-        Check SVG edges
+        {pm("Check SVG edges")}
       </button>
       <p role="status">{message}</p>
     </div>

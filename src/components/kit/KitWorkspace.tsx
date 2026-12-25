@@ -1,10 +1,12 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
 import { afterSettle } from "@/lib/later";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { trackRun } from "@/lib/stats";
 import { CodeTest, Playback, ImageCheck, SvgEdges } from "./Inspect";
 import { InputCheck } from "./InputCheck";
+import { loadPanels } from "@/lib/panels/words";
 import { Review, conversionRisk } from "./Review";
 import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
 
@@ -91,7 +93,7 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
     rememberRecent(slug);
     let live = true;
     // The run-time wording (src/lib/kit/msg.ts) in this page's language, set before the tool shows.
-    LOADERS[family]().then((all) => { const t = all.find((x) => x.slug === slug); if (!live) return; setKitWords(strings, locale); setTool(t ? localizeTool(t, strings) : null); });
+    Promise.all([LOADERS[family](), loadPanels(locale)]).then(([all]) => { const t = all.find((x) => x.slug === slug); if (!live) return; setKitWords(strings, locale); setTool(t ? localizeTool(t, strings) : null); });
     return () => { live = false; };
   }, [slug, family, strings, locale]);
   useEffect(() => {
@@ -118,6 +120,7 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
 function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const { locale } = useI18n();
   const kui = (_: KitStrings | undefined, k: KitUiKey, v?: Record<string, string | number>) => kuiIn(s, k, v, locale);
+  const pm = usePanels();
   const privateMode = tool.family === "security" || tool.opts?.some(x=>x.type==="text" && x.secret);
   const mask = /^(password|passphrase|pin|secret|totp-secret|key-pair|ssh-key|rsa-key)-generator$/.test(tool.slug);
   const [clearCount,clearAgain]=useState(0);
@@ -464,8 +467,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
       <div className="kw-main">
         {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} info={info} />}
         {privateMode && <div className="flex flex-wrap items-center gap-2">
-          <button className="btn btn-sm" type="button" onClick={clearPrivate}>Clear private data</button>
-          <span className="text-[13px] text-muted">Clears this tool and its presets. Your clipboard stays unchanged.</span>
+          <button className="btn btn-sm" type="button" onClick={clearPrivate}>{pm("Clear private data")}</button>
+          <span className="text-[13px] text-muted">{pm("Clears this tool and its presets. Your clipboard stays unchanged.")}</span>
         </div>}
         {conv&&files.length>0&&files.some(f=>/^(audio|video|image)\//.test(f.type)||f.type==="application/pdf")&&<InputCheck key={String(o[conv.to])} files={files} to={String(o[conv.to])}/>}
         {risk && <p className="text-[13px] text-muted">{risk}</p>}
@@ -517,7 +520,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
           {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf.name}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
           {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {visibleOut && typeof visibleOut === "object" && "files" in visibleOut ? "The files done before stopping are below." : visibleOut ? "The result below is from before." : "Nothing was finished."}</p>}
           {mask && visibleOut != null && !(typeof visibleOut === "object" && "error" in visibleOut) ? <>
-            <button type="button" className="btn btn-sm" onClick={()=>reveal(revealed === visibleOut ? null : visibleOut)}>{revealed === visibleOut?"Hide result":"Reveal result"}</button>
+            <button type="button" className="btn btn-sm" onClick={()=>reveal(revealed === visibleOut ? null : visibleOut)}>{revealed === visibleOut?pm("Hide result"):pm("Reveal result")}</button>
             {revealed === visibleOut && <Result out={visibleOut} tool={tool}/>}
           </> : visibleOut != null && <Result out={visibleOut} tool={tool} />}
           {/* After a run the visitor started (a file tool, or one with its own button), not under live previews. */}
@@ -1041,6 +1044,7 @@ function TextOut({ text, name }: { text: string; name: string }) {
 
 function CssOut({ css, preview, inner }: { css: string; preview: string; inner?: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const pm = usePanels();
   const [surface,paint]=useState("");
   const [clipped,flag]=useState(false);
   useEffect(() => {
@@ -1058,8 +1062,8 @@ function CssOut({ css, preview, inner }: { css: string; preview: string; inner?:
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-4">
       <div><div style={surface?{background:surface}:undefined} className="checker grid min-h-[300px] min-w-0 grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden rounded-[16px] border border-line p-8"><div ref={box} className="max-w-full" /></div>
-      <div className="mt-2 flex gap-2 flex-wrap">{[["","Grid"],["#fff","Light"],["#14161a","Dark"]].map(([color,label])=><button key={label} type="button" className="btn btn-sm" aria-pressed={color===surface} onClick={()=>paint(color)}>{label}</button>)}</div>
-      {clipped&&<p role="status">Part of the design extends outside the preview.</p>}</div>
+      <div className="mt-2 flex gap-2 flex-wrap">{[["",pm("Grid")],["#fff",pm("Light")],["#14161a",pm("Dark")]].map(([color,label])=><button key={label} type="button" className="btn btn-sm" aria-pressed={color===surface} onClick={()=>paint(color)}>{label}</button>)}</div>
+      {clipped&&<p role="status">{pm("Part of the design extends outside the preview.")}</p>}</div>
       <div className="card min-w-0 p-3">
         <div className="mb-2 flex items-center justify-between text-[13px] text-muted">CSS <CopyBtn text={css} /></div>
         <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-surface-2 p-3 font-mono text-[13px]">{css}</pre>

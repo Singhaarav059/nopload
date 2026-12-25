@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanels } from "@/components/panels";
+import { pm } from "@/lib/panels/words";
 import { useRef, useState } from "react";
 import type { KitTool, Out, Vals } from "@/lib/kit/types";
 import { runKitTool, shownOpts } from "@/lib/kit/types";
@@ -17,16 +19,16 @@ export function downloadReport(filename: string, data: unknown) {
 
 export function conversionRisk(to: string, from: string) {
   if (!to || to === from) return "";
-  if (/^(jpg|jpeg|bmp)$/.test(to)) return "Transparency will be flattened. Check edges against the background.";
+  if (/^(jpg|jpeg|bmp)$/.test(to)) return pm("Transparency will be flattened. Check edges against the background.");
   if (/^(png|webp|avif|gif|jxl|ico|icns|tga)$/.test(to))
-    return "Check colour, animation and metadata before replacing the original.";
-  if (/^(csv|tsv|txt|text|md|markdown)$/.test(to)) return "Plain text can lose layout, formulas and nested fields.";
+    return pm("Check colour, animation and metadata before replacing the original.");
+  if (/^(csv|tsv|txt|text|md|markdown)$/.test(to)) return pm("Plain text can lose layout, formulas and nested fields.");
   if (/^(mp3|wav|flac|m4a|ogg|aac|opus)$/.test(to))
-    return "Only the audio track will be exported. Check the channel and sample rate settings.";
+    return pm("Only the audio track will be exported. Check the channel and sample rate settings.");
   if (/^(webm|mp4|mov|mkv)$/.test(to))
-    return "Some tracks may need re-encoding. Check sound and playback before sharing.";
+    return pm("Some tracks may need re-encoding. Check sound and playback before sharing.");
   if (/^(pdf|docx|epub|html|rtf)$/.test(to))
-    return "Check fonts, page breaks and embedded objects in the exported document.";
+    return pm("Check fonts, page breaks and embedded objects in the exported document.");
   return "";
 }
 
@@ -142,6 +144,7 @@ async function differences(a: string, b: string, refine = false): Promise<Edit[]
   return edits;
 }
 function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => void }) {
+  const pm = usePanels();
   const [edits, setEdits] = useState<Edit[]>([]);
   const [index, go] = useState(0);
   const [accepted, choose] = useState(new Set<number>());
@@ -164,13 +167,13 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
           type="button"
           className="btn btn-sm"
           onClick={async () => {
-            say("Comparing…");
+            say(pm("Comparing…"));
             const list = await differences(a, b);
             setEdits(list);
-            say(list.length ? "" : "No changes");
+            say(list.length ? "" : pm("No changes"));
           }}
         >
-          Review changes
+          {pm("Review changes")}
         </button>
       )}
       <span role="status">{notice}</span>
@@ -178,13 +181,13 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
         <>
           <div className="flex flex-wrap gap-2 items-center">
             <button type="button" className="btn btn-sm" onClick={() => jump(index - 1)}>
-              Previous
+              {pm("Previous")}
             </button>
             <span aria-live="polite">
               {index + 1} / {edits.length}
             </span>
             <button type="button" className="btn btn-sm" onClick={() => jump(index + 1)}>
-              Next
+              {pm("Next")}
             </button>
             <span>Alt + ↑ / ↓</span>
           </div>
@@ -203,7 +206,7 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
                     !fine.length ||
                     (fine.length === 1 && fine[0].before === edit.before && fine[0].after === edit.after)
                   ) {
-                    say("No finer changes found within the comparison limit.");
+                    say(pm("No finer changes found within the comparison limit."));
                     return;
                   }
                   const next = edits.slice();
@@ -219,7 +222,7 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
                   say("");
                 }}
               >
-                Refine change
+                {pm("Refine change")}
               </button>
             )}
             <button
@@ -227,7 +230,7 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
               className="btn btn-sm"
               onClick={(e) => selectInput(e.currentTarget, edit.start, edit.start + edit.before.length)}
             >
-              Show in source
+              {pm("Show in source")}
             </button>
             <button
               type="button"
@@ -239,7 +242,7 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
                 choose(next);
               }}
             >
-              {accepted.has(index) ? "Undo acceptance" : "Accept change"}
+              {accepted.has(index) ? pm("Undo acceptance") : pm("Accept change")}
             </button>
             <button
               type="button"
@@ -257,7 +260,7 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
                 apply(value + a.slice(last));
               }}
             >
-              Apply {accepted.size} to source
+              {pm("Apply {n} to source", { n: accepted.size })}
             </button>
           </div>
         </>
@@ -267,6 +270,7 @@ function Changes({ a, b, apply }: { a: string; b: string; apply: (s: string) => 
 }
 
 export function Review({ tool, o, text, text2, out, setText, files, status, retry }: Props) {
+  const pm = usePanels();
   const [version, reset] = useState({ text, text2, out, o, n: 0 });
   if (version.text !== text || version.text2 !== text2 || version.out !== out || version.o !== o)
     reset({ text, text2, out, o, n: version.n + 1 });
@@ -342,7 +346,7 @@ export function Review({ tool, o, text, text2, out, setText, files, status, retr
             remember(undefined);
           }}
         >
-          Undo source edit
+          {pm("Undo source edit")}
         </button>
       )}
       {problem && (
@@ -352,11 +356,11 @@ export function Review({ tool, o, text, text2, out, setText, files, status, retr
             type="button"
             onClick={(e) => selectInput(e.currentTarget, problem.start, problem.start + 1)}
           >
-            Go to line {problem.line}, column {problem.column}
+            {pm("Go to line {line}, column {column}", { line: problem.line, column: problem.column })}
           </button>
           {problem.fix !== undefined && (
             <button className="btn btn-sm" type="button" onClick={() => apply(problem.fix!)}>
-              Remove {JSON.stringify(text[problem.start])} and validate
+              {pm("Remove {what} and validate", { what: JSON.stringify(text[problem.start]) })}
             </button>
           )}
         </div>
@@ -386,28 +390,27 @@ export function Review({ tool, o, text, text2, out, setText, files, status, retr
                 progress: () => {},
               });
               const back = textOf(r);
-              if (back === undefined) say("Reverse conversion did not produce comparable text.");
-              else if (back === text) say("Exact match after converting back.");
+              if (back === undefined) say(pm("Reverse conversion did not produce comparable text."));
+              else if (back === text) say(pm("Exact match after converting back."));
               else {
                 let i = 0;
                 while (i < text.length && text[i] === back[i]) i++;
                 say(
-                  "First difference at character " +
-                    (i + 1) +
-                    ". Original " +
-                    JSON.stringify(text.slice(i, i + 40)) +
-                    " · Returned " +
-                    JSON.stringify(back.slice(i, i + 40)),
+                  pm("First difference at character {n}. Original {before} · Returned {after}", {
+                    n: i + 1,
+                    before: JSON.stringify(text.slice(i, i + 40)),
+                    after: JSON.stringify(back.slice(i, i + 40)),
+                  }),
                 );
               }
             } catch {
-              say("Reverse conversion unavailable for these settings.");
+              say(pm("Reverse conversion unavailable for these settings."));
             } finally {
               setPending(false);
             }
           }}
         >
-          Convert back and compare
+          {pm("Convert back and compare")}
         </button>
       )}
       {tool.family === "business" && typeof o.items === "string" && tool.slug !== "packing-slip" && (
@@ -415,19 +418,19 @@ export function Review({ tool, o, text, text2, out, setText, files, status, retr
       )}
       {calc && (
         <details>
-          <summary className="cursor-pointer">Inputs and result</summary>
+          <summary className="cursor-pointer">{pm("Inputs and result")}</summary>
           <pre className="whitespace-pre-wrap break-words max-h-56 overflow-auto">{example}</pre>
           <button
             type="button"
             className="btn btn-sm"
             onClick={() =>
               navigator.clipboard.writeText(example).then(
-                () => say("Copied"),
-                () => say("Clipboard unavailable"),
+                () => say(pm("Copied")),
+                () => say(pm("Clipboard unavailable")),
               )
             }
           >
-            Copy example
+            {pm("Copy example")}
           </button>
         </details>
       )}
@@ -438,11 +441,11 @@ export function Review({ tool, o, text, text2, out, setText, files, status, retr
             className="btn btn-sm"
             onClick={() => downloadReport(tool.slug + "-manifest.json", { tool: tool.slug, inputs: rows })}
           >
-            Save batch report
+            {pm("Save batch report")}
           </button>
           {failed.length > 0 && tool.input === "files" && (
             <button type="button" className="btn btn-sm" onClick={() => void retry(failed)}>
-              Retry failed ({failed.length})
+              {pm("Retry failed ({n})", { n: failed.length })}
             </button>
           )}
         </div>
@@ -453,6 +456,7 @@ export function Review({ tool, o, text, text2, out, setText, files, status, retr
 }
 
 function InvoiceTrace({ o }: { o: Vals }) {
+  const pm = usePanels();
   const [check, set] = useState<(options: Vals) => string>();
   return (
     <details
@@ -460,13 +464,14 @@ function InvoiceTrace({ o }: { o: Vals }) {
         if (e.currentTarget.open && !check) void import("@/lib/kit/business").then((m) => set(() => m.invoiceTrace));
       }}
     >
-      <summary className="cursor-pointer">Check line rounding and total</summary>
+      <summary className="cursor-pointer">{pm("Check line rounding and total")}</summary>
       <pre className="max-h-56 overflow-auto whitespace-pre-wrap">{check?.(o)}</pre>
     </details>
   );
 }
 
 function Schema({ a, b, from, to }: { a: string; b: string; from: string; to: string }) {
+  const pm = usePanels();
   const [shown, more] = useState(50);
   const [data, set] = useState<ReturnType<typeof import("@/lib/kit/lib/row-review").rowReview>>();
   return (
@@ -480,19 +485,19 @@ function Schema({ a, b, from, to }: { a: string; b: string; from: string; to: st
           } catch {
             set({
               summary:
-                "Use JSON objects, JSON Lines or a rectangular CSV/TSV with unique headers, up to 2 million characters combined.",
+                pm("Use JSON objects, JSON Lines or a rectangular CSV/TSV with unique headers, up to 2 million characters combined."),
               jumps: [],
             });
           }
         }}
       >
-        Compare fields and rows
+        {pm("Compare fields and rows")}
       </button>
       {data && (
         <div className="max-h-56 overflow-auto break-words" data-row-report>
           <p>{data.summary}</p>
           {data.jumps.length > 0 && (
-            <p>First {Math.min(data.jumps.length, shown)} differences. Select one to see its source record.</p>
+            <p>{pm("Differences shown: {n}. Select one to see its source record.", { n: Math.min(data.jumps.length, shown) })}</p>
           )}
           {data.jumps.slice(0, shown).map((x, i) => (
             <button
@@ -506,7 +511,7 @@ function Schema({ a, b, from, to }: { a: string; b: string; from: string; to: st
           ))}
           {data.jumps.length > shown && (
             <button type="button" className="btn btn-sm" onClick={() => more((n) => n + 50)}>
-              More differences
+              {pm("More differences")}
             </button>
           )}
         </div>
@@ -519,28 +524,28 @@ function formula(slug: string, o: Vals) {
   const { a, b, c, p, r, y } = o;
   switch (slug) {
     case "percentage-calculator":
-      return `Percentage of value = ${a} ÷ 100 × ${b}`;
+      return `${pm("Percentage of value")} = ${a} ÷ 100 × ${b}`;
     case "percentage-change":
-      return `Change (%) = (${b} − ${a}) ÷ |${a}| × 100`;
+      return `${pm("Change (%)")} = (${b} − ${a}) ÷ |${a}| × 100`;
     case "proportion-calculator":
       return `x = ${b} × ${c} ÷ ${a}`;
     case "ratio-calculator":
-      return `Scaled B = ${b} × ${c} ÷ ${a}`;
+      return `${pm("Scaled B")} = ${b} × ${c} ÷ ${a}`;
     case "cagr-calculator":
-      return `Annual growth (%) = ((${b} ÷ ${a}) ^ (1 ÷ ${y}) − 1) × 100`;
+      return `${pm("Annual growth (%)")} = ((${b} ÷ ${a}) ^ (1 ÷ ${y}) − 1) × 100`;
     case "emi-calculator":
     case "loan-calculator": {
       const months = slug === "loan-calculator" ? Math.round(Number(y) * 12) : Number(o.m);
       return Number(r) === 0
-        ? `Monthly payment = ${p} ÷ ${months}`
-        : `Monthly rate i = ${r} ÷ 1200\nMonthly payment = ${p} × i ÷ (1 − (1 + i) ^ (−${months}))`;
+        ? `${pm("Monthly payment")} = ${p} ÷ ${months}`
+        : `${pm("Monthly rate i")} = ${r} ÷ 1200\n${pm("Monthly payment")} = ${p} × i ÷ (1 − (1 + i) ^ (−${months}))`;
     }
     case "discount-calculator":
-      return `Final price = ${p} × (1 − ${o.d}/100) × (1 − ${o.d2}/100) × (1 + ${o.tax}/100)`;
+      return `${pm("Final price")} = ${p} × (1 − ${o.d}/100) × (1 − ${o.d2}/100) × (1 + ${o.tax}/100)`;
     case "tip-calculator":
-      return `Share = ${o.bill} × (1 + ${o.tip}/100) ÷ ${o.people}${o.round ? " rounded up" : ""}`;
+      return `${pm("Share per person")} = ${o.bill} × (1 + ${o.tip}/100) ÷ ${o.people}${o.round ? ` (${pm("rounded up")})` : ""}`;
     case "vat-calculator":
-      return o.mode === "incl" ? `Net = ${p} ÷ (1 + ${r}/100)` : `Gross = ${p} × (1 + ${r}/100)`;
+      return o.mode === "incl" ? `${pm("Net")} = ${p} ÷ (1 + ${r}/100)` : `${pm("Gross")} = ${p} × (1 + ${r}/100)`;
     default:
       return "";
   }
