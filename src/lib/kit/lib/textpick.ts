@@ -180,7 +180,16 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
         }
       }
       if (ring) {
-        const candidate = fromSeed(seed, ring);
+        // Level words already found stay as they are unless the ring runs through their own letters:
+        // three stray letters near a short word always lie on some circle.
+        const own = best && !best.arc && !best.angle ? best.parts : [];
+        const kept = own.filter(([x0, y0, x1, y1]) => ring!.parts.some((c) => c.cx >= x0 - 1 && c.cx <= x1 + 1 && c.cy >= y0 - 1 && c.cy <= y1 + 1)).length;
+        // And four or more letters standing on one flat baseline are a level line: on a circle the
+        // outer ones would stand off it.
+        const feet = own.map((q) => q[3]).sort((a, b) => a - b), foot = feet[feet.length >> 1];
+        const off = feet.map((v) => Math.abs(v - foot)).sort((a, b) => a - b);
+        const level = feet.length >= 4 && off[Math.floor(off.length * 0.6)] <= Math.max(1, h * 0.06);
+        const candidate = !level && kept >= own.length * 0.8 ? fromSeed(seed, ring) : null;
         if (candidate && (!best || candidate.letters >= best.letters + 2 || (ring.arc.R < 0 && !best.arc && candidate.letters >= best.letters))) best = candidate;
       }
     }
