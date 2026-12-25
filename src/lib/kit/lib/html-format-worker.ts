@@ -171,15 +171,15 @@ async function embedded(text:string,t:Parsed,o:Options){
    const scriptType=rawType===undefined?(lang?"text/"+lang:"text/javascript"):rawType===""?"text/javascript":rawType;
    const asciiTrim=(v:string)=>v.replace(/^[\t\n\r\f ]+|[\t\n\r\f ]+$/g,"");
    const classic=jsMime.has(scriptType.toLowerCase())||(rawType!==undefined&&jsMime.has(asciiTrim(rawType).toLowerCase()));
-   const module=scriptType.toLowerCase()==="module";
+   const isModule=scriptType.toLowerCase()==="module";
    let code:string|undefined;
    if(n.tagName==="style"&&o.css&&(rawType===undefined||rawType===""||rawType.toLowerCase()==="text/css")){
      const {transformCss}=await import("./css-format-worker");
      code=transformCss({text:source,mode:"minify",indent:"",sort:false,keep:true,short:false});
    }
-   if(n.tagName==="script"&&o.js&&!attr("src")&&(classic||module)){
+   if(n.tagName==="script"&&o.js&&!attr("src")&&(classic||isModule)){
      const {minify}=await import("terser");
-     const v=await minify(source,{compress:false,mangle:false,module,format:{comments:/^!/,inline_script:true}});
+     const v=await minify(source,{compress:false,mangle:false,module:isModule,format:{comments:/^!/,inline_script:true}});
      if(v.code===undefined)throw Error("JavaScript parser produced no output.");code=v.code;
    }
    if(code!==undefined){
