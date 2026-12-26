@@ -10,7 +10,7 @@
 // codes without one (Code 39, ITF) and UPC-E, whose only check is its digit
 // parity, must read the same on two lines, so a stray pattern isn't reported.
 
-import { digit, G, L, runsOf, scanRuns } from "./ean";
+import { digit, G, L, readBlurred, runsOf, scanRuns } from "./ean";
 
 export type Format = "ean_13" | "upc_a" | "ean_8" | "upc_e" | "code_128" | "code_93" | "code_39" | "itf";
 export type Barcode1d = { value: string; format: Format };
@@ -292,6 +292,22 @@ export function decodeBarcode1d(data: Uint8ClampedArray, w: number, h: number): 
       const key = `${code.format}:${code.value}`, n = (seen.get(key) ?? 0) + 1;
       if (n >= 2) return code;
       seen.set(key, n);
+    }
+  }
+  // Nothing with clear edges: a shop code out of focus, read by its digits' shapes. Two lines must agree.
+  const blurred = new Map<string, number>();
+  for (const vertical of [false, true]) {
+    const len = vertical ? h : w, across = vertical ? w : h, line = new Float32Array(len);
+    for (const f of [0.5, 0.42, 0.58, 0.34, 0.66]) {
+      const at = Math.min(across - 1, Math.round(f * across));
+      const rows = [at - 2, at - 1, at, at + 1, at + 2].filter((k) => k >= 0 && k < across);
+      line.fill(0);
+      for (const k of rows) for (let i = 0; i < len; i++) line[i] += (vertical ? grey(k, i) : grey(i, k)) / rows.length;
+      const hit = readBlurred(line);
+      if (!hit) continue;
+      const n = (blurred.get(hit.value) ?? 0) + 1;
+      if (n >= 2) return hit;
+      blurred.set(hit.value, n);
     }
   }
   return null;

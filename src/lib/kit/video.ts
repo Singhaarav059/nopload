@@ -8,7 +8,7 @@ import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure
 import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
 import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
-import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
+import { decodeAudio, fmtTime, parseTime, recorderMime, reencode, render, stretch } from "./lib/audio";
 import { editTimestamp } from "./lib/timestamps";
 import { parseSubs } from "./lib/subtitle-cues";
 export { parseSubs } from "./lib/subtitle-cues";
@@ -599,6 +599,54 @@ function wrap(g: OffscreenCanvasRenderingContext2D, text: string, max: number, p
 }
 
 // ── The older tools, moved onto the engine (same settings, more of them) ─────
+// A video at another speed, or null when this browser can't encode it (or the sound is too long to hold).
+async function changeSpeed(file: File, o: Vals, progress: (p: number) => void, signal?: AbortSignal): Promise<Out | null> {
+  const fmt: VideoFormatId = o.fmt === "mp4" ? "mp4" : "webm", codec = await encodableCodec(fmt), k = +o.s;
+  if (!codec || !(k > 0)) return null;
+  const info = await probeVideo(file).catch(() => null);
+  if (!info?.width || !(info.duration > 0)) return null;
+  const m = await lib(), sound = !o.mute && info.hasAudio, acodec = fmt === "webm" ? "opus" : "aac";
+  if (sound) {
+    if (info.duration > 30 * 60) return null;
+    if (acodec === "aac") (await import("@mediabunny/aac-encoder")).registerAacEncoder();
+    if (!(await m.canEncodeAudio(acodec))) return null;
+  }
+  const W = Math.max(2, info.width - (info.width % 2)), H = Math.max(2, info.height - (info.height % 2));
+  const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
+  try {
+    const v = await input.getPrimaryVideoTrack();
+    if (!v || !(await v.canDecode())) return null;
+    const start = await v.getFirstTimestamp(), length = info.duration / k;
+    let track: AudioBuffer | null = null;
+    if (sound) {
+      const src = await stereo48(await decodeAudio(file));
+      track = o.pitch === false ? await render(src, { playbackRate: k }) : stretch(src, k);
+    }
+    const output = new m.Output({ format: formatOf(m, fmt), target: new m.BufferTarget() });
+    const cv = new OffscreenCanvas(W, H), g = cv.getContext("2d")!;
+    // Sped up, the frame rate stays the original's (at most 60): the pictures in between are left out.
+    const fps = Math.min(60, info.fps || 30);
+    const vs = new m.CanvasSource(cv, { codec, bitrate: +o.q || 3_000_000 });
+    output.addVideoTrack(vs, { frameRate: fps });
+    const as = track ? new m.AudioBufferSource({ codec: acodec, bitrate: 160_000 }) : null;
+    if (as) output.addAudioTrack(as);
+    await output.start();
+    if (as && track) await as.add(track);
+    let n = 0;
+    for await (const fr of new m.CanvasSink(v, { width: W, height: H, fit: "fill", poolSize: 2 }).canvases()) {
+      if (signal?.aborted) throw new Error(km("Stopped."));
+      const at = Math.max(0, (fr.timestamp - start) / k), until = at + fr.duration / k;
+      if (k <= 1) { g.drawImage(fr.canvas, 0, 0); await vs.add(at, fr.duration / k); }
+      else for (; n / fps < until - 1e-6; n++) { g.drawImage(fr.canvas, 0, 0); await vs.add(n / fps, 1 / fps); }
+      progress(Math.min(0.99, until / length));
+    }
+    await output.finalize();
+    progress(1);
+    const blob = new Blob([(output.target as InstanceType<typeof m.BufferTarget>).buffer!], { type: VIDEO_FORMATS[fmt].mime });
+    return { video: blob, name: `${base(file.name)}-${o.s}x.${extFor(fmt)}`, note: bytes(blob.size) };
+  } finally { input.dispose(); }
+}
+
 export function upgradeVideo(tools: KitTool[]) {
   const find = (s: string) => tools.find((t) => t.slug === s);
   const conv = find("video-converter"), gif = find("video-to-gif"), audio = find("extract-audio-from-video");
@@ -637,6 +685,13 @@ export function upgradeVideo(tools: KitTool[]) {
         return [{ name: `${base(f.name)}.${extFor(e.format!)}`, blob: r.blob, original: f, detail: r.note || undefined }];
       }, "converted-videos.zip");
     };
+  }
+  const speed = find("video-speed-changer");
+  if (speed) {
+    const old = speed.run!;
+    // The recorder plays the video through and records it: in Safari the sound came out longer than
+    // the picture. Here each picture gets its new time and the sound is made to the exact length.
+    speed.run = async (c) => (await changeSpeed(c.files[0], c.o, c.progress, c.signal)) ?? old(c);
   }
   const trim = find("video-trimmer");
   if (trim) {

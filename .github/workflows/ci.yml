@@ -33,6 +33,8 @@ jobs:
       - run: npm run lint
       - name: Spreadsheet calculation (deep references and cycles)
         run: node --test tests/qa/sheet-formulas.mjs
+      - name: Barcode reader for Safari and Firefox (sharp, blurred, none there)
+        run: npm run test:ean && npm run test:barcode1d && node --test tests/barcode-blur.mjs
       - name: Hand-over to tools (Open with, share sheet)
         run: npm run test:handoff
       # Record translation failures now, but finish the independent server

@@ -126,6 +126,129 @@ export function scanRuns(runs: number[], startDark: boolean): Barcode | null {
   return null;
 }
 
+// ---- Out-of-focus codes ----
+// Blurred until the thin bars run together there are no edges to measure, but each digit is one
+// of a few known shapes: blurred the same way, the right ones still fit the line best. Every
+// digit starts and ends with a known bar or space, so its neighbours don't have to be guessed.
+const S = 4; // samples per module
+const BLURS = [0.35, 0.5, 0.65, 0.8, 1]; // sigma, in modules
+const bitsOf = (widths: number[], first: 0 | 1) => widths.flatMap((n, i) => Array<number>(n).fill((first + i) % 2));
+function smear(bits: number[], sigma: number, before: number[], after: number[]): Float32Array {
+  const all = [...before, ...bits, ...after], out = new Float32Array(bits.length * S);
+  for (let i = 0; i < out.length; i++) {
+    const at = before.length + (i + 0.5) / S;
+    let v = 0, n = 0;
+    for (let k = 0; k < all.length; k++) { const d = (k + 0.5 - at) / sigma, g = Math.exp(-0.5 * d * d); v += g * all[k]; n += g; }
+    out[i] = v / n;
+  }
+  return out;
+}
+type Shapes = { left: Float32Array[]; right: Float32Array[]; start: Float32Array; middle: Float32Array; end: Float32Array };
+let shapes: Shapes[] | null = null;
+const shapesOf = () => (shapes ??= BLURS.map((b) => ({
+  // 0–9 as L, then 0–9 as G; the right half as R.
+  left: [...L, ...G].map((w) => smear(bitsOf(w, 0), b, [0.5, 1], [0, 0.5])),
+  right: L.map((w) => smear(bitsOf(w, 1), b, [0.5, 0], [1, 0.5])),
+  start: smear([1, 0, 1], b, [0, 0, 0], [0, 0.5]),
+  middle: smear([0, 1, 0, 1, 0], b, [0.5, 1], [1, 0.5]),
+  end: smear([1, 0, 1], b, [0.5, 0], [0, 0, 0]),
+})));
+
+type Soft = { sse: number; left: number[]; right: number[] };
+// One placing of the code on the line (its first bar at x0, its last ending at x1).
+function fitAt(ink: Float32Array, x0: number, x1: number, half: 6 | 4, sh: Shapes, obs: Float32Array, limit: number): Soft | null {
+  const step = (x1 - x0) / obs.length;
+  for (let i = 0; i < obs.length; i++) {
+    const x = x0 + (i + 0.5) * step - 0.5, k = Math.floor(x), f = x - k;
+    obs[i] = (ink[k] ?? 0) * (1 - f) + (ink[k + 1] ?? 0) * f;
+  }
+  let sse = 0, at = 0;
+  const off = (t: Float32Array) => { let e = 0; for (let i = 0; i < t.length; i++) { const d = obs[at + i] - t[i]; e += d * d; } return e; };
+  const pick = (set: Float32Array[]) => {
+    let best = -1, err = Infinity;
+    for (let k = 0; k < set.length; k++) { const e = off(set[k]); if (e < err) { err = e; best = k; } }
+    sse += err; at += 7 * S;
+    return best;
+  };
+  const left: number[] = [], right: number[] = [];
+  sse += off(sh.start); at += 3 * S;
+  for (let k = 0; k < half; k++) { left.push(pick(sh.left)); if (sse > limit) return null; }
+  sse += off(sh.middle); at += 5 * S;
+  for (let k = 0; k < half; k++) { right.push(pick(sh.right)); if (sse > limit) return null; }
+  sse += off(sh.end);
+  return sse > limit ? null : { sse, left, right };
+}
+
+// The dark stretches of a line that could be a whole code: quiet either side, no wide gap within.
+function stretches(row: Float32Array): [number, number][] {
+  const w = row.length, reach = Math.max(8, Math.round(w / 8));
+  let lo = 255, hi = 0;
+  for (const v of row) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (hi - lo < 60) return [];
+  const bars: [number, number][] = [];
+  for (let x = 0; x < w; x++) {
+    let top = 0;
+    for (let k = Math.max(0, x - reach); k <= Math.min(w - 1, x + reach); k += 2) if (row[k] > top) top = row[k];
+    if (row[x] >= top - 0.2 * (hi - lo)) continue;
+    const last = bars[bars.length - 1];
+    if (last && last[1] === x) last[1] = x + 1; else bars.push([x, x + 1]);
+  }
+  const out = new Map<string, [number, number]>();
+  const gaps = [...new Set(bars.slice(1).map((b, i) => b[0] - bars[i][1]))].sort((a, b) => b - a).slice(0, 8);
+  for (const wide of [Infinity, ...gaps]) {
+    let from = 0;
+    for (let i = 1; i <= bars.length; i++) {
+      if (i < bars.length && bars[i][0] - bars[i - 1][1] < wide) continue;
+      const a = bars[from][0], b = bars[i - 1][1], quiet = (4.5 * (b - a)) / 95;
+      if (i - from >= 8 && b - a >= 95 * 1.2 && (from === 0 || a - bars[from - 1][1] >= quiet) && (i === bars.length || bars[i][0] - b >= quiet)) out.set(`${a}-${b}`, [a, b]);
+      from = i;
+    }
+  }
+  return [...out.values()].slice(0, 4);
+}
+
+// The shop code on one line of grey levels, by its digits' blurred shapes; both ways round.
+export function readBlurred(row: Float32Array): Barcode | null {
+  for (const [a, b] of stretches(row)) {
+    // Ink from 0 (the paper, lit evenly from one quiet zone to the other) to 1 (the darkest bar).
+    const w = row.length, pad = Math.max(3, Math.round((b - a) / 30));
+    const paper = (from: number, to: number) => { let v = 0; for (let x = Math.max(0, from); x < Math.min(w, to); x++) v = Math.max(v, row[x]); return v; };
+    const wa = paper(a - pad, a) || paper(a, b), wb = paper(b, b + pad) || paper(a, b);
+    let dark = 255;
+    for (let x = a; x < b; x++) dark = Math.min(dark, row[x]);
+    const ink = new Float32Array(w);
+    for (let x = 0; x < w; x++) { const p = wa + (wb - wa) * Math.min(1, Math.max(0, (x - a) / (b - a))); ink[x] = Math.min(1, Math.max(0, (p - row[x]) / Math.max(1, p - dark))); }
+    for (const flip of [false, true]) {
+      const line = flip ? Float32Array.from(ink).reverse() : ink, from = flip ? w - b : a, to = flip ? w - a : b;
+      for (const half of [6, 4] as const) {
+        const modules = half === 6 ? 95 : 67, unit = (to - from) / modules, obs = new Float32Array(modules * S);
+        let best: Soft & { x0: number; x1: number; sh: Shapes } | null = null;
+        const look = (x0: number, x1: number, sh: Shapes) => {
+          // (0.02 a sample: a fit worse than that isn't this kind of code.)
+          const r = fitAt(line, x0, x1, half, sh, obs, Math.min(best?.sse ?? Infinity, obs.length * 0.02));
+          if (r) best = { ...r, x0, x1, sh };
+        };
+        for (const sh of shapesOf()) for (let i = -1; i <= 3; i++) for (let j = -1; j <= 3; j++) look(from + i * unit * 0.5, to - j * unit * 0.5, sh);
+        const near = best as (Soft & { x0: number; x1: number; sh: Shapes }) | null;
+        if (!near) continue;
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) look(near.x0 + i * unit * 0.12, near.x1 + j * unit * 0.12, near.sh);
+        const hit = best as unknown as Soft;
+        // The best fit alone is checked, so a wrong one isn't rescued by trying others until a check digit agrees.
+        const left = hit.left.map((k) => k % 10), parity = hit.left.map((k) => (k < 10 ? "L" : "G")).join("");
+        if (half === 4) {
+          const digits = [...left, ...hit.right];
+          if (parity === "LLLL" && checksumOk(digits)) return { value: digits.join(""), format: "ean_8" };
+          continue;
+        }
+        const first = FIRST.indexOf(parity), digits = [first, ...left, ...hit.right];
+        if (first < 0 || !checksumOk(digits)) continue;
+        return first === 0 ? { value: digits.slice(1).join(""), format: "upc_a" } : { value: digits.join(""), format: "ean_13" };
+      }
+    }
+  }
+  return null;
+}
+
 // Lines across the picture, rows then columns (a code held sideways), the
 // middle first. Each is three neighbouring lines averaged, which halves the noise.
 export function decodeShopBarcode(data: Uint8ClampedArray, w: number, h: number): Barcode | null {

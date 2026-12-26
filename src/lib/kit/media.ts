@@ -4,7 +4,7 @@ import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { editTimestamp } from "./lib/timestamps";
-import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, normalizeChannelPeaks, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, reencode, recorderMime } from "./lib/audio";
+import { decodeAudio, makeBuffer, mixAudioChannels, selectAudioChannel, wav, render, slice, peak, normalizeChannelPeaks, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, reencode, recorderMime, stretch } from "./lib/audio";
 
 // Read the track metadata without decoding or allocating a copy of the file.
 async function fileRate(f: Blob): Promise<number | undefined> {
@@ -148,37 +148,6 @@ async function frames(file: File, plan: (v: HTMLVideoElement) => { times: number
   } finally {
     v.pause(); v.removeAttribute("src"); v.load(); v.remove(); URL.revokeObjectURL(url);
   }
-}
-
-// ---- Time-stretch (WSOLA): change speed without changing pitch.
-// Frame offsets are chosen on a 4x-decimated mono mix, then applied to every channel.
-function stretch(src: AudioBuffer, tempo: number): AudioBuffer {
-  const N = 2048, Hs = N / 2, Ha = Hs * tempo, D = 4, delta = 512, L = N / 2;
-  const len = src.length, chans = Array.from({ length: src.numberOfChannels }, (_, c) => src.getChannelData(c));
-  const dl = Math.floor(len / D), mono = new Float32Array(dl);
-  for (let i = 0; i < dl; i++) { let s = 0; for (const ch of chans) for (let k = 0; k < D; k++) s += ch[i * D + k]; mono[i] = s; }
-  const outLen = Math.ceil(len / tempo) + N, out = chans.map(() => new Float32Array(outLen)), norm = new Float32Array(outLen);
-  const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
-  let prev = 0;
-  for (let k = 0; ; k++) {
-    const op = k * Hs, nominal = Math.round(k * Ha);
-    if (nominal + N + delta >= len || op + N >= outLen) break;
-    let start = nominal;
-    if (k > 0) {
-      const nat = (prev + Hs) / D, lo = Math.max(0, (nominal - delta) / D), hi = Math.min(dl - L / D - 1, (nominal + delta) / D);
-      let best = -Infinity;
-      for (let s0 = Math.floor(lo); s0 <= hi; s0++) {
-        let c = 0; for (let i = 0; i < L / D; i++) c += mono[s0 + i] * mono[nat + i];
-        if (c > best) { best = c; start = s0 * D; }
-      }
-    }
-    for (let c = 0; c < chans.length; c++) { const x = chans[c], y = out[c]; for (let i = 0; i < N; i++) y[op + i] += x[start + i] * win[i]; }
-    for (let i = 0; i < N; i++) norm[op + i] += win[i];
-    prev = start;
-  }
-  const n = Math.ceil(len / tempo), b = makeBuffer(chans.length, n, src.sampleRate);
-  for (let c = 0; c < chans.length; c++) { const y = out[c].subarray(0, n); for (let i = 0; i < n; i++) if (norm[i] > 1e-3) y[i] /= norm[i]; b.copyToChannel(y, c); }
-  return b;
 }
 
 // In-place radix-2 FFT.
