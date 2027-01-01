@@ -37,7 +37,7 @@ jobs:
         part: [1, 2, 3, 4, custom]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           cache: npm
@@ -193,7 +193,7 @@ jobs:
         run: node tests/qa/kit-option-plan.mjs
       - name: Save browser results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: kit-ui-${{ matrix.engine }}-${{ matrix.part }}
           path: |
@@ -219,7 +219,7 @@ jobs:
 
       - name: Save phone route results
         if: matrix.part != 'custom' && !cancelled()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: kit-ui-${{ matrix.engine }}-phone-${{ matrix.part }}
           path: tests/qa/.results/kit-ui-phone-*.json
@@ -238,16 +238,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: kit-ui-${{ matrix.engine }}-*
           path: kit-evidence
       - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 ${{ matrix.engine }} kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json ${{ matrix.viewport }}
       - name: Save per-tool coverage
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}
           path: kit-coverage-${{ matrix.engine }}-${{ matrix.viewport }}.json
@@ -260,10 +260,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: kit-*
           path: kit-evidence
@@ -287,7 +287,7 @@ jobs:
           console.log("KIT_EVIDENCE_SUMMARY " + summary);
           if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Kit evidence gaps\n\n```json\n" + summary + "\n```\n");
           NODE
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: kit-evidence-inventory
           path: kit-evidence-inventory.json
